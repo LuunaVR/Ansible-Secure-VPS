@@ -124,8 +124,10 @@ jobs:
           persist-credentials: false
       - name: Create a clean environment with the pinned ansible-core
         run: |
+          python3 --version
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-ci.txt
+          "$RUNNER_TEMP/venv/bin/ansible-galaxy" --version | head -n 1
       - name: Build the collection
         run: |
           "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection build --output-path "$RUNNER_TEMP/build" .
@@ -133,7 +135,7 @@ jobs:
         run: |
           set -eu
           tar -tzf "$RUNNER_TEMP"/build/luunavr-secure_vps-*.tar.gz > "$RUNNER_TEMP/files.txt"
-          if grep -E '(^|/)(\.local|\.tools|\.githooks|\.github|local|scripts)/|\.gitleaks\.toml|\.privacy-policy\.json' "$RUNNER_TEMP/files.txt"; then
+          if grep -E '(^|/)(\.local|\.tools|\.ansible|\.githooks|\.github|local|scripts)/|\.gitleaks\.toml|\.privacy-policy\.json' "$RUNNER_TEMP/files.txt"; then
             echo "the build contains files that must not ship" >&2
             exit 1
           fi
@@ -148,7 +150,6 @@ jobs:
           for playbook in baseline monitoring verify; do
             "$RUNNER_TEMP/venv/bin/ansible-playbook" -i localhost, -c local --syntax-check "luunavr.secure_vps.$playbook" -e @examples/host_vars.yml
           done
-      - name: ansible-lint (advisory until the first clean run on a Linux runner)
-        continue-on-error: true
+      - name: ansible-lint (production profile, from .ansible-lint)
         run: |
-          "$RUNNER_TEMP/venv/bin/ansible-lint" --profile basic roles playbooks
+          "$RUNNER_TEMP/venv/bin/ansible-lint" roles playbooks

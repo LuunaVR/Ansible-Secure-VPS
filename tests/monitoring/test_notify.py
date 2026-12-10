@@ -86,6 +86,42 @@ class NotifyTests(unittest.TestCase):
         self.assertEqual(fields["Duration"], "32m 1s")
         self.assertFalse(notify.resolve("p", "system", "back", state=self.state, hooks=self.hooks))
 
+    def fail_delivery(self):
+        notify.POST = lambda url, payload, **kw: (False, -1)
+
+    def restore_delivery(self):
+        notify.POST = lambda url, payload, **kw: (self.sent.append((url, payload)) or (True, 204))
+
+    def test_a_failed_alert_delivery_is_retried_instead_of_being_forgotten(self):
+        self.fail_delivery()
+        self.assertFalse(notify.alert("listener", "security", "critical", "unexpected", state=self.state, hooks=self.hooks))  # no reminder interval
+        self.restore_delivery()
+        self.assertTrue(notify.alert("listener", "security", "critical", "unexpected", state=self.state, hooks=self.hooks))  # raised again on the next check
+        self.assertEqual(len(self.sent), 1)
+        self.assertFalse(notify.alert("listener", "security", "critical", "unexpected", state=self.state, hooks=self.hooks))  # now it is on record: no duplicate
+
+    def test_a_failed_escalation_and_a_failed_reminder_are_retried(self):
+        self.assertTrue(notify.alert("e", "system", "warning", "w", state=self.state, hooks=self.hooks, renotify=1800))
+        self.fail_delivery()
+        self.assertFalse(notify.alert("e", "system", "critical", "c", state=self.state, hooks=self.hooks, renotify=1800))
+        self.restore_delivery()
+        self.assertTrue(notify.alert("e", "system", "critical", "c", state=self.state, hooks=self.hooks, renotify=1800))  # the escalation is told after all
+        self.clock.t += 1801
+        self.fail_delivery()
+        self.assertFalse(notify.alert("e", "system", "critical", "c", state=self.state, hooks=self.hooks, renotify=1800))
+        self.restore_delivery()
+        self.assertTrue(notify.alert("e", "system", "critical", "c", state=self.state, hooks=self.hooks, renotify=1800))  # the reminder is retried
+
+    def test_a_failed_recovery_message_is_retried_with_the_full_duration(self):
+        notify.alert("p", "system", "critical", "down", state=self.state, hooks=self.hooks)
+        self.clock.t += 120
+        self.fail_delivery()
+        self.assertFalse(notify.resolve("p", "system", "back", state=self.state, hooks=self.hooks))
+        self.restore_delivery()
+        self.assertTrue(notify.resolve("p", "system", "back", state=self.state, hooks=self.hooks))
+        self.assertIn("2m", str(self.sent[-1][1]))  # the duration of the whole outage
+        self.assertFalse(notify.resolve("p", "system", "back", state=self.state, hooks=self.hooks))  # and only once
+
     def test_alert_escalation_is_always_sent(self):
         self.assertTrue(notify.alert("e", "system", "warning", "w", state=self.state, hooks=self.hooks))
         self.assertFalse(notify.alert("e", "system", "warning", "w", state=self.state, hooks=self.hooks))

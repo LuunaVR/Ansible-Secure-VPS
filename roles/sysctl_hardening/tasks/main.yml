@@ -7,3 +7,22 @@
     group: root
     mode: "0644"
   notify: Apply sysctl
+
+- name: Runtime kernel values match the file (corrects drift that happened after the file was written)
+  ansible.builtin.shell: |
+    set -eu
+    while IFS= read -r line; do
+      case $line in '') continue ;; '#'*) continue ;; esac
+      set -- $line  # "key = value" split into three words, without a pipe
+      key=$1
+      want=$3
+      have=$(sysctl -n "$key")
+      if [ "$have" != "$want" ]; then
+        sysctl -w "$key=$want" >/dev/null
+        echo "corrected $key"
+      fi
+    done < /etc/sysctl.d/60-hardening.conf
+  args:
+    executable: /bin/sh
+  register: sysctl_hardening__runtime
+  changed_when: sysctl_hardening__runtime.stdout | length > 0

@@ -1,5 +1,5 @@
 ---
-- name: sysstat installed
+- name: Sysstat installed
   ansible.builtin.apt:
     name: sysstat
     state: present
@@ -46,3 +46,4 @@
     name: sysstat-collect.timer
     enabled: true
     state: started
+  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the package or its units are not installed yet

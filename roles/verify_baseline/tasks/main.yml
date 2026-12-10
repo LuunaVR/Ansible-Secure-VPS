@@ -26,6 +26,7 @@
     VERIFY_TUNNEL_IFACE: "{{ secure_vps_tunnel_iface }}"
     VERIFY_TUNNEL_PREFIX: "{{ (secure_vps_tunnel_subnet.split('.')[:3] | join('.') ~ '.') if secure_vps_tunnel_subnet else '' }}"
     VERIFY_WG_PORT: "{{ secure_vps_wireguard_port }}"
+    VERIFY_EXTRA_LISTENERS: "{{ secure_vps_extra_public_listeners | join(' ') }}"
     VERIFY_REDACT: "{{ 'yes' if secure_vps_no_log | bool else 'no' }}"
     VERIFY_DNS_DOT: "{{ 'yes' if secure_vps_dns_dot_enabled | bool else 'no' }}"
     VERIFY_EXPECT_NETDATA: "{{ 'yes' if secure_vps_netdata_enabled | bool else 'no' }}"

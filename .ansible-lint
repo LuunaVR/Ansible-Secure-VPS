@@ -1,5 +1,5 @@
-# Draft configuration: ansible-lint has not run yet (it needs Linux), so the first run decides what to adjust. It is advisory in CI until it is clean.
-profile: basic
+# ansible-lint configuration. First validated on Linux (Ubuntu 26.04, Python 3.14, ansible-lint 26.11.1) on a disposable test server.
+profile: production
 exclude_paths:
   - .tools/
   - .local/
@@ -8,3 +8,7 @@ exclude_paths:
   - tests/
   - tools/
   - site/
+skip_list:
+  # Deliberate: several roles define the same shared secure_vps_* variables with identical defaults so that each role also works on its own
+  # (documented convention: shared variables use the secure_vps_ prefix, role variables use the role's name).
+  - var-naming[no-role-prefix]

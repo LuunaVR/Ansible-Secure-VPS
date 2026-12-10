@@ -26,7 +26,7 @@ Start with the [documentation index](docs/index.md). The [variables](docs/refere
 
 ## Status
 
-Version 0.1.0. Tested on Ubuntu 26.04 with ansible-core 2.20.1, run on the server itself. Other distributions and remote-controller mode are untested. The GitHub workflows, the convergence workflow, the VM-level test and the clean-install CI job have not been run yet: [`docs/development/testing.md`](docs/development/testing.md) says exactly what has and has not been verified.
+Version 0.1.0. Tested on Ubuntu 26.04 with ansible-core 2.20.1 on a server (CI runs 2.20.12; use 2.20.7 or newer), run on the server itself. Other distributions and remote-controller mode are untested. The CI, docs and commit-format workflows have run on GitHub; the convergence workflow, the VM-level test, ansible-lint and the clean-install CI job have not completed yet: [`docs/development/testing.md`](docs/development/testing.md) says exactly what has and has not been verified.
 
 ## Contributing and security
 

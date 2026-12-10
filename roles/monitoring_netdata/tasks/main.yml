@@ -35,7 +35,8 @@
   register: monitoring_netdata__netdata_repo
 
 - name: Refresh package lists after a repository change
-  ansible.builtin.apt:
+  # Must happen now, before the package install below; a handler would run too late, so the no-handler rule does not fit here.
+  ansible.builtin.apt:  # noqa: no-handler
     update_cache: true
   when: monitoring_netdata__netdata_repo is changed
 
@@ -110,8 +111,8 @@
   notify: Restart netdata
 
 - name: Collectors
-  ansible.builtin.copy:
-    src: go.d.conf
+  ansible.builtin.template:
+    src: go.d.conf.j2
     dest: /etc/netdata/go.d.conf
     owner: root
     group: netdata

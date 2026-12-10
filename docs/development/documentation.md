@@ -32,7 +32,7 @@ Render with a headless browser and a locally installed Mermaid in a git-ignored 
 `requirements-docs.txt` (Zensical) and `requirements-docs-fallback.txt` (MkDocs) pin every package, including the indirect ones, to the versions that were validated. Nothing floats. To update, install the new versions in a clean environment, rebuild, compare the result, and replace the pins together.
 
 - **Validated:** Python 3.10.11 on Windows. Both pin files were installed into a fresh virtual environment and both generators built every page (MkDocs in strict mode).
-- **Not yet validated:** the CI environment (the runner's Python, currently 3.12) and any Linux environment. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one that was validated here. The first run of the `docs` workflow is the validation of the CI environment; until then treat the CI build as untested.
+- **Validated on GitHub:** the `docs` workflow installed the pinned requirements on the runner and both generators built every page. The runner's Python version was not printed in that run; the workflow now prints it, so the next run records it. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one validated here.
 
 Build locally in a throwaway virtual environment:
 
@@ -49,7 +49,7 @@ The fallback:
 .tools/docs-venv/bin/mkdocs build --strict
 ```
 
-CI builds the site with both generators on every change and does not publish it. Publishing to GitHub Pages needs a public repository and the maintainer's approval, and is not enabled.
+CI builds the site with both generators on every change. After a push to `main`, the publish job commits the generated Zensical site to the `pages` branch (generated static files only; see [Enforcement](enforcement.md#the-generated-website-the-pages-branch)). The site loads no web fonts and makes no request to a third party when it is read; a link you click leaves the site. The maintainer enables GitHub Pages in the repository settings (source: the `pages` branch, root folder); GitHub Pages for a private repository needs a paid plan, so it is normally enabled once the repository is public.
 
 ## Planned: configurator
 

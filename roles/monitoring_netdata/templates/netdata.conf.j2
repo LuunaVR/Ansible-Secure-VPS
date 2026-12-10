@@ -1,6 +1,6 @@
 [global]
     # Local-only Netdata: no Cloud, no public exposure. Reviewed 2026-12-09.
-    update every = 1
+    update every = {{ monitoring_netdata_update_every }}
 
 [web]
     # Loopback (for the local digest and API checks) and the admin tunnel address only.
@@ -13,7 +13,7 @@
     mode = dbengine
     # tier 0: per-second data; tier 1: per-minute; tier 2: per-hour
     dbengine tier 0 retention time = 14d
-    dbengine tier 0 retention size = 1GiB
+    dbengine tier 0 retention size = {{ monitoring_netdata_tier0_retention_size }}
     dbengine tier 1 retention time = 90d
     dbengine tier 1 retention size = 512MiB
     dbengine tier 2 retention time = 1y
@@ -53,3 +53,4 @@
     logs-management = no
     systemd-journal = no
     systemd-units = no
+    scripts.d = no

@@ -148,5 +148,23 @@ class AuditTests(unittest.TestCase):
         self.assertIn("system", security.actor_name(4294967295))
 
 
+class ServiceAlternativeTests(unittest.TestCase):
+    def runner(self, active):
+        class R:
+            def __init__(self, rc):
+                self.returncode = rc
+        return lambda cmd, *a, **k: R(0 if cmd[-1] in active else 3)
+
+    def test_ssh_socket_is_satisfied_by_the_ssh_service_and_the_other_way_round(self):
+        self.assertTrue(security.service_active("ssh.socket", run=self.runner({"ssh.service"})))
+        self.assertTrue(security.service_active("ssh.socket", run=self.runner({"ssh.socket"})))
+        self.assertTrue(security.service_active("ssh", run=self.runner({"ssh.socket"})))
+        self.assertFalse(security.service_active("ssh.socket", run=self.runner(set())))
+
+    def test_other_units_have_no_alternatives(self):
+        self.assertFalse(security.service_active("ufw", run=self.runner({"ssh.service"})))
+        self.assertTrue(security.service_active("ufw", run=self.runner({"ufw"})))
+
+
 if __name__ == "__main__":
     unittest.main()

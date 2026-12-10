@@ -202,7 +202,22 @@ def alert(key, channel, severity, title, description="", fields=None, renotify=0
         return False
     if verdict == "remind":
         title = f"{title} (Ongoing)"
-    return send(channel, severity, title, description, fields, hooks=hooks)
+    ok = send(channel, severity, title, description, fields, hooks=hooks)
+    if not ok:
+        # Delivery failed (webhook unreachable, DNS, TLS, an outage): do not remember the problem as announced, or a critical alert with no reminder interval
+        # would stay silent forever. The next check raises it again.
+        def forget(data):
+            entry = data.setdefault("problems", {}).get(key)
+            if entry is None:
+                return
+            if verdict == "new":
+                del data["problems"][key]
+            elif verdict == "change":
+                entry["sev"] = ""  # differs from any severity, so the next check counts as a change and tells again
+            else:
+                entry["last"] = 0  # a reminder is due again on the next check
+        state.update(forget)
+    return ok
 
 
 def humanize(seconds):
@@ -220,12 +235,16 @@ def resolve(key, channel, title, description="", fields=None, state=None, hooks=
     state = state or State()
 
     def check(data):
-        entry = data.setdefault("problems", {}).pop(key, None)
-        return None if entry is None else now() - entry["since"]
-    duration = state.update(check)
-    if duration is None:
+        return data.setdefault("problems", {}).pop(key, None)
+    entry = state.update(check)
+    if entry is None:
         return False
-    return send(channel, "ok", title, description, list(fields or []) + [("Duration", humanize(duration), True)], hooks=hooks)
+    duration = now() - entry["since"]
+    ok = send(channel, "ok", title, description, list(fields or []) + [("Duration", humanize(duration), True)], hooks=hooks)
+    if not ok:
+        # The recovery message was not delivered: keep the problem on record so that the next check announces the recovery (with the full duration) instead of losing it.
+        state.update(lambda data: data.setdefault("problems", {}).__setitem__(key, entry))
+    return ok
 
 
 def main(argv=None):

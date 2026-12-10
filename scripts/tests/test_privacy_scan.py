@@ -1,3 +1,6 @@
+import contextlib
+import io
+import json
 import os
 import struct
 import subprocess
@@ -20,6 +23,9 @@ HOME_PATH = "/ho" + "me/someone/project"
 DISCORD = "https://" + "discord.com/api/web" + "hooks/" + "1" * 18 + "/" + "a" * 40
 HC_PING = "https://" + "hc-ping.com/" + "-".join(["a" * 8, "b" * 4, "c" * 4, "d" * 4, "e" * 12])
 WG_KEY = "Private" + "Key = " + "A" * 43 + "="
+NS_HOST = "www.w3" + ".org"                    # a standard markup address that generated pages carry
+TRACKER = "cdn.tracker-" + "example.net"            # a third-party host that no policy list names
+NOISY_HOST = ".".join(["details", "info", "host"])  # the kind of dotted identifier that minified code is full of
 
 
 def rules(line, private=()):
@@ -331,6 +337,292 @@ class GitModeTests(unittest.TestCase):
         self.assertEqual(ps.main(["--repo", self.repo, "--no-gitleaks"]), 0)
         self.write("b.md", f"{IP_PUBLIC}\n")
         self.assertEqual(ps.main(["--repo", self.repo, "--no-gitleaks"]), 1)
+
+
+class CoverageMatrixTests(unittest.TestCase):
+    """Which scan sees which kind of change. Working-tree scan = every cached and untracked file as it is on disk; staged scan = exactly the index.
+    The commit hook and the preflight run the staged scan, the preflight and CI also run the working-tree scan, and the push hook scans the commits,
+    so every combination below is seen by at least one of them. Canaries are synthetic and built at run time."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        run_git(self.repo, "init", "-q", "-b", "main")
+        run_git(self.repo, "config", "user.name", "Test")
+        run_git(self.repo, "config", "user.email", "t@users.noreply.github.com")
+        run_git(self.repo, "config", "commit.gpgsign", "false")
+        os.environ["PRIVACY_PRIVATE_PATTERNS_FILE"] = os.devnull
+        self.addCleanup(lambda: os.environ.pop("PRIVACY_PRIVATE_PATTERNS_FILE", None))
+        self.write("base.md", "clean\n")
+        self.write("other.md", "also clean\n")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "base")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text):
+        path = os.path.join(self.repo, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+
+    def private(self):
+        problems = []
+        pats = ps.load_private_patterns(self.repo, problems)
+        self.assertEqual(problems, [])
+        return pats
+
+    def tree(self, private=()):
+        files, findings = ps.scan_tree(self.repo, list(private))
+        return files, sorted({(f.path, f.rule) for f in findings})
+
+    def staged(self, private=()):
+        files, findings = ps.scan_staged(self.repo, list(private))
+        return files, sorted({(f.path, f.rule) for f in findings})
+
+    def both(self, private=()):
+        return sorted(set(self.tree(private)[1]) | set(self.staged(private)[1]))
+
+    def test_a_new_untracked_file_is_seen_by_the_tree_scan_only(self):
+        self.write("new.md", f"host {IP_PUBLIC}\n")
+        self.assertEqual(self.tree()[1], [("new.md", "ip-address")])
+        self.assertEqual(self.staged()[1], [])  # not in the index yet
+
+    def test_a_new_staged_file_is_seen_by_both(self):
+        self.write("new.md", f"host {IP_PUBLIC}\n")
+        run_git(self.repo, "add", "new.md")
+        self.assertEqual(self.tree()[1], [("new.md", "ip-address")])
+        self.assertEqual(self.staged()[1], [("new.md", "ip-address")])
+
+    def test_a_modified_tracked_file_is_seen_by_the_tree_scan_while_unstaged(self):
+        self.write("base.md", f"host {IP_PUBLIC}\n")
+        self.assertEqual(self.tree()[1], [("base.md", "ip-address")])
+        self.assertEqual(self.staged()[1], [])  # the index still holds the clean version
+
+    def test_a_modified_tracked_file_is_seen_by_both_once_staged(self):
+        self.write("base.md", f"host {IP_PUBLIC}\n")
+        run_git(self.repo, "add", "base.md")
+        self.assertEqual(self.tree()[1], [("base.md", "ip-address")])
+        self.assertEqual(self.staged()[1], [("base.md", "ip-address")])
+
+    def test_a_secret_staged_and_then_removed_from_the_working_copy_is_still_caught_by_the_staged_scan(self):
+        self.write("base.md", f"host {IP_PUBLIC}\n")
+        run_git(self.repo, "add", "base.md")
+        self.write("base.md", "clean again\n")  # the working copy looks fine, the commit would not be
+        self.assertEqual(self.tree()[1], [])
+        self.assertEqual(self.staged()[1], [("base.md", "ip-address")])
+        self.assertEqual(self.both(), [("base.md", "ip-address")])  # what the preflight and the hooks combine
+
+    def test_a_clean_staged_file_modified_afterwards_is_caught_by_the_tree_scan(self):
+        self.write("base.md", "staged clean\n")
+        run_git(self.repo, "add", "base.md")
+        self.write("base.md", f"host {IP_PUBLIC}\n")
+        self.assertEqual(self.staged()[1], [])
+        self.assertEqual(self.tree()[1], [("base.md", "ip-address")])
+
+    def test_a_deleted_tracked_file_is_not_scanned_and_does_not_break_the_scans(self):
+        self.write("gone.md", f"host {IP_PUBLIC}\n")
+        run_git(self.repo, "add", "gone.md")
+        run_git(self.repo, "commit", "-q", "-m", "add gone")
+        os.remove(os.path.join(self.repo, "gone.md"))
+        files, found = self.tree()
+        self.assertEqual(found, [])  # unstaged deletion: nothing on disk to scan
+        run_git(self.repo, "rm", "-q", "--cached", "gone.md")
+        self.assertEqual(self.staged()[1], [])  # staged deletion: not in the index
+        # the old content is still in history, which the push and history scans cover
+        head = run_git(self.repo, "rev-parse", "HEAD").strip()
+        _, hist = ps.scan_pushed(self.repo, head, [])
+        self.assertIn("ip-address", {f.rule for f in hist})
+
+    def test_a_renamed_file_is_reported_under_its_new_path(self):
+        self.write("old.md", f"host {IP_PUBLIC}\n")
+        run_git(self.repo, "add", "old.md")
+        run_git(self.repo, "commit", "-q", "-m", "add old")
+        run_git(self.repo, "mv", "old.md", "renamed.md")
+        self.assertEqual(self.staged()[1], [("renamed.md", "ip-address")])
+        self.assertEqual(self.tree()[1], [("renamed.md", "ip-address")])
+
+    def test_private_values_and_tokens_in_modified_tracked_files_are_caught(self):
+        node = "zebra-" + "node-9"
+        self.write("local/environment/host.env", f"SERVER_NAME={node}\n")
+        private = self.private()
+        self.write("base.md", f"runs on {node}\n")
+        self.write("other.md", f"hook {DISCORD}\n")
+        found = dict(self.tree(private)[1])
+        self.assertEqual(found.get("base.md"), "private-identifier")
+        self.assertIn("other.md", found)
+        shown = repr(found)
+        self.assertNotIn(node, shown)  # findings name rule and path, never the value
+
+    def test_ignored_files_are_not_scanned_but_a_force_added_one_is_reported(self):
+        self.write(".gitignore", "secret.txt\n")
+        self.write("secret.txt", f"host {IP_PUBLIC}\n")
+        run_git(self.repo, "add", ".gitignore")
+        self.assertEqual(self.tree()[1], [])
+        run_git(self.repo, "add", "-f", "secret.txt")
+        rules_seen = {rule for _path, rule in self.both()}
+        self.assertIn("force-added-ignored-file", rules_seen)
+        self.assertIn("ip-address", rules_seen)
+
+    def test_the_command_line_exits_non_zero_for_every_kind_of_change_and_zero_when_clean(self):
+        script = os.path.join(os.path.dirname(__file__), "..", "privacy_scan.py")
+
+        def cli(*extra):
+            env = dict(os.environ, PRIVACY_PRIVATE_PATTERNS_FILE=os.devnull)
+            return subprocess.run([sys.executable, "-I", script, "--repo", self.repo, "--no-gitleaks", *extra], capture_output=True, text=True, env=env)
+
+        self.assertEqual(cli().returncode, 0)
+        self.assertEqual(cli("--staged").returncode, 0)
+        self.write("base.md", f"host {IP_PUBLIC}\n")  # modified, unstaged
+        p = cli()
+        self.assertEqual(p.returncode, 1)
+        self.assertNotIn(IP_PUBLIC, p.stdout + p.stderr)
+        self.assertEqual(cli("--staged").returncode, 0)
+        run_git(self.repo, "add", "base.md")
+        self.assertEqual(cli("--staged").returncode, 1)
+
+
+class GeneratedSiteTests(unittest.TestCase):
+    """Generated site output: a linked worktree on a branch that the tracked policy of the main checkout declares. The policy and the ignored
+    private values then come from the main checkout; a branch name alone, or the main checkout itself, never relaxes anything."""
+
+    POLICY = {"approved_public": ["Acme"], "forbidden_terms": [], "allowed_domains": ["example.com"], "generated_site_branches": ["pages"],
+              "generated_site_allowed_domains": [NS_HOST], "generated_site_extensions": [".html", ".css", ".js", ".png"]}
+    SVG = f'<svg xmlns="http://{NS_HOST}/2000/svg"></svg>\n'
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.main = self.make_main("main", self.POLICY)
+        self.pages_tree = os.path.join(self.tmp.name, "site")
+        run_git(self.main, "worktree", "add", "-q", "--orphan", "-b", "pages", self.pages_tree)
+        self.saved = (ps.POLICY, ps.GENERATED, os.environ.pop("PRIVACY_PRIVATE_PATTERNS_FILE", None))
+
+    def tearDown(self):
+        ps.POLICY, ps.GENERATED, patterns_file = self.saved
+        if patterns_file is not None:
+            os.environ["PRIVACY_PRIVATE_PATTERNS_FILE"] = patterns_file
+        self.tmp.cleanup()
+
+    def make_main(self, name, policy):
+        repo = os.path.join(self.tmp.name, name)
+        os.makedirs(os.path.join(repo, "local"))
+        run_git(repo, "init", "-q", "-b", "main")
+        run_git(repo, "config", "user.name", "Test")
+        run_git(repo, "config", "user.email", "t@users.noreply.github.com")
+        run_git(repo, "config", "commit.gpgsign", "false")
+        self.put(repo, ".privacy-policy.json", json.dumps(policy))
+        self.put(repo, "local/private-patterns.txt", "internal-host-\\d+\nAcme\n")  # a private value that only the main checkout knows
+        self.put(repo, ".gitignore", "local/\n")
+        run_git(repo, "add", ".privacy-policy.json", ".gitignore")
+        run_git(repo, "commit", "-q", "-m", "policy")
+        return repo
+
+    def put(self, repo, name, text):
+        path = os.path.join(repo, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+
+    def scan(self, repo, *args):
+        run_git(repo, "add", "-A")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = ps.main(["--repo", repo, "--no-gitleaks"] + list(args))
+        return rc, out.getvalue() + err.getvalue()
+
+    def test_a_generated_page_passes_with_the_policy_of_the_main_checkout(self):
+        self.put(self.pages_tree, "index.html", self.SVG)
+        self.put(self.pages_tree, ".nojekyll", "")
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 0, text)
+        self.assertIn("generated site output", text)
+
+    def test_a_domain_outside_both_lists_is_still_a_finding(self):
+        self.put(self.pages_tree, "index.html", f'<img src="https://{TRACKER}/x.png">\n')
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("index.html:1: domain-name", text)
+
+    def test_private_values_come_from_the_main_checkout(self):
+        self.put(self.pages_tree, "index.html", "<p>internal-host-42</p>\n")
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("private-identifier", text)
+
+    def test_approved_public_names_come_from_the_main_policy(self):
+        self.put(self.pages_tree, "index.html", "<p>Acme's tool</p>\n")  # matches a private pattern, but the policy approves the name
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 0, text)
+
+    def test_only_static_web_files_are_accepted(self):
+        self.put(self.pages_tree, "index.html", "<p>ok</p>\n")
+        self.put(self.pages_tree, "LICENSE", "text\n")
+        self.put(self.pages_tree, "roles/x.yml", "a: 1\n")
+        self.put(self.pages_tree, "scripts/run.py", "print(1)\n")
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("roles/x.yml: generated-site-unexpected-file", text)
+        self.assertIn("scripts/run.py: generated-site-unexpected-file", text)
+        self.assertNotIn("LICENSE:", text)
+        self.assertNotIn("index.html:", text)
+
+    def test_vendor_bundles_skip_only_the_generic_address_and_domain_rules(self):
+        noisy = f'var a="{IP_PUBLIC}";b.{NOISY_HOST}=1;\n'
+        self.put(self.pages_tree, "assets/bundle.js", noisy)
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 0, text)
+        self.put(self.pages_tree, "index.html", noisy)  # the same text in a page is judged normally
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("index.html:1: ip-address", text)
+        self.put(self.pages_tree, "index.html", "<p>ok</p>\n")
+        self.put(self.pages_tree, "assets/bundle.js", "var h='internal-host-7';\n")  # a private value is a finding everywhere
+        rc, text = self.scan(self.pages_tree, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("assets/bundle.js:1: private-identifier", text)
+
+    def test_a_branch_called_pages_enables_nothing_without_the_policy(self):
+        plain = self.make_main("plain", {"allowed_domains": ["example.com"]})
+        site = os.path.join(self.tmp.name, "plain-site")
+        run_git(plain, "worktree", "add", "-q", "--orphan", "-b", "pages", site)
+        self.put(site, "index.html", self.SVG)
+        rc, text = self.scan(site, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("domain-name", text)
+        self.assertNotIn("generated site output", text)
+
+    def test_another_branch_in_a_linked_worktree_stays_strict(self):
+        other = os.path.join(self.tmp.name, "feature")
+        run_git(self.main, "worktree", "add", "-q", "-b", "feature", other)
+        self.put(other, "index.html", self.SVG)
+        rc, text = self.scan(other, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("domain-name", text)
+
+    def test_the_main_checkout_itself_stays_strict(self):
+        self.put(self.main, "index.html", self.SVG)
+        rc, text = self.scan(self.main, "--staged")
+        self.assertEqual(rc, 1)
+        self.assertIn("index.html:1: domain-name", text)
+
+    def test_the_policy_file_may_name_the_generated_site_domains(self):
+        rc, text = self.scan(self.main, "--staged")
+        self.assertEqual(rc, 0, text)  # the policy file itself lists the generated-site domains
+
+    def test_a_pushed_site_commit_is_judged_as_generated_output_and_a_source_commit_is_not(self):
+        self.put(self.pages_tree, "index.html", self.SVG)
+        run_git(self.pages_tree, "add", "-A")
+        run_git(self.pages_tree, "commit", "-q", "-m", "site")
+        tip = run_git(self.pages_tree, "rev-parse", "HEAD").strip()
+        rc, text = self.scan(self.main, "--pushed", tip)
+        self.assertEqual(rc, 0, text)
+        self.put(self.main, "index.html", self.SVG)
+        run_git(self.main, "add", "-A")
+        run_git(self.main, "commit", "-q", "-m", "source")
+        rc, text = self.scan(self.main, "--pushed", run_git(self.main, "rev-parse", "HEAD").strip())
+        self.assertEqual(rc, 1)
+        self.assertIn("domain-name", text)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 site_name: Ansible-Secure-VPS
 site_description: Luuna's Ansible baseline for hardening, monitoring and verifying a fresh Linux VPS
+site_url: https://luunavr.github.io/Ansible-Secure-VPS/
 repo_url: https://github.com/LuunaVR/Ansible-Secure-VPS
 docs_dir: docs
 site_dir: site
@@ -9,6 +10,7 @@ strict: true
 # Built with Zensical (preferred); MkDocs with the Material theme builds the same pages (see docs/development/documentation.md).
 theme:
   name: material
+  font: false   # no web fonts: the pages make no request to a third party
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -48,6 +50,7 @@ nav:
       - Operate Notifications: how-to/operate-notifications.md
       - Recover DNS: how-to/recover-dns.md
       - Add a Service: how-to/add-a-service.md
+      - Tune for a Small Server: how-to/tune-for-a-small-server.md
       - Keep the Baseline Up to Date: how-to/keep-the-baseline-up-to-date.md
       - Rebuild or Migrate: how-to/rebuild-or-migrate-to-another-host.md
   - Reference:
@@ -62,6 +65,7 @@ nav:
       - Access Model: concepts/access-model.md
       - Services and Ports: concepts/services-and-ports.md
       - Monitoring: concepts/monitoring.md
+      - Hardware Requirements: concepts/hardware-requirements.md
       - Secrets and Privacy: concepts/secrets-and-privacy.md
       - Threat Model: concepts/threat-model.md
   - Decisions:

@@ -52,7 +52,7 @@ Every variable is described in the generated [variables reference](../reference/
 | Item | Status |
 |---|---|
 | Operating system | Ubuntu 26.04 is tested. Other distributions are not tested. |
-| Ansible | ansible-core 2.20.1 is tested. |
+| Ansible | ansible-core 2.20.1 was used on the test server and 2.20.12 runs in CI; use 2.20.7 or newer (see the prerequisites). |
 | Local mode | Tested: run `ansible-playbook -i 'localhost,' -c local ...` on the server itself. This is the mode in use because Windows cannot be an Ansible controller. |
 | Remote-controller mode | Supported by the layout of the collection (inventory, privilege escalation) but untested. |
 | Virtualisation | Any VPS. The optional freeze monitor needs a QEMU/KVM guest agent. |

@@ -15,6 +15,8 @@ permissions:
 jobs:
   commit-format:
     name: Commit format
+    # Dependabot's own pull-request commits do not follow the one-line rule; they are squash-merged with a message of our own, and that message is checked on push.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

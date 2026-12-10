@@ -33,3 +33,5 @@ secure_vps_tunnel_subnet: ""
 secure_vps_wireguard_port: 51820
 secure_vps_netdata_enabled: false
 secure_vps_services: []
+# Listeners that are expected on a public address besides SSH and the WireGuard port. A provider that assigns the address by DHCP needs "udp:68" (the DHCP client).
+secure_vps_extra_public_listeners: []

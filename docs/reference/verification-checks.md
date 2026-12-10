@@ -57,7 +57,7 @@ Read from `sshd -T`, so they reflect what sshd really enforces, not just what a 
 |---|---|
 | ufw active | `ufw status verbose` reports `Status: active` |
 | default deny incoming | The default incoming policy is deny |
-| no public allow rules except WireGuard | No allow rule without an interface qualifier other than the WireGuard port (a `public` service you declared fails this check by design) |
+| no public allow rules except WireGuard | No allow-in rule other than the WireGuard port that is not bound to the tunnel interface (a rule without an interface, or one bound to a public interface such as `eth0`, fails) (a `public` service you declared fails this check by design) |
 | WireGuard port allowed | The WireGuard UDP port is allowed |
 | SSH allowed on tunnel interface only | A `22/tcp on <tunnel interface>` rule exists |
 
@@ -97,7 +97,7 @@ Read from `sshd -T`, so they reflect what sshd really enforces, not just what a 
 
 | Check | Passes when |
 |---|---|
-| `ssh.socket` active | The unit is active |
+| ssh active (socket or service) | `ssh.socket` or `ssh.service` is active (images differ in which one they use) |
 | `ufw` active | The unit is active |
 | `fail2ban` active | The unit is active |
 | `auditd` active | The unit is active |
@@ -128,7 +128,7 @@ One check per component in `monitoring_agent_components`, then the secret file:
 
 | Check | Passes when |
 |---|---|
-| no unexpected setuid binaries | A scan of the root filesystem finds no setuid file outside a list of standard system tools |
+| no unexpected setuid binaries | A scan of the root filesystem finds no setuid file outside a list of standard system tools. A stock image can ship an extra one (for example `/usr/bin/ntfs-3g`); remove the package if you do not use it (`apt-get purge ntfs-3g`), then run the verification again |
 | secret directories not group/world readable | No file under `/etc/wireguard` or `/etc/vpsmon` is readable by group or others |
 
 ## Reading the output

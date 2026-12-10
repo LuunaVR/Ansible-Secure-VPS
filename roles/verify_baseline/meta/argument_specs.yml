@@ -8,6 +8,13 @@ argument_specs:
         monitoring and Netdata exposure, setuid hygiene and secret file permissions.
       - It changes nothing on the host apart from placing the script.
     options:
+      secure_vps_extra_public_listeners:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68".
+          A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert.
       secure_vps_no_log:
         type: bool
         default: true

@@ -15,3 +15,5 @@ secure_vps_netdata_enabled: false
 monitoring_agent_components: [security, boot, digest, heartbeat]
 # Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
 secure_vps_no_log: true
+# Listeners that are expected on a public address besides SSH and the WireGuard port. A provider that assigns the address by DHCP needs "udp:68" (the DHCP client).
+secure_vps_extra_public_listeners: []

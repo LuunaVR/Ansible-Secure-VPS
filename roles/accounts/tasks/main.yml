@@ -1,4 +1,16 @@
 ---
+- name: Public keys are single OpenSSH public key lines (a mistyped line or a private key would lock the account out)
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item) | trim | length == 0 or (lookup('vars', item) | trim is match(accounts__pubkey_pattern) and '\n' not in (lookup('vars', item) | trim))
+    fail_msg: >-
+      {{ item }} is not a single OpenSSH public key line such as 'ssh-ed25519 AAAA... comment'. Do not paste a private key or a key with options in front
+      (use accounts_key_from for the from= restriction). Nothing has been changed.
+    quiet: true
+  loop:
+    - accounts_admin_pubkey
+    - accounts_agent_pubkey
+
 - name: Groups for SSH login and for su
   ansible.builtin.group:
     name: "{{ item }}"

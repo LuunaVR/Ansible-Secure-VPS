@@ -1,0 +1,6 @@
+enabled: yes
+default_run: no
+modules:
+{% for module in monitoring_netdata_go_d_modules %}
+  {{ module }}: yes
+{% endfor %}

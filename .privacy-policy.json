@@ -10,5 +10,8 @@
     "discord.com", "discordapp.com", "healthchecks.io", "hc-ping.com",
     "wireguard.com", "openssh.com", "gnupg.org", "kernel.org", "gnu.org", "fsf.org", "shellcheck.net", "json-schema.org"
   ],
+  "generated_site_branches": ["pages"],
+  "generated_site_allowed_domains": ["www.w3.org", "www.sitemaps.org", "fontawesome.com"],
+  "generated_site_extensions": [".html", ".css", ".js", ".json", ".xml", ".png", ".svg", ".txt", ".mmd", ".ico"],
   "standard_ports": [22, 53, 80, 123, 443, 853, 3306, 5432, 6379, 19132, 19133, 19999, 25565, 25575, 51820]
 }

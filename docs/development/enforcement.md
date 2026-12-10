@@ -44,9 +44,31 @@ Existing remote history, branch creation, tags and routine maintenance work with
 
 A hook can be bypassed technically (`--no-verify`, another git binary, a different clone), and an approval record is a file that anyone with access to the repository can create. The records make approval a separate, deliberate, visible step and block accidental or reflexive pushes; they are not a lock against someone who ignores the rules. That is why the same range is checked again in CI (`push_shape.py range`, in the commit-format workflow), which reports a push that brought more than one commit or a merge, and why the instructions for coding agents forbid creating an approval or an exception without the owner's explicit approval of that exact push. The number of pushes cannot be counted by a hook: repeatedly pushing single commits of one body of work passes every check and is prevented only by that instruction and by review.
 
+## The generated website (the `pages` branch)
+
+The `pages` branch holds the generated documentation site and nothing else. It is an orphan branch (no source history), kept up to date by the docs workflow, and the maintainer switches GitHub Pages on for it in the repository settings. Generated output cannot be judged like source: it is full of standard markup addresses (XML namespaces) and minified vendor code, and an orphan tree has no policy or private values of its own. So the scanner has one narrow, declared mode for it:
+
+- **It only applies to a branch that the tracked policy names** (`generated_site_branches` in `.privacy-policy.json`), in a linked worktree of the main checkout, or to a pushed commit that is the tip of such a branch. A branch called `pages` in a repository whose policy does not name it, any other branch, and the main checkout itself are always scanned in the normal strict mode.
+- **The policy and the ignored private values come from the main checkout**, so every private value of the environment is still matched in the generated files. Nothing about the strict rules is loosened for source.
+- **Only static web files are accepted** (`generated_site_extensions`, plus `.nojekyll` and `LICENSE`). A script, a workflow, a configuration file or anything else on that branch is a finding.
+- **Two generic rules are relaxed, narrowly:** a few standard addresses are allowed in the generated pages (`generated_site_allowed_domains`: the XML namespace and licence-comment addresses the generator writes), and the generic domain and IP-address rules are not applied to the minified `.js` and `.css` vendor bundles. The private-value rules and Gitleaks apply to those files like any other.
+- **The commit and push hooks run unchanged.** The orphan tree has no `.githooks` folder, so a commit there must run the real hooks of the main checkout (`git -c core.hooksPath=<absolute path of the main checkout's .githooks> commit …`); the push is made from the main checkout. Neither step skips a check.
+
+The docs workflow's publish job commits to `pages` as the workflow's own identity, unsigned, after the same scan. That is the one deliberate exception to the personal identity, signing and approval rules, and it applies to the `pages` branch only: the workflow token is read-only everywhere else, `main` is protected and never touched by it, and its pushes are fast-forwards. GitHub does not start a Pages build for a push made with the workflow token, so the job also asks for a build through the Pages API; that request is best effort (see the workflow).
+
 ## Windows permissions
 
 On Windows the Unix permission bits mean nothing, so `scripts/windows_acl.py` inspects the real access control lists of `local/` with `icacls` (read-only; it never changes a permission). It **fails** when an allow entry gives access to Everyone, Users, Authenticated Users, Interactive, Network, Guests, Anonymous or an account other than the current user, SYSTEM and Administrators. It reports two inherited conditions as **warnings**, because they are normal for a user profile and grant no real access to another user: the sandboxed "application packages" principals, and an orphaned entry, a security identifier that no account on this computer maps to any more (typically left over from a migrated or reinstalled profile). An orphaned entry cannot be used to log in here, so it is not an insecure grant; removing it means disabling inheritance on the folder, which changes otherwise working permissions, so it is left alone unless you decide otherwise. An inspector that cannot run, or output that cannot be parsed, fails the check.
+
+## Repository settings on GitHub
+
+Set through the GitHub API and read back; the repository stays private.
+
+- **Merging:** squash merging only (merge commits and rebase merging are off, auto-merge is off, so a Dependabot pull request is never merged automatically).
+- **Dependencies:** the dependency graph, Dependabot alerts and Dependabot security updates are on (free features). Security updates can open pull requests; nothing merges them automatically.
+- **Workflows:** the default token is read-only and Actions cannot approve pull requests. For private repositories, workflows from fork pull requests do not run at all.
+- **Branch `main`:** no force pushes, no deletion, signed commits required, linear history required, and enforced for administrators. It does **not** require pull requests, status checks or push restrictions, so the direct-push workflow works: CI runs after an authorized push. Because administrators are bound too, an approved history rewrite means removing the protection first, then restoring it.
+- **Not enabled:** secret scanning and code scanning (paid for private repositories), GitHub Pages, private vulnerability reporting (public repositories only).
 
 ## Fail-closed behaviour
 
@@ -83,6 +105,8 @@ python3 -I -m unittest discover -s scripts/tests -p "test_*.py"
 ```
 
 ## Local configuration
+
+Only values belong in `local/environment`, `local/inventory`, `local/secrets` and `local/generated`: the scanner treats every scalar and every line of a file there as a private value. Free-form notes, measurement results and logs go in `local/notes` or `local/diagnostics`, which are not mined for values. A prose file in a value folder turns ordinary words and numbers into "private patterns" and produces hundreds of false findings.
 
 The untracked `local/` folder holds anything environment-specific. `scripts/init-local.sh` creates it from the templates in `templates/local/` (never overwriting), `scripts/check-local.sh` verifies its structure by name only and reports permissions that are too open. Directories are `0700` and files `0600` on Linux and macOS.
 

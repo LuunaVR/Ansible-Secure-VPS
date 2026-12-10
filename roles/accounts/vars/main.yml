@@ -1,0 +1,4 @@
+---
+# One OpenSSH public key line: a known key type, a base64 body (at least 40 characters; real keys are longer) and an optional comment. No options in front (use accounts_key_from for the from= restriction)
+# and no private key. Checked before anything changes, because a mistyped key in the key file would lock the account out.
+accounts__pubkey_pattern: '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519[@]openssh.com|sk-ecdsa-sha2-nistp256[@]openssh.com) [A-Za-z0-9+/]{40,}={0,3}( .*)?$'

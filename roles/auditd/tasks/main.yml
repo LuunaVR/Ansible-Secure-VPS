@@ -1,5 +1,5 @@
 ---
-- name: auditd installed
+- name: Auditd installed
   ansible.builtin.apt:
     name: auditd
     state: present
@@ -23,9 +23,11 @@
     - { key: num_logs, value: "{{ auditd_num_logs }}" }
     - { key: max_log_file_action, value: ROTATE }
   notify: Restart auditd
+  ignore_errors: "{{ ansible_check_mode }}"  # in check mode auditd is not installed yet, so its configuration file does not exist
 
-- name: auditd enabled and running
+- name: Auditd enabled and running
   ansible.builtin.systemd_service:
     name: auditd
     enabled: true
     state: started
+  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the package or its units are not installed yet

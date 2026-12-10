@@ -34,4 +34,5 @@ monitoring_agent_heartbeat_url_file: ~/secrets/heartbeat.url
 
 # Services this host runs (each public or tunnel-only port gets a firewall rule and becomes an expected listener)
 secure_vps_services: []
+# secure_vps_extra_public_listeners: ["udp:68"]   # needed when the provider assigns the address by DHCP (the DHCP client listens on udp:68)
 #  - {id: web, protocol: tcp, port: 443, exposure: public}

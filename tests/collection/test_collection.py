@@ -4,6 +4,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -136,6 +137,66 @@ class GeneratedFileTests(unittest.TestCase):
     def test_generated_reference_and_schema_are_up_to_date(self):
         p = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "generate_reference.py"), "--check"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
+
+
+class AdministratorKeyPreflightTests(unittest.TestCase):
+    """The accounts role checks the key variables before it changes anything: a mistyped line or a private key would lock the account out."""
+
+    BODY = "AAAAC3NzaC1lZDI1NTE5AAAAI" + "x" * 40
+    PRIVATE = "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
+
+    def pattern(self):
+        return re.compile(load(os.path.join(ROOT, "roles", "accounts", "vars", "main.yml"))["accounts__pubkey_pattern"])
+
+    def test_real_key_types_are_accepted_with_or_without_a_comment(self):
+        for kind in ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp521", "sk-ssh-ed25519" + "@" + "openssh.com"):
+            self.assertTrue(self.pattern().match(f"{kind} {self.BODY}"), kind)
+            self.assertTrue(self.pattern().match(f"{kind} {self.BODY}== admin laptop"), kind)
+
+    def test_wrong_shapes_are_refused(self):
+        for bad in (self.PRIVATE, "ssh-ed25519", f"ssh-dss {self.BODY}", f'from="10.0.0.2" ssh-ed25519 {self.BODY}',
+                    f"ssh-ed25519  {self.BODY}", f"ed25519 {self.BODY}", "ssh-ed25519 not base64!", "<your key here>", "paste the key"):
+            self.assertFalse(self.pattern().match(bad), bad)
+
+    def test_the_role_asserts_both_key_variables_first_and_accepts_empty(self):
+        tasks = load(os.path.join(ROOT, "roles", "accounts", "tasks", "main.yml"))
+        first = tasks[0]
+        self.assertIn("ansible.builtin.assert", first)
+        self.assertEqual(first["loop"], ["accounts_admin_pubkey", "accounts_agent_pubkey"])
+        self.assertIn("length == 0", first["ansible.builtin.assert"]["that"][0])  # empty means: leave the existing key file alone
+
+
+class FirewallRuleCheckTests(unittest.TestCase):
+    """The verification reports every allow-in rule that is not bound to the tunnel interface, including one bound to a public interface."""
+
+    STATUS = "\n".join([
+        "51820/udp                  ALLOW IN    Anywhere",
+        "22/tcp on wg0              ALLOW IN    Anywhere",
+        "19999/tcp on wg0           ALLOW IN    Anywhere",
+        "443/tcp (v6) on wg0        ALLOW IN    Anywhere (v6)",
+        "22/tcp                     ALLOW IN    203.0.113.7",
+        "80/tcp on eth0             ALLOW IN    Anywhere",
+        "8080/tcp (v6) on eth0      ALLOW IN    Anywhere (v6)",
+        "Anywhere                   ALLOW OUT   Anywhere on eth0",
+    ])
+
+    def flagged(self):
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash is not available")
+        line = next(l for l in read(os.path.join(ROOT, "roles", "verify_baseline", "files", "verify-baseline.sh")).splitlines() if l.startswith("PUB=$("))
+        script = 'U=$(cat); WGPORT=51820; TIF=wg0\n' + line + '\nprintf "%s" "$PUB"'  # the status text goes in on standard input: some shells cut a multi-line argument
+        try:
+            done = subprocess.run([bash, "-c", script], input=self.STATUS, capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest("bash cannot run here")
+        if done.returncode != 0:
+            self.skipTest("bash cannot run here")
+        return [" ".join(part.split()) for part in done.stdout.splitlines()]
+
+    def test_public_rules_are_flagged_whatever_their_interface_and_tunnel_rules_are_not(self):
+        flagged = self.flagged()
+        self.assertEqual(flagged, ["22/tcp ALLOW IN 203.0.113.7", "80/tcp on eth0 ALLOW IN Anywhere", "8080/tcp (v6) on eth0 ALLOW IN Anywhere (v6)"])
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 #   VERIFY_ADMIN_USER VERIFY_AGENT_USER VERIFY_SSH_GROUP VERIFY_SU_GROUP VERIFY_TUNNEL_IFACE VERIFY_TUNNEL_PREFIX VERIFY_WG_PORT
 #   VERIFY_DNS_DOT (yes/no) VERIFY_EXPECT_NETDATA (yes/no) VERIFY_EXPECT_MONITORING (yes/no)
 #   VERIFY_MONITORING_COMPONENTS (space separated: security boot digest heartbeat freeze)
+#   VERIFY_EXTRA_LISTENERS (space separated proto:port entries that are expected publicly besides SSH and WireGuard, for example udp:68 on a DHCP host)
 # Exit code: 0 when every check passes, 1 otherwise.
 set -u
 ADMIN="${VERIFY_ADMIN_USER:-admin}"; AGENT="${VERIFY_AGENT_USER:-agent}"; SSHG="${VERIFY_SSH_GROUP:-ssh-users}"; SUG="${VERIFY_SU_GROUP:-su-allowed}"
@@ -54,14 +55,16 @@ echo "== Firewall (UFW)"
 U=$(ufw status verbose 2>/dev/null)
 has "ufw active" "$U" "Status: active"
 has "default deny incoming" "$U" "deny (incoming)"
-PUB=$(printf '%s\n' "$U" | awk '/ALLOW IN/ && !/ on /{print}' | grep -v "$WGPORT/udp" | sed 's/  */ /g')
+PUB=$(printf '%s\n' "$U" | awk '/ALLOW IN/' | grep -v "$WGPORT/udp" | grep -v " on $TIF " | sed 's/  */ /g')  # public: not bound to the tunnel interface (a rule bound to a public interface such as eth0 counts too)
 [ -z "$PUB" ] && ok "no public allow rules except WireGuard" || bad "no public allow rules except WireGuard" "$(echo "$PUB" | head -2 | tr '\n' ';')"
 has "WireGuard port allowed" "$U" "$WGPORT/udp"
 has "SSH allowed on tunnel interface only" "$U" "22/tcp on $TIF"
 
 echo "== Listeners"
 PUBL=$(ss -H -ltun | awk '{split($5,a,":"); addr=$5; sub(/:[0-9]+$/,"",addr); gsub(/[\[\]]/,"",addr); port=$5; sub(/.*:/,"",port); if (addr !~ /^127\./ && addr != "::1" && addr !~ /^fe80/ && addr !~ "^'"$TPFX"'") print $1":"port}' | sort -u | tr '\n' ' ' | sed 's/ $//')
-check "only expected public listeners" "tcp:22 udp:$WGPORT" "$PUBL"
+# shellcheck disable=SC2086  # VERIFY_EXTRA_LISTENERS is a space separated list on purpose
+EXPECTED_PUBL=$(printf '%s\n' tcp:22 "udp:$WGPORT" ${VERIFY_EXTRA_LISTENERS:-} | sort -u | tr '\n' ' ' | sed 's/ $//')
+check "only expected public listeners" "$EXPECTED_PUBL" "$PUBL"
 
 echo "== WireGuard"
 ip link show "$TIF" >/dev/null 2>&1 && ok "interface $TIF exists" || bad "interface $TIF exists" "missing"
@@ -86,7 +89,9 @@ else
 fi
 
 echo "== Services and audit"
-for s in ssh.socket ufw fail2ban auditd chrony unattended-upgrades; do systemctl is-active --quiet "$s" && ok "$s active" || bad "$s active" "not running"; done
+# sshd runs either socket-activated (ssh.socket) or as a plain service (ssh.service), depending on the image; either is fine
+if systemctl is-active --quiet ssh.socket || systemctl is-active --quiet ssh.service; then ok "ssh active (socket or service)"; else bad "ssh active (socket or service)" "neither ssh.socket nor ssh.service is running"; fi
+for s in ufw fail2ban auditd chrony unattended-upgrades; do systemctl is-active --quiet "$s" && ok "$s active" || bad "$s active" "not running"; done
 [ "$(auditctl -l 2>/dev/null | wc -l)" -ge 20 ] && ok "audit rules loaded" || bad "audit rules loaded" "$(auditctl -l 2>/dev/null | wc -l) rules"
 has "fail2ban ignores tunnel network" "$(fail2ban-client get sshd ignoreip 2>/dev/null)" "${TPFX}"
 if [ "$MON" = "yes" ]; then

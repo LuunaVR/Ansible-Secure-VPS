@@ -32,11 +32,11 @@ argument_specs:
       accounts_admin_pubkey:
         type: str
         default: ""
-        description: Public key line for the administrator. Empty means no key file is written. Never put a private key here.
+        description: Public key line for the administrator, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. Never put a private key here.
       accounts_agent_pubkey:
         type: str
         default: ""
-        description: Public key line for the automation account. Empty means no key file is written.
+        description: Public key line for the automation account, one OpenSSH public key line (checked before anything changes). Empty means no key file is written.
       accounts_key_from:
         type: str
         default: ""

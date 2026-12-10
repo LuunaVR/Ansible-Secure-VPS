@@ -45,7 +45,7 @@ You pin the collection to a git commit, describe your host in a variables file, 
 | Collection version | 0.1.0 |
 | Licence | [AGPL-3.0-only](https://github.com/LuunaVR/Ansible-Secure-VPS/blob/main/LICENSE) |
 | Tested operating system | Ubuntu 26.04 |
-| Tested ansible-core | 2.20.1 (2.20.0 or newer is required) |
+| Tested ansible-core | 2.20.1 on a server, 2.20.12 in CI (2.20.7 or newer is recommended, 2.20.0 is the minimum) |
 | Local mode (run on the server itself) | Tested |
 | Remote-controller mode (run from Linux or macOS over SSH) | Supported by the layout, untested |
 | Windows as an Ansible controller | Not possible (Ansible does not run natively on Windows) |

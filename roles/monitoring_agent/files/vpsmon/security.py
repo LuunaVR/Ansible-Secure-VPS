@@ -315,11 +315,20 @@ def public_listeners(prefix):
     return public, tunnel
 
 
+# sshd runs socket-activated on some images and as a plain service on others: either one satisfies the watch.
+SERVICE_ALTERNATIVES = {"ssh.socket": ("ssh.service",), "ssh": ("ssh.socket",)}
+
+
+def service_active(name, run=subprocess.run):
+    """True when the unit, or one of its documented alternatives, is active."""
+    return any(run(["systemctl", "is-active", "--quiet", unit]).returncode == 0 for unit in (name,) + SERVICE_ALTERNATIVES.get(name, ()))
+
+
 def periodic_loop(cfg):
     while True:
         try:
             for svc in cfg["services"]:
-                active = subprocess.run(["systemctl", "is-active", "--quiet", svc]).returncode == 0
+                active = service_active(svc)
                 key = f"svc-{svc}"
                 if active:
                     notify.resolve(key, "security", f"{svc} is running again")

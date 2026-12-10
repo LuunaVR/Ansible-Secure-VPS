@@ -20,8 +20,8 @@ Writes root-owned authorized key files (optionally restricted to a source addres
 | `secure_vps_ssh_group` | str | `ssh-users` | Group whose members may log in over SSH (also used by the ssh_hardening role). |
 | `secure_vps_su_group` | str | `su-allowed` | Group whose members may use su to become root (also used by the su_restriction role). |
 | `accounts_agent_user` | str | `agent` | Name of the automation account (login only; sudo is a separate rule). |
-| `accounts_admin_pubkey` | str | `""` | Public key line for the administrator. Empty means no key file is written. Never put a private key here. |
-| `accounts_agent_pubkey` | str | `""` | Public key line for the automation account. Empty means no key file is written. |
+| `accounts_admin_pubkey` | str | `""` | Public key line for the administrator, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. Never put a private key here. |
+| `accounts_agent_pubkey` | str | `""` | Public key line for the automation account, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. |
 | `accounts_key_from` | str | `""` | Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Empty disables the restriction. |
 | `accounts_agent_passwordless_sudo` | bool | `false` | Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately. |
 | `accounts_key_dir` | path | `/etc/ssh/authorized_keys` | Root-owned directory of authorized key files, one per account. |
@@ -51,9 +51,9 @@ Before enabling on a new host confirm that outbound TCP 853 works and keep conso
 
 ## fail2ban_ignore
 
-Never let fail2ban ban the administrator tunnel network
+Never let fail2ban ban the administrator tunnel network, and keep it running
 
-Adds the tunnel network and loopback to the fail2ban ignore list. Applies only where fail2ban is installed.
+Adds the tunnel network and loopback to the fail2ban ignore list, and makes sure the service is enabled and running (a stopped service is started again). Applies only where fail2ban is installed.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
@@ -77,6 +77,7 @@ Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files 
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
+| `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert. |
 | `monitoring_agent_components` | list (security, boot, digest, heartbeat, freeze) | `["security", "boot", "digest", "heartbeat"]` | Which components run. freeze needs a QEMU/KVM guest agent and is off by default. |
 | `monitoring_agent_start_watchers` | bool | `true` | Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards. |
 | `monitoring_agent_webhooks_file` | path | `""` | Controller-side file with the notification webhook URLs, one NAME=URL line per channel (VPS_UPTIME, VPS_SYSTEM, VPS_SECURITY, VPS_DIGEST). Empty leaves an installed file alone. |
@@ -119,6 +120,12 @@ The firewall rule for the dashboard port is created by the ufw_baseline role (se
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
+| `monitoring_netdata_update_every` | int | `1` | Seconds between samples. Raising it (2 or 5) lowers Netdata's CPU use on a small server, at the cost of resolution. |
+| `monitoring_netdata_tier0_retention_size` | str | `1GiB` | Disk space for the per-sample tier, for example 256MiB on a small disk. Retention is 14 days or this size, whichever is reached first. |
+| `monitoring_netdata_cpu_quota` | str | `25%` | systemd CPUQuota for the Netdata service. |
+| `monitoring_netdata_memory_high` | str | `300M` | systemd MemoryHigh for the Netdata service (reclaim pressure starts here). |
+| `monitoring_netdata_memory_max` | str | `512M` | systemd MemoryMax for the Netdata service (hard ceiling). On a server with 1 GB of RAM or less choose a lower value. |
+| `monitoring_netdata_go_d_modules` | list | `["wireguard", "ping", "systemdunits"]` | Go collector modules to run. Measured on a 1 GB server, each module costs only a few megabytes on top of the collector process's fixed cost, so trimming this list saves little; it mainly removes checks you do not need. |
 | `secure_vps_tunnel_subnet` | str | required | CIDR of the private administrator network, for example 10.0.0.0/24. |
 | `secure_vps_tunnel_server_ip` | str | derived | The server's address inside the tunnel. Defaults to the .1 address of secure_vps_tunnel_subnet (a /24 is assumed). |
 | `monitoring_netdata_allow_pattern` | str | derived | Netdata access pattern for the tunnel network. Defaults to the first three octets of the subnet followed by .* (a /24 is assumed). |
@@ -201,6 +208,7 @@ It changes nothing on the host apart from placing the script.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
+| `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert. |
 | `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
 | `verify_baseline_expect_monitoring` | bool | `false` | Also verify the monitoring agent (units, secret file permissions). |
 | `verify_baseline_fail_on_failure` | bool | `true` | Fail the play when a check fails. Set to false to only report. |

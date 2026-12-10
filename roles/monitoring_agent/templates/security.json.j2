@@ -13,7 +13,7 @@
   "admin_users": [secure_vps_admin_user],
   "agent_users": monitoring_agent_agent_users,
   "allowed_sources": monitoring_agent_allowed_sources,
-  "expected_public_listeners": ns.public,
+  "expected_public_listeners": ns.public + secure_vps_extra_public_listeners,
   "expected_tunnel_listeners": ns.tunnel,
   "tunnel_prefix": tunnel_prefix,
   "services": monitoring_agent_watched_services,

@@ -1,7 +1,8 @@
 name: Docs
 
 # Builds the documentation with Zensical (preferred) and with MkDocs Material (fallback) to prove that the pages stay generator-agnostic.
-# It never publishes: there is no deployment step. Publishing to GitHub Pages needs a public repository and the maintainer's approval.
+# After a push to main, the publish job commits the generated Zensical site to the pages branch (generated static files only, never source). GitHub Pages
+# itself is switched on by the maintainer in the repository settings, with the pages branch and its root folder as the source.
 on:
   push:
     branches: [main]
@@ -38,8 +39,10 @@ jobs:
         env:
           REQUIREMENTS: ${{ matrix.generator == 'zensical' && 'requirements-docs.txt' || 'requirements-docs-fallback.txt' }}
         run: |
+          python3 --version
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet -r "$REQUIREMENTS"
+          "$RUNNER_TEMP/venv/bin/pip" freeze | grep -iE '^(zensical|mkdocs|mkdocs-material)=='
       - name: Build with Zensical
         if: matrix.generator == 'zensical'
         run: |
@@ -48,3 +51,63 @@ jobs:
         if: matrix.generator == 'mkdocs'
         run: |
           "$RUNNER_TEMP/venv/bin/mkdocs" build --strict
+
+  publish:
+    # The one exception to "the token is read-only": this job may push the generated site to the pages branch, and nothing else. The commit is made by the
+    # workflow's own identity, unsigned, because no signing key exists here; the pages branch carries no source and is not protected. Every other branch,
+    # the main branch included, is untouched. The site is scanned with the same generated-site rules as a local commit before it is pushed.
+    name: Publish (pages branch)
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'LuunaVR/Ansible-Secure-VPS'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write  # push to the pages branch
+      pages: write     # ask GitHub to build the site: a push made with the workflow token does not start a Pages build by itself
+    concurrency:
+      group: pages-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true  # needed for the push below, in this job only
+      - name: Install pinned tools
+        run: sh scripts/install-tools.sh
+      - name: Install the generator
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-docs.txt
+      - name: Build the site
+        run: |
+          "$RUNNER_TEMP/venv/bin/zensical" build --clean
+      - name: Check out the pages branch (it must already exist)
+        run: |
+          set -eu
+          git ls-remote --exit-code --heads origin pages >/dev/null || { echo "the pages branch does not exist: the maintainer creates it once, then this job maintains it" >&2; exit 1; }
+          git fetch --quiet --no-tags origin pages
+          git worktree add --quiet "$RUNNER_TEMP/pages" -B pages origin/pages
+      - name: Replace its content with the new site and scan it
+        run: |
+          set -eu
+          site="$RUNNER_TEMP/pages"
+          find "$site" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r site/. "$site/"
+          : > "$site/.nojekyll"
+          cd "$site"
+          git add -A
+          if git diff --cached --quiet; then echo "the site is up to date"; exit 0; fi
+          sh "$GITHUB_WORKSPACE/scripts/privacy-scan.sh" --staged
+      - name: Commit and push (a fast-forward of the pages branch only, never forced)
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/pages"
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "docs: update generated documentation website"
+          git push --quiet origin pages
+      - name: Ask GitHub to build the site (best effort)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Documented: commits pushed with the workflow token do not trigger a Pages build. This request is the documented way to ask for one. It does
+          # nothing until the maintainer has enabled Pages, and GitHub does not state which token permission it needs, so a failure is only a warning.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null || echo "::warning::could not request a Pages build; push another commit or run the build from the repository settings"

@@ -8,7 +8,7 @@ ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do ip -4 addr show wg0 2>/dev/nul
 # Strip setuid bits and file capabilities from plugins this server does not use (re-applied on every start, so package upgrades cannot restore them)
 ExecStartPre=+/bin/sh -c 'cd /usr/libexec/netdata/plugins.d && for f in ebpf.plugin ebpf-go.plugin nfacct.plugin ioping.plugin local-listeners ndsudo; do [ -e "$$f" ] && chmod u-s,g-s "$$f"; done; for f in perf.plugin debugfs.plugin slabinfo.plugin network-viewer.plugin; do [ -e "$$f" ] && setcap -r "$$f"; done; exit 0'
 # Safety limits so monitoring can never starve the game servers later
-CPUQuota=25%
-MemoryHigh=300M
-MemoryMax=512M
+CPUQuota={{ monitoring_netdata_cpu_quota }}
+MemoryHigh={{ monitoring_netdata_memory_high }}
+MemoryMax={{ monitoring_netdata_memory_max }}
 Nice=10

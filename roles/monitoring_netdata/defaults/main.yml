@@ -9,3 +9,10 @@ monitoring_netdata_key_fingerprint: "6E155DC153906B73765A74A99DD4A74CECFA8F4F"  
 monitoring_netdata_key_url: https://repository.netdata.cloud/netdatabot.gpg.key
 monitoring_netdata_repo_url: https://repository.netdata.cloud/repos/stable/ubuntu/
 monitoring_netdata_repo_suite: "{{ ansible_facts.distribution_release }}/"
+# Resource controls. The defaults are the values that were always used; small servers can lower them (see the small-servers how-to).
+monitoring_netdata_update_every: 1          # seconds between samples; 2 or 5 cuts CPU on a small server
+monitoring_netdata_tier0_retention_size: 1GiB   # disk for the per-sample tier (14 days or this size, whichever comes first)
+monitoring_netdata_cpu_quota: 25%
+monitoring_netdata_memory_high: 300M
+monitoring_netdata_memory_max: 512M
+monitoring_netdata_go_d_modules: [wireguard, ping, systemdunits]

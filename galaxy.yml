@@ -29,10 +29,12 @@ build_ignore:
   - .githooks
   - .github
   - scripts
+  - templates
   - site
   - mkdocs.yml
   - .yamllint
   - .ansible-lint
+  - .ansible
   - requirements-*.txt
   - tests
   - docs

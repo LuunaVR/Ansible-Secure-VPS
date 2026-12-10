@@ -7,7 +7,7 @@
 | [`accounts`](variables.md#accounts) | Administrator and automation accounts, SSH key files and the agent kill switch |
 | [`auditd`](variables.md#auditd) | Focused local audit logging with auditd |
 | [`dns_dot`](variables.md#dns_dot) | Strict DNS-over-TLS with DNSSEC through systemd-resolved |
-| [`fail2ban_ignore`](variables.md#fail2ban_ignore) | Never let fail2ban ban the administrator tunnel network |
+| [`fail2ban_ignore`](variables.md#fail2ban_ignore) | Never let fail2ban ban the administrator tunnel network, and keep it running |
 | [`monitoring_agent`](variables.md#monitoring_agent) | Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, optional freeze monitor) |
 | [`monitoring_netdata`](variables.md#monitoring_netdata) | Local-only Netdata, reachable through the tunnel |
 | [`ssh_hardening`](variables.md#ssh_hardening) | Key-only SSH with a group allow-list, no root login and no password login |

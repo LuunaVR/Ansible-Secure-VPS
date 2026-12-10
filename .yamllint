@@ -8,6 +8,7 @@ rules:
   indentation: {spaces: consistent, indent-sequences: consistent}
   braces: {max-spaces-inside: 1}
   brackets: {max-spaces-inside: 1}
+  octal-values: {forbid-implicit-octal: true, forbid-explicit-octal: true}  # also required by ansible-lint
 ignore: |
   .tools/
   .local/

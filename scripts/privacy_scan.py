@@ -28,11 +28,17 @@ import subprocess
 import sys
 
 ALLOW_PRAGMA = "privacy:allow"
+# Generated site mode (see main_checkout and generated_site_context): only for a branch that the tracked policy names as generated static output.
+GENERATED = False
+GENERATED_BUNDLE_EXTENSIONS = (".js", ".css")          # vendor bundles: minified code is full of dotted identifiers and number runs
+GENERATED_BUNDLE_SKIP = ("ip-address", "domain-name")  # the generic address and domain rules only; every private value (local/) still applies
+GENERATED_BARE_FILES = (".nojekyll", "LICENSE")
 GITLEAKS_VERSION = "8.30.1"
 POLICY_FILE = ".privacy-policy.json"
 # Tracked, generic policy: terms that must not appear (for example a provider name in the provider-neutral repository), domains that
 # are fine to mention, standard protocol ports and the owner-approved public identifiers. It never holds a real environment value; those come from the local folder only.
-POLICY = {"approved_public": [], "forbidden_terms": [], "allowed_domains": [], "standard_ports": [22, 53, 80, 123, 443, 853, 3306, 5432, 6379, 19132, 19133, 19999, 25565, 25575, 51820]}
+POLICY = {"approved_public": [], "forbidden_terms": [], "allowed_domains": [], "generated_site_branches": [], "generated_site_allowed_domains": [],
+          "generated_site_extensions": [], "standard_ports": [22, 53, 80, 123, 443, 853, 3306, 5432, 6379, 19132, 19133, 19999, 25565, 25575, 51820]}
 
 WELL_KNOWN_PUBLIC_ADDRESSES = {
     "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112",
@@ -427,7 +433,7 @@ def reportable_ip(text):
 EXPLAIN = []  # labels of private sources that matched (filled only with --explain)
 
 
-def scan_line(line, private):
+def scan_line(line, private, skip=()):
     """Return the ids of every rule that matches the line."""
     if ALLOW_PRAGMA in line:
         return []
@@ -464,7 +470,45 @@ def scan_line(line, private):
             hits.append("private-identifier")
             if EXPLAIN is not None:
                 EXPLAIN.extend(p.label for p in matched)
-    return hits
+    return [h for h in hits if h not in skip]
+
+
+def generated_path_ok(path):
+    """Generated site output is static files only: a known web asset type, never source, scripts, workflows or configuration."""
+    base = path.rsplit("/", 1)[-1]
+    if base in GENERATED_BARE_FILES:
+        return True
+    return os.path.splitext(base)[1].lower() in [e.lower() for e in POLICY.get("generated_site_extensions", [])]
+
+
+def main_checkout(repo):
+    """The main working tree when `repo` is a linked worktree of another checkout, else None."""
+    common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], repo).strip().rstrip("/" + chr(92))
+    if os.path.basename(common) != ".git":
+        return None
+    home = os.path.dirname(common)
+    return None if os.path.samefile(home, repo) else home
+
+
+def generated_site_context(repo):
+    """(home, policy) when `repo` is a linked worktree whose branch the main checkout's tracked policy declares as generated site output. The
+    policy and the ignored private values then come from the main checkout, because an orphan site tree has neither. A branch name alone does
+    nothing: the policy of the main checkout must declare it, and the main checkout itself is always scanned in the normal, strict mode."""
+    home = main_checkout(repo)
+    if not home:
+        return None
+    policy = load_policy(home)
+    branch = git(["symbolic-ref", "--short", "-q", "HEAD"], repo, check=False).strip()
+    return (home, policy) if branch and branch in policy["generated_site_branches"] else None
+
+
+def is_generated_tip(repo, sha):
+    """True when `sha` is the tip of a branch that the policy declares as generated site output (the pre-push scan runs in the main checkout)."""
+    for branch in POLICY.get("generated_site_branches", []):
+        tip = git(["rev-parse", "--verify", "-q", "--end-of-options", f"refs/heads/{branch}^{{commit}}"], repo, check=False).strip()
+        if tip and tip == sha:
+            return True
+    return False
 
 
 def png_chunks(data):
@@ -509,17 +553,20 @@ def scan_file(path, data, private):
     checked against them."""
     if path != POLICY_FILE:
         return _scan_file(path, data, private)
-    saved = POLICY["forbidden_terms"]
+    saved_terms, saved_domains = POLICY["forbidden_terms"], POLICY["allowed_domains"]
     POLICY["forbidden_terms"] = []
+    POLICY["allowed_domains"] = saved_domains + POLICY.get("generated_site_allowed_domains", [])
     try:
         return _scan_file(path, data, private)
     finally:
-        POLICY["forbidden_terms"] = saved
+        POLICY["forbidden_terms"], POLICY["allowed_domains"] = saved_terms, saved_domains
 
 
 def _scan_file(path, data, private):
     """Findings for one file version (its path and its content)."""
     out = [Finding(path, 0, r) for r in path_findings(path, private)]
+    if GENERATED and not generated_path_ok(path):
+        out.append(Finding(path, 0, "generated-site-unexpected-file"))
     if path.lower().endswith(".png"):
         chunks = png_chunks(data)
         if chunks is None:
@@ -534,8 +581,9 @@ def _scan_file(path, data, private):
             out.append(Finding(path, 0, "binary-needs-review"))
         return out
     text = data.decode("utf-8", "replace")
+    skip = GENERATED_BUNDLE_SKIP if GENERATED and path.lower().endswith(GENERATED_BUNDLE_EXTENSIONS) else ()
     for n, line in enumerate(text.split("\n"), 1):
-        for rule in scan_line(line, private):
+        for rule in scan_line(line, private, skip):
             out.append(Finding(path, n, rule))
     return out
 
@@ -669,19 +717,37 @@ def main(argv=None):
     try:
         repo = git(["rev-parse", "--show-toplevel"], os.path.abspath(args.repo)).strip()
         tools = os.path.abspath(args.tools) if args.tools else repo
-        global POLICY
+        global POLICY, GENERATED
         POLICY = load_policy(repo)
+        GENERATED = False
+        home = repo
         if args.history:
             return run_gitleaks(tools, repo, ["git", "--log-opts=" + " ".join(args.history), "."])
+        site = None if args.pushed else generated_site_context(repo)
+        if site:
+            home, POLICY = site
+            tools = os.path.abspath(args.tools) if args.tools else home
+            GENERATED = True
+        elif args.pushed:
+            resolved = git(["rev-parse", "--verify", "--end-of-options", args.pushed + "^{commit}"], repo).strip()
+            GENERATED = is_generated_tip(repo, resolved)
+        if GENERATED:
+            POLICY = dict(POLICY, allowed_domains=POLICY["allowed_domains"] + POLICY["generated_site_allowed_domains"])
         problems = []
-        private = load_private_patterns(repo, problems)
+        private = load_private_patterns(home, problems)
         if args.pushed:
             files, findings = scan_pushed(repo, args.pushed, private)
+            scope = "file versions brought by the commits that no remote-tracking branch has yet" + ("" if files else " (none outstanding)")
         elif args.staged:
             files, findings = scan_staged(repo, private)
+            scope = "the staged snapshot (exactly what a commit would contain)"
         else:
             files, findings = scan_tree(repo, private)
+            scope = "the working tree: every tracked file as it is on disk (modified ones included) plus untracked files that are not ignored"
         findings = problems + findings
+        if GENERATED:
+            scope += " [generated site output: policy and private values from the main checkout, static web files only]"
+        print("scope: " + scope)
         report(files, findings)
         if args.explain and EXPLAIN:
             for label in sorted(set(EXPLAIN)):

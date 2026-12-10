@@ -2,9 +2,9 @@
 # Strict DNS-over-TLS plus DNSSEC through systemd-resolved. Applies only where systemd-resolved is active.
 # Before enabling on a new host: confirm outbound TCP 853 works, and keep console access (a mistake here breaks name resolution).
 - name: Is systemd-resolved active?
-  ansible.builtin.command: systemctl is-active systemd-resolved
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
   register: dns_dot__resolved
-  changed_when: false
   failed_when: false
   check_mode: false
 
@@ -15,7 +15,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: dns_dot__resolved.stdout == "active"
+  when: dns_dot__resolved.status.ActiveState | default('') == 'active'
   notify: Restart resolved
 
 - name: Drop-in directory beside the netplan-generated network unit
@@ -25,7 +25,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: dns_dot__resolved.stdout == "active"
+  when: dns_dot__resolved.status.ActiveState | default('') == 'active'
 
 - name: Remove the provider's plaintext resolvers and search domain from the link
   ansible.builtin.copy:
@@ -34,5 +34,5 @@
     owner: root
     group: root
     mode: "0644"
-  when: dns_dot__resolved.stdout == "active"
+  when: dns_dot__resolved.status.ActiveState | default('') == 'active'
   notify: Reload network and resolved

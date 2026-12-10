@@ -7,16 +7,16 @@ ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 echo "== doctor"
 "$ROOT/scripts/doctor.sh" --quiet
-echo "== publication set"
+echo "== working tree (tracked files as on disk, including modified ones, plus untracked files)"
 "$ROOT/scripts/privacy-scan.sh"
 if [ -n "$(git diff --cached --name-only)" ]; then
-  echo "== staged snapshot"
+  echo "== staged snapshot (the index)"
   "$ROOT/scripts/privacy-scan.sh" --staged
 fi
 if git rev-parse --verify -q HEAD >/dev/null; then
   head=$(git rev-parse HEAD)
   base=$(git rev-parse --verify -q "refs/remotes/origin/$(git symbolic-ref --short HEAD)" || echo "0000000000000000000000000000000000000000")
-  echo "== outgoing commits (those not on the remote)"
+  echo "== outgoing commits (file versions and history not on the remote; 0 files means nothing is outstanding)"
   sh "$ROOT/scripts/check-commit-messages.sh" "$base" "$head"
   "$ROOT/scripts/py.sh" "$ROOT/scripts/repo_policy.py" commits "$base" "$head"
   "$ROOT/scripts/privacy-scan.sh" --pushed "$head"

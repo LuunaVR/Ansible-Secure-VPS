@@ -15,7 +15,7 @@
   loop_control:
     label: "{{ item.id | default('?') }}"
 
-- name: ufw installed
+- name: UFW installed
   ansible.builtin.apt:
     name: ufw
     state: present
@@ -36,10 +36,12 @@
 
 - name: Default policy for incoming traffic
   ansible.builtin.command: ufw default deny incoming
+  changed_when: true  # runs only when the policy is not already deny, so it always changes something
   when: "'deny (incoming)' not in ufw_baseline__ufw_status.stdout"
 
 - name: Default policy for outgoing traffic
   ansible.builtin.command: ufw default allow outgoing
+  changed_when: true  # runs only when the policy is not already allow, so it always changes something
   when: "'allow (outgoing)' not in ufw_baseline__ufw_status.stdout"
 
 - name: Build the list of baseline rules
@@ -68,6 +70,7 @@
     label: ufw rule
   when: ("ufw " ~ item) not in ufw_baseline__ufw_added.stdout
   register: ufw_baseline__added
+  changed_when: true  # each command runs only for a rule that is missing, so it always adds something
   failed_when: false  # judged by the next task, whose message is safe to print
   no_log: "{{ secure_vps_no_log | bool }}"  # the command line holds ports and the tunnel interface
 
@@ -82,4 +85,5 @@
 
 - name: Enable ufw
   ansible.builtin.command: ufw --force enable
+  changed_when: true  # runs only while the firewall is not active
   when: "'Status: active' not in ufw_baseline__ufw_status.stdout"

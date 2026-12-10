@@ -58,7 +58,7 @@
         dest: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.pub"
         owner: root
         group: root
-        mode: "0644"
+        mode: "0600"  # a public key is not secret, but the verifier keeps this whole directory root-only
       no_log: "{{ secure_vps_no_log | bool }}"
 
 - name: Configuration is private
@@ -69,9 +69,23 @@
     mode: "0600"
   when: wireguard_bootstrap__wg_conf.stat.exists
 
+- name: Public key file exists?
+  ansible.builtin.stat:
+    path: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.pub"
+  register: wireguard_bootstrap__wg_pub_file
+
+- name: Public key file is private to root (also on hosts that were set up by an earlier version)
+  ansible.builtin.file:
+    path: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.pub"
+    owner: root
+    group: root
+    mode: "0600"
+  when: wireguard_bootstrap__wg_pub_file.stat.exists
+
 - name: Interface enabled at boot and running
   ansible.builtin.systemd_service:
     name: "wg-quick@{{ secure_vps_tunnel_iface }}"
     enabled: true
     state: started
   when: wireguard_bootstrap_start_service | bool
+  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the package or its units are not installed yet
