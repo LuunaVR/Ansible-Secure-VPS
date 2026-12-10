@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph Server["Your Server"]
+    Logs(Login and Sudo Events)
+    Boot(Boots and Shutdowns)
+    Dash(Netdata Dashboard)
+    Tools(Monitoring Tools):::key
+  end
+  subgraph Ext["External Service"]
+    Check(Heartbeat Check)
+  end
+  subgraph Discord["Your Discord"]
+    Up(Uptime Channel)
+    Sys(System Channel)
+    Sec(Security Channel)
+    Dig(Digest Channel)
+  end
+  Logs --> Tools
+  Boot --> Tools
+  Dash -->|Alarms| Tools
+  Tools -->|Every Minute| Check
+  Check -->|Silence Alert| Up
+  Tools --> Up
+  Tools --> Sys
+  Tools --> Sec
+  Tools --> Dig
+  classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px

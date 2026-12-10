@@ -1,0 +1,31 @@
+flowchart TB
+  subgraph Devices["Your Devices"]
+    Laptop(Admin Laptop)
+  end
+  subgraph Provider["Your Provider"]
+    PFW(Provider Firewall)
+    Console(Provider Console)
+  end
+  subgraph Server["Your Server"]
+    UFW(Server Firewall)
+    Tunnel(WireGuard Tunnel)
+    SSH(SSH Access)
+    Base(Secure VPS Baseline):::key
+    Tools(Monitoring Tools)
+    Work(Your Workload)
+  end
+  subgraph Discord["Your Discord"]
+    Chan(Alert Channels)
+  end
+  Laptop -->|Encrypted| PFW
+  PFW --> UFW
+  UFW --> Tunnel
+  Tunnel --> SSH
+  Base -->|Hardens| SSH
+  Base -->|Configures| UFW
+  Base -->|Installs| Tools
+  Tools -->|Alerts| Chan
+  Laptop -->|Login| Console
+  Console -->|Recovery| Server
+  Work -.->|Declared Ports| UFW
+  classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px

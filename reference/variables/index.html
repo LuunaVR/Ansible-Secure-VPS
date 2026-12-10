@@ -1,0 +1,3216 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Luuna's Ansible baseline for hardening, monitoring and verifying a fresh Linux VPS">
+      
+      
+      
+        <link rel="canonical" href="https://luunavr.github.io/Ansible-Secure-VPS/reference/variables/">
+      
+      
+        <link rel="prev" href="../../how-to/rebuild-or-migrate-to-another-host/">
+      
+      
+        <link rel="next" href="../roles/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Variables - Ansible-Secure-VPS</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#variables" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Ansible-Secure-VPS" class="md-header__button md-logo" aria-label="Ansible-Secure-VPS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Ansible-Secure-VPS
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Variables
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/LuunaVR/Ansible-Secure-VPS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Ansible-Secure-VPS" class="md-nav__button md-logo" aria-label="Ansible-Secure-VPS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    Ansible-Secure-VPS
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LuunaVR/Ansible-Secure-VPS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting Started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting Started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/prerequisites/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Prerequisites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install-the-collection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install the Collection
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/configure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configure
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  First Run
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/verify-and-reboot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Verify and Reboot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Next Steps
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How-To Guides
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  How-To Guides
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/connect-through-the-tunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Connect Through the Tunnel
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/recover-from-a-lockout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recover From a Lockout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/add-or-replace-a-wireguard-device/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Add or Replace a WireGuard Device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/use-the-agent-kill-switch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Use the Agent Kill Switch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/operate-notifications/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operate Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/recover-dns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recover DNS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/add-a-service/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Add a Service
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/tune-for-a-small-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tune for a Small Server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/keep-the-baseline-up-to-date/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keep the Baseline Up to Date
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/rebuild-or-migrate-to-another-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rebuild or Migrate
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Variables
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Variables
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        accounts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#auditd" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        auditd
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dns_dot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        dns_dot
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fail2ban_ignore" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        fail2ban_ignore
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring_agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        monitoring_agent
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring_netdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        monitoring_netdata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ssh_hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ssh_hardening
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#su_restriction" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        su_restriction
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sysctl_hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        sysctl_hardening
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sysstat_tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        sysstat_tuning
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ufw_baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ufw_baseline
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify_baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        verify_baseline
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wireguard_bootstrap" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        wireguard_bootstrap
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roles
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verification-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Verification Checks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands-and-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Commands and Files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/security-layers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security Layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/access-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Access Model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/services-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Services and Ports
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Monitoring
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/hardware-requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hardware Requirements
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/secrets-and-privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secrets and Privacy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Threat Model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Decisions
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Decisions
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Index
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0001-key-only-ssh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0001 Key-Only SSH
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0002-two-firewall-layers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0002 Two Firewall Layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0003-accounts-and-key-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0003 Accounts and Key Files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0004-wireguard-admin-network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0004 WireGuard Administration Network
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0005-su-restriction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0005 Restrict su to a Group
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0006-audit-logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0006 Local Audit Logging
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0007-notification-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0007 Notification Pipeline
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0008-external-heartbeat/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0008 External Heartbeat
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0009-netdata-local-only/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0009 Netdata, Local Only
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0010-encrypted-dns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0010 Encrypted DNS with Strict Validation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0011-ansible-collection-and-local-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0011 Ansible Collection and Local Mode
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0012-freeze-monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0012 Filesystem Freeze Monitoring
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Providers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Index
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../providers/template/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Template
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Development
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Development
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/enforcement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Enforcement
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Testing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Releases
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Documentation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        accounts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#auditd" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        auditd
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dns_dot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        dns_dot
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fail2ban_ignore" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        fail2ban_ignore
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring_agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        monitoring_agent
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring_netdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        monitoring_netdata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ssh_hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ssh_hardening
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#su_restriction" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        su_restriction
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sysctl_hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        sysctl_hardening
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sysstat_tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        sysstat_tuning
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ufw_baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ufw_baseline
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify_baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        verify_baseline
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wireguard_bootstrap" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        wireguard_bootstrap
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="variables">Variables<a class="headerlink" href="#variables" title="Permanent link">&para;</a></h1>
+<!-- Generated by tools/generate_reference.py from each role's meta/argument_specs.yml. Do not edit by hand. -->
+
+<p>Every variable belongs to the role that uses it. Variables shared by several roles are prefixed <code>secure_vps_</code>; the rest are prefixed with the role name.
+Set them in your own (untracked) host variables; see <code>examples/host_vars.yml</code>.</p>
+<h2 id="accounts">accounts<a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h2>
+<p>Administrator and automation accounts, SSH key files and the agent kill switch</p>
+<p>Creates the SSH login group and the su group, the administrator account (sudo with a password, may use su) and an automation account.</p>
+<p>Writes root-owned authorized key files (optionally restricted to a source address), an optional passwordless sudo rule for the automation account and the agent-access kill switch.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_no_log</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.</td>
+</tr>
+<tr>
+<td><code>secure_vps_admin_user</code></td>
+<td>str</td>
+<td><code>admin</code></td>
+<td>Name of the administrator account.</td>
+</tr>
+<tr>
+<td><code>secure_vps_ssh_group</code></td>
+<td>str</td>
+<td><code>ssh-users</code></td>
+<td>Group whose members may log in over SSH (also used by the ssh_hardening role).</td>
+</tr>
+<tr>
+<td><code>secure_vps_su_group</code></td>
+<td>str</td>
+<td><code>su-allowed</code></td>
+<td>Group whose members may use su to become root (also used by the su_restriction role).</td>
+</tr>
+<tr>
+<td><code>accounts_agent_user</code></td>
+<td>str</td>
+<td><code>agent</code></td>
+<td>Name of the automation account (login only; sudo is a separate rule).</td>
+</tr>
+<tr>
+<td><code>accounts_admin_pubkey</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>Public key line for the administrator, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. Never put a private key here.</td>
+</tr>
+<tr>
+<td><code>accounts_agent_pubkey</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>Public key line for the automation account, one OpenSSH public key line (checked before anything changes). Empty means no key file is written.</td>
+</tr>
+<tr>
+<td><code>accounts_key_from</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Empty disables the restriction.</td>
+</tr>
+<tr>
+<td><code>accounts_agent_passwordless_sudo</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately.</td>
+</tr>
+<tr>
+<td><code>accounts_key_dir</code></td>
+<td>path</td>
+<td><code>/etc/ssh/authorized_keys</code></td>
+<td>Root-owned directory of authorized key files, one per account.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="auditd">auditd<a class="headerlink" href="#auditd" title="Permanent link">&para;</a></h2>
+<p>Focused local audit logging with auditd</p>
+<p>Installs auditd with a focused rule set (identity and authentication files, sudo and PAM, SSH, WireGuard and firewall configuration, local admin tools, systemd units, cron, kernel modules, time changes and commands run by logged-in users), local logging only.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auditd_max_log_file_mb</code></td>
+<td>int</td>
+<td><code>50</code></td>
+<td>Size in megabytes at which a log file is rotated.</td>
+</tr>
+<tr>
+<td><code>auditd_num_logs</code></td>
+<td>int</td>
+<td><code>8</code></td>
+<td>Number of rotated log files kept.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="dns_dot">dns_dot<a class="headerlink" href="#dns_dot" title="Permanent link">&para;</a></h2>
+<p>Strict DNS-over-TLS with DNSSEC through systemd-resolved</p>
+<p>Applies only where systemd-resolved is active. Two independent non-filtering resolver providers over IPv4 and IPv6, certificate name validation, DNSSEC validation and no plaintext fallback.</p>
+<p>Before enabling on a new host confirm that outbound TCP 853 works and keep console access, because a mistake breaks name resolution.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_primary_iface</code></td>
+<td>str</td>
+<td><code>eth0</code></td>
+<td>Name of the primary network interface as named by netplan (its generated unit is given a drop-in that clears the plaintext resolvers).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="fail2ban_ignore">fail2ban_ignore<a class="headerlink" href="#fail2ban_ignore" title="Permanent link">&para;</a></h2>
+<p>Never let fail2ban ban the administrator tunnel network, and keep it running</p>
+<p>Adds the tunnel network and loopback to the fail2ban ignore list, and makes sure the service is enabled and running (a stopped service is started again). Applies only where fail2ban is installed.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_tunnel_subnet</code></td>
+<td>str</td>
+<td>required</td>
+<td>CIDR of the private administrator network (WireGuard), for example 10.0.0.0/24.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="monitoring_agent">monitoring_agent<a class="headerlink" href="#monitoring_agent" title="Permanent link">&para;</a></h2>
+<p>Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, optional freeze monitor)</p>
+<p>Installs a small standard-library-only Python toolset (vpsmon-*) that sends Discord embeds to up to four channels (uptime, system, security, digest), with deduplication, cooldowns, recovery messages and consistent formatting. No host name, address or identifier is ever included in a message.</p>
+<p>The security watcher reports SSH logins, failed attempts, sudo and su use, bans, listener and service changes and changes to watched files, with the files listed as created, modified or deleted. It never forwards command lines.</p>
+<p>The daily digest summarises resources, tunnel handshakes, updates, logins, failures and changes, and flags only meaningful findings.</p>
+<p>The heartbeat pings an external dead-man's-switch URL so the whole host going silent is noticed without opening any port.</p>
+<p>The optional freeze monitor records periodic filesystem freezes of a QEMU/KVM guest agent and the journal delivery delays, and alerts only on abnormal behaviour.</p>
+<p>Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files and installed root-only; they are never logged or put on a command line.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_extra_public_listeners</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_components</code></td>
+<td>list (security, boot, digest, heartbeat, freeze)</td>
+<td><code>["security", "boot", "digest", "heartbeat"]</code></td>
+<td>Which components run. freeze needs a QEMU/KVM guest agent and is off by default.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_start_watchers</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_webhooks_file</code></td>
+<td>path</td>
+<td><code>""</code></td>
+<td>Controller-side file with the notification webhook URLs, one NAME=URL line per channel (VPS_UPTIME, VPS_SYSTEM, VPS_SECURITY, VPS_DIGEST). Empty leaves an installed file alone.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_heartbeat_url_file</code></td>
+<td>path</td>
+<td><code>""</code></td>
+<td>Controller-side file holding only the heartbeat ping URL. Empty leaves an installed file alone.</td>
+</tr>
+<tr>
+<td><code>secure_vps_admin_user</code></td>
+<td>str</td>
+<td><code>admin</code></td>
+<td>The administrator account; its logins are classified as expected.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_agent_users</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Automation accounts whose logins are classified as expected.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_allowed_sources</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Source addresses SSH logins are expected from. Empty accepts any source for known accounts.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_peer_names</code></td>
+<td>dict</td>
+<td><code>{}</code></td>
+<td>Friendly names for tunnel peers keyed by the last octet of the peer address, shown in the digest.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_public_ssh_closed_at</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>ISO time (UTC) from which failed SSH attempts from outside the tunnel count as findings. Empty counts all of them.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_watched_services</code></td>
+<td>list</td>
+<td><code>["auditd", "fail2ban", "ufw", "ssh.socket"]</code></td>
+<td>Services whose absence is reported as a security problem.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_digest_probes</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Optional measurement CSV files summarised in the daily digest.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>csv</code></td>
+<td>path</td>
+<td>required</td>
+<td>Path of the CSV file on the host.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>timestamp_column</code></td>
+<td>str</td>
+<td><code>ts_utc</code></td>
+<td>Column holding the UTC timestamp (YYYY-MM-DDTHH:MM:SSZ).</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>trends</code></td>
+<td>list</td>
+<td>derived</td>
+<td>Columns compared with the previous week; a regression of more than 10 percent is flagged.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;&nbsp;&nbsp;<code>column</code></td>
+<td>str</td>
+<td>required</td>
+<td>CSV column.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;&nbsp;&nbsp;<code>label</code></td>
+<td>str</td>
+<td>derived</td>
+<td>Name shown in the digest.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;&nbsp;&nbsp;<code>better</code></td>
+<td>str (higher, lower)</td>
+<td><code>higher</code></td>
+<td>Whether a higher or lower value is better.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>network</code></td>
+<td>dict</td>
+<td>derived</td>
+<td>Columns that describe a ping measurement, shown as a network field.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;&nbsp;&nbsp;<code>column</code></td>
+<td>str</td>
+<td>required</td>
+<td>Column with the average round-trip time in milliseconds.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;&nbsp;&nbsp;<code>loss_column</code></td>
+<td>str</td>
+<td>derived</td>
+<td>Column with the packet loss percentage.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;&nbsp;&nbsp;<code>target</code></td>
+<td>str</td>
+<td>derived</td>
+<td>What was pinged, shown in the field.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_subnet</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>CIDR of the administrator network, used to recognise tunnel traffic.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_port</code></td>
+<td>int</td>
+<td><code>51820</code></td>
+<td>Public WireGuard UDP port (an expected public listener).</td>
+</tr>
+<tr>
+<td><code>secure_vps_netdata_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Whether Netdata listens on the tunnel (an expected tunnel listener).</td>
+</tr>
+<tr>
+<td><code>secure_vps_services</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Declared services (see the ufw_baseline role); public and tunnel-only ones become expected listeners.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>id</code></td>
+<td>str</td>
+<td>required</td>
+<td>Unique identifier.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>protocol</code></td>
+<td>str (tcp, udp)</td>
+<td><code>tcp</code></td>
+<td>Transport protocol.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>port</code></td>
+<td>int</td>
+<td>required</td>
+<td>Listening port.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>exposure</code></td>
+<td>str (public, tunnel-only, local)</td>
+<td><code>tunnel-only</code></td>
+<td>Who can reach the service.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="monitoring_netdata">monitoring_netdata<a class="headerlink" href="#monitoring_netdata" title="Permanent link">&para;</a></h2>
+<p>Local-only Netdata, reachable through the tunnel</p>
+<p>Adds the vendor repository with a pinned signing-key fingerprint, installs Netdata without letting it start unconfigured, and configures it to listen only on loopback and the tunnel address, with no Cloud connection, minimal collectors and bounded retention.</p>
+<p>Forwards its warnings and criticals to the notification pipeline of the monitoring_agent role through one narrow sudo rule.</p>
+<p>The firewall rule for the dashboard port is created by the ufw_baseline role (secure_vps_netdata_enabled).</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>monitoring_netdata_update_every</code></td>
+<td>int</td>
+<td><code>1</code></td>
+<td>Seconds between samples. Raising it (2 or 5) lowers Netdata's CPU use on a small server, at the cost of resolution.</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_tier0_retention_size</code></td>
+<td>str</td>
+<td><code>1GiB</code></td>
+<td>Disk space for the per-sample tier, for example 256MiB on a small disk. Retention is 14 days or this size, whichever is reached first.</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_cpu_quota</code></td>
+<td>str</td>
+<td><code>25%</code></td>
+<td>systemd CPUQuota for the Netdata service.</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_memory_high</code></td>
+<td>str</td>
+<td><code>300M</code></td>
+<td>systemd MemoryHigh for the Netdata service (reclaim pressure starts here).</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_memory_max</code></td>
+<td>str</td>
+<td><code>512M</code></td>
+<td>systemd MemoryMax for the Netdata service (hard ceiling). On a server with 1 GB of RAM or less choose a lower value.</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_go_d_modules</code></td>
+<td>list</td>
+<td><code>["wireguard", "ping", "systemdunits"]</code></td>
+<td>Go collector modules to run. Measured on a 1 GB server, each module costs only a few megabytes on top of the collector process's fixed cost, so trimming this list saves little; it mainly removes checks you do not need.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_subnet</code></td>
+<td>str</td>
+<td>required</td>
+<td>CIDR of the private administrator network, for example 10.0.0.0/24.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_server_ip</code></td>
+<td>str</td>
+<td>derived</td>
+<td>The server's address inside the tunnel. Defaults to the .1 address of secure_vps_tunnel_subnet (a /24 is assumed).</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_allow_pattern</code></td>
+<td>str</td>
+<td>derived</td>
+<td>Netdata access pattern for the tunnel network. Defaults to the first three octets of the subnet followed by .* (a /24 is assumed).</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_key_fingerprint</code></td>
+<td>str</td>
+<td><code>6E155DC153906B73765A74A99DD4A74CECFA8F4F</code></td>
+<td>Expected fingerprint of the repository signing key, enforced on every run. Empty accepts any key (weaker).</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_key_url</code></td>
+<td>str</td>
+<td><code>https://repository.netdata.cloud/netdatabot.gpg.key</code></td>
+<td>Where the repository signing key is downloaded from.</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_repo_url</code></td>
+<td>str</td>
+<td><code>https://repository.netdata.cloud/repos/stable/ubuntu/</code></td>
+<td>Package repository URL.</td>
+</tr>
+<tr>
+<td><code>monitoring_netdata_repo_suite</code></td>
+<td>str</td>
+<td>derived</td>
+<td>Repository suite. Defaults to the distribution release name followed by a slash.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ssh_hardening">ssh_hardening<a class="headerlink" href="#ssh_hardening" title="Permanent link">&para;</a></h2>
+<p>Key-only SSH with a group allow-list, no root login and no password login</p>
+<p>Installs an sshd drop-in that is read before distribution and provider drop-ins (sshd keeps the first value it reads), validates it with sshd -t and reloads the service.</p>
+<p>On hosts that use cloud-init, stops it from re-enabling SSH password login.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ssh_hardening_service</code></td>
+<td>str</td>
+<td><code>ssh</code></td>
+<td>Name of the SSH service unit (ssh on Ubuntu, sshd on many other distributions).</td>
+</tr>
+<tr>
+<td><code>ssh_hardening_authorized_keys_dir</code></td>
+<td>path</td>
+<td><code>/etc/ssh/authorized_keys</code></td>
+<td>Root-owned directory of authorized key files, one per account (written by the accounts role).</td>
+</tr>
+<tr>
+<td><code>secure_vps_ssh_group</code></td>
+<td>str</td>
+<td><code>ssh-users</code></td>
+<td>Only members of this group may log in over SSH.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="su_restriction">su_restriction<a class="headerlink" href="#su_restriction" title="Permanent link">&para;</a></h2>
+<p>Restrict su to one group</p>
+<p>Only members of the su group may become root with su. Root itself and sudo are unaffected. The group and its members come from the accounts role.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_su_group</code></td>
+<td>str</td>
+<td><code>su-allowed</code></td>
+<td>Group whose members may use su.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sysctl_hardening">sysctl_hardening<a class="headerlink" href="#sysctl_hardening" title="Permanent link">&para;</a></h2>
+<p>Small, low-risk kernel hardening additions</p>
+<p>Installs a sysctl drop-in with a few settings that distribution and provider defaults do not cover (hidden kernel pointers, no ICMP redirects, automatic reboot after a kernel panic). Takes no variables.</p>
+<p>This role takes no variables.</p>
+<h2 id="sysstat_tuning">sysstat_tuning<a class="headerlink" href="#sysstat_tuning" title="Permanent link">&para;</a></h2>
+<p>One averaged system activity sample per minute, kept for weeks</p>
+<p>Configures sysstat to record one averaged sample per minute (for CPU steal and latency evidence) and keep the history.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sysstat_tuning_history_days</code></td>
+<td>int</td>
+<td><code>28</code></td>
+<td>Days of history kept.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ufw_baseline">ufw_baseline<a class="headerlink" href="#ufw_baseline" title="Permanent link">&para;</a></h2>
+<p>Default-deny firewall with administrator access only through the tunnel</p>
+<p>Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface.</p>
+<p>Optionally opens the local-only Netdata dashboard port on the tunnel interface, and adds rules for the services declared in secure_vps_services (public ports, or tunnel-only ports; local services need no rule).</p>
+<p>It only adds rules. It never removes rules it does not know about, and each rule is added only when its exact command is absent (idempotent).</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_no_log</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_iface</code></td>
+<td>str</td>
+<td><code>wg0</code></td>
+<td>Name of the WireGuard tunnel interface.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_port</code></td>
+<td>int</td>
+<td><code>51820</code></td>
+<td>Public UDP port of the WireGuard server.</td>
+</tr>
+<tr>
+<td><code>secure_vps_netdata_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Open the Netdata dashboard port (19999/tcp) on the tunnel interface only.</td>
+</tr>
+<tr>
+<td><code>secure_vps_services</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Services this host runs, normally generated from a service registry.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>id</code></td>
+<td>str</td>
+<td>required</td>
+<td>Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>protocol</code></td>
+<td>str (tcp, udp)</td>
+<td><code>tcp</code></td>
+<td>Transport protocol.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>port</code></td>
+<td>int</td>
+<td>required</td>
+<td>Listening port (1-65535).</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>exposure</code></td>
+<td>str (public, tunnel-only, local)</td>
+<td><code>tunnel-only</code></td>
+<td>public opens the port to everyone, tunnel-only opens it on the tunnel interface only, local needs no firewall rule.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verify_baseline">verify_baseline<a class="headerlink" href="#verify_baseline" title="Permanent link">&para;</a></h2>
+<p>Read-only verification of the host against the secured baseline</p>
+<p>Copies the verification script to the host, runs it as root and fails when a check fails. About 55 checks cover the effective SSH configuration, accounts and su restriction, sudoers, the firewall, listening sockets, the tunnel, kernel settings, encrypted DNS, services, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.</p>
+<p>It changes nothing on the host apart from placing the script.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_extra_public_listeners</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert.</td>
+</tr>
+<tr>
+<td><code>secure_vps_no_log</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.</td>
+</tr>
+<tr>
+<td><code>verify_baseline_expect_monitoring</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Also verify the monitoring agent (units, secret file permissions).</td>
+</tr>
+<tr>
+<td><code>verify_baseline_fail_on_failure</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Fail the play when a check fails. Set to false to only report.</td>
+</tr>
+<tr>
+<td><code>verify_baseline_dir</code></td>
+<td>path</td>
+<td><code>/usr/local/lib/secure-vps</code></td>
+<td>Where the script is placed on the host.</td>
+</tr>
+<tr>
+<td><code>secure_vps_admin_user</code></td>
+<td>str</td>
+<td><code>admin</code></td>
+<td>The administrator account the checks expect.</td>
+</tr>
+<tr>
+<td><code>accounts_agent_user</code></td>
+<td>str</td>
+<td><code>agent</code></td>
+<td>The automation account the checks expect.</td>
+</tr>
+<tr>
+<td><code>secure_vps_ssh_group</code></td>
+<td>str</td>
+<td><code>ssh-users</code></td>
+<td>The SSH login group the checks expect.</td>
+</tr>
+<tr>
+<td><code>secure_vps_su_group</code></td>
+<td>str</td>
+<td><code>su-allowed</code></td>
+<td>The su group the checks expect.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_iface</code></td>
+<td>str</td>
+<td><code>wg0</code></td>
+<td>The tunnel interface.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_subnet</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>CIDR of the administrator network (used to tell tunnel sockets from public ones).</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_port</code></td>
+<td>int</td>
+<td><code>51820</code></td>
+<td>The public WireGuard port the checks expect.</td>
+</tr>
+<tr>
+<td><code>secure_vps_dns_dot_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Also verify encrypted DNS.</td>
+</tr>
+<tr>
+<td><code>secure_vps_netdata_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Also verify that Netdata is bound to the tunnel only.</td>
+</tr>
+<tr>
+<td><code>monitoring_agent_components</code></td>
+<td>list</td>
+<td><code>["security", "boot", "digest", "heartbeat"]</code></td>
+<td>The monitoring components expected to run when verify_baseline_expect_monitoring is set.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="wireguard_bootstrap">wireguard_bootstrap<a class="headerlink" href="#wireguard_bootstrap" title="Permanent link">&para;</a></h2>
+<p>Create the WireGuard tunnel configuration when it is missing</p>
+<p>Installs wireguard-tools. If the interface configuration does not exist, generates the server key on the host (in memory only, never on a command line) and writes the configuration from the declared peers. An existing configuration is never rewritten, so keys cannot change by accident.</p>
+<p>Enables and starts the interface at boot.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_no_log</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.</td>
+</tr>
+<tr>
+<td><code>wireguard_bootstrap_conf_dir</code></td>
+<td>path</td>
+<td><code>/etc/wireguard</code></td>
+<td>Directory of the WireGuard configuration files.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_iface</code></td>
+<td>str</td>
+<td><code>wg0</code></td>
+<td>Name of the tunnel interface.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_subnet</code></td>
+<td>str</td>
+<td>required</td>
+<td>CIDR of the private administrator network, for example 10.0.0.0/24.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_port</code></td>
+<td>int</td>
+<td><code>51820</code></td>
+<td>UDP port the server listens on.</td>
+</tr>
+<tr>
+<td><code>wireguard_bootstrap_server_address</code></td>
+<td>str</td>
+<td>derived</td>
+<td>Server address inside the tunnel with prefix length. Defaults to the .1 address of secure_vps_tunnel_subnet.</td>
+</tr>
+<tr>
+<td><code>wireguard_bootstrap_peers</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>name</code></td>
+<td>str</td>
+<td>required</td>
+<td>Friendly name used in a comment.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>public_key</code></td>
+<td>str</td>
+<td>required</td>
+<td>The peer's public key.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>address</code></td>
+<td>str</td>
+<td>required</td>
+<td>The peer's address inside the tunnel, a /32.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>psk_file</code></td>
+<td>path</td>
+<td>derived</td>
+<td>Optional path on the controller of the file that holds the preshared key. The content is never logged.</td>
+</tr>
+<tr>
+<td><code>wireguard_bootstrap_start_service</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Enable and start the interface. Turn off only for tests against a scratch directory.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.sections","navigation.top","content.code.copy"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

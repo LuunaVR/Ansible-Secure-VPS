@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph Devices["Your Devices"]
+    Laptop(Admin Laptop)
+  end
+  subgraph Provider["Your Provider"]
+    PFW(Provider Firewall)
+    Console(Provider Console)
+  end
+  subgraph Server["Your Server"]
+    UFW(Server Firewall)
+    Tunnel(WireGuard Tunnel):::key
+    SSH(SSH Access)
+    Dash(Netdata Dashboard)
+    Svc(Public Services)
+  end
+  Visitors(Other Internet Users)
+  Laptop -->|Encrypted UDP| PFW
+  PFW --> UFW
+  UFW --> Tunnel
+  Tunnel -->|Keys Only| SSH
+  Tunnel --> Dash
+  Visitors -.->|Declared Ports Only| PFW
+  UFW -.-> Svc
+  Laptop -->|Login| Console
+  Console -->|Recovery Access| Server
+  classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px
