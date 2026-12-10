@@ -747,50 +747,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#temporary-relief" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Temporary relief
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#restore-strict-mode" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Restore strict mode
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#turn-encrypted-dns-off-for-good" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Turn encrypted DNS off for good
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nothing-helps" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Nothing helps
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -2137,50 +2093,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#temporary-relief" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Temporary relief
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#restore-strict-mode" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Restore strict mode
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#turn-encrypted-dns-off-for-good" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Turn encrypted DNS off for good
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nothing-helps" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Nothing helps
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -2215,65 +2127,9 @@
 <ol>
 <li><strong>Is TCP 853 reachable?</strong> The resolver addresses are in the managed drop-in. Test the first one:</li>
 </ol>
-<p><code>bash
+<p>```bash
    resolver=$(awk -F'[= #]' '/^DNS=/{print $2}' /etc/systemd/resolved.conf.d/10-secure-vps-dot.conf)
-   timeout 5 bash -c "&lt;/dev/tcp/$resolver/853" &amp;&amp; echo open</code></p>
-<p>If it does not print <code>open</code>, your network or provider blocks port 853, or the resolver is down.
-3. <strong>What does the resolver log say?</strong></p>
-<p><code>bash
-   journalctl -u systemd-resolved --since -15min</code></p>
-<ol>
-<li><strong>Is it one name or everything?</strong> A DNSSEC validation failure affects only the one failing domain (that is DNSSEC working). If every name fails, look at the connection (step 2).</li>
-</ol>
-<h2 id="temporary-relief">Temporary relief<a class="headerlink" href="#temporary-relief" title="Permanent link">&para;</a></h2>
-<p>Relax the setting with a <strong>separate</strong> drop-in that sorts after the managed one, instead of editing the managed file. Later drop-ins win, and removing yours is the whole restore.</p>
-<p>Pick one level, the mildest that works.</p>
-<p><strong>Opportunistic DNS-over-TLS.</strong> Still tries TLS but falls back to plaintext when it cannot connect:</p>
-<p><code>bash
-sudo tee /etc/systemd/resolved.conf.d/90-temporary-relief.conf &gt;/dev/null &lt;&lt;'EOF'
-[Resolve]
-DNSOverTLS=opportunistic
-EOF
-sudo systemctl restart systemd-resolved</code></p>
-<p><strong>Plaintext, as a last resort.</strong> No encryption and no DNSSEC; use only until the cause is fixed:</p>
-<p><code>bash
-sudo tee /etc/systemd/resolved.conf.d/90-temporary-relief.conf &gt;/dev/null &lt;&lt;'EOF'
-[Resolve]
-DNSOverTLS=no
-DNSSEC=no
-EOF
-sudo systemctl restart systemd-resolved</code></p>
-<p>If the configured resolvers themselves are unreachable, also point to one you trust. An empty <code>DNS=</code> first resets the list:</p>
-<p><code>ini
-DNS=
-DNS=&lt;address of a resolver you trust&gt;</code></p>
-<p>Check:</p>
-<p><code>bash
-resolvectl query example.com</code></p>
-<blockquote>
-<p><strong>Note:</strong> Write down that you relaxed the setting and when. A relaxed resolver is a weaker host, and the verification will report it (<code>DNS-over-TLS on</code>, <code>DNSSEC validation on</code>) until you restore.</p>
-</blockquote>
-<h2 id="restore-strict-mode">Restore strict mode<a class="headerlink" href="#restore-strict-mode" title="Permanent link">&para;</a></h2>
-<ol>
-<li>Remove the relief file and restart the resolver:</li>
-</ol>
-<p><code>bash
-   sudo rm /etc/systemd/resolved.conf.d/90-temporary-relief.conf
-   sudo systemctl restart systemd-resolved</code></p>
-<ol>
-<li>If you changed the managed files by hand instead, run the baseline again. The <code>dns_dot</code> role puts them back, and the play reloads the network configuration and restarts the resolver:</li>
-</ol>
-<p><code>bash
-   cd /opt/secure-vps
-   export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-   ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml</code></p>
-<ol>
-<li>Confirm with <code>resolvectl status</code> and run the <a href="../../getting-started/verify-and-reboot/">verification</a>.</li>
-</ol>
-<h2 id="turn-encrypted-dns-off-for-good">Turn encrypted DNS off for good<a class="headerlink" href="#turn-encrypted-dns-off-for-good" title="Permanent link">&para;</a></h2>
-<p>Set <code>secure_vps_dns_dot_enabled: false</code> and run the baseline. Note that the role stops managing the files rather than removing them: delete <code>/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf</code> and the link drop-in under <code>/etc/systemd/network/10-netplan-eth0.network.d/</code> yourself (use your interface name), then restart <code>systemd-resolved</code> and run <code>networkctl reload</code>.</p>
-<h2 id="nothing-helps">Nothing helps<a class="headerlink" href="#nothing-helps" title="Permanent link">&para;</a></h2>
-<p>Use the provider console, which needs no DNS, and, as the last step, restore a snapshot. See <a href="../recover-from-a-lockout/">Recover from a lockout</a>.</p>
+   timeout 5 bash -c "</p>
 
 
 

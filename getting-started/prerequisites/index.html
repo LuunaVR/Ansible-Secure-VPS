@@ -2267,7 +2267,7 @@ secure_vps_extra_public_listeners: ["udp:68"]</code></p>
 <h2 id="the-controller">The controller<a class="headerlink" href="#the-controller" title="Permanent link">&para;</a></h2>
 <p>In the tested setup the controller is the server itself (local mode), so you need Ansible on the server:</p>
 <ul>
-<li><code>ansible-core</code> 2.20.0 or newer (tested with 2.20.1) and Python 3.</li>
+<li><code>ansible-core</code> 2.20.7 or newer and Python 3. It was tested on a server with 2.20.1 and runs in CI with 2.20.12; the collection itself needs 2.20.0. Versions before 2.20.7 have a known flaw (CVE-2026-11332) in <code>ansible-galaxy role install</code>: this collection never installs roles, but never install a role you do not trust with those versions. Check yours with <code>ansible --version</code>.</li>
 <li>Use your distribution package if it is recent enough, otherwise install <code>ansible-core</code> with <code>pipx</code> or into a virtual environment.</li>
 <li>On Ubuntu or Debian, install it <strong>without recommended packages</strong>: <code>ansible-core</code> recommends the full community <code>ansible</code> bundle, which adds about 216 MB of installed files and many Python libraries that this collection never uses (every task uses <code>ansible.builtin</code> only). On a small server that matters.</li>
 </ul>
