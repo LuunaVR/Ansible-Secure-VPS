@@ -1,0 +1,7 @@
+---
+# Read-only verification of the host against the secured baseline. Fails when a check fails.
+- name: Verify the baseline
+  hosts: all
+  become: true
+  roles:
+    - role: luunavr.secure_vps.verify_baseline

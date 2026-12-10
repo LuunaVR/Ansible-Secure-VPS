@@ -1,0 +1,9 @@
+---
+- name: Small kernel hardening additions
+  ansible.builtin.copy:
+    src: 60-hardening.conf
+    dest: /etc/sysctl.d/60-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply sysctl

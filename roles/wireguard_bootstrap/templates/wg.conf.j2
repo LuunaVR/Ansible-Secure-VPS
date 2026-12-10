@@ -1,0 +1,15 @@
+# Managed by Ansible (role wireguard_bootstrap), created once. Later edits are kept; the role never rewrites this file.
+[Interface]
+Address = {{ wireguard_bootstrap_server_address }}
+ListenPort = {{ secure_vps_wireguard_port }}
+PrivateKey = {{ wireguard_bootstrap__wg_private_key }}
+{% for peer in wireguard_bootstrap_peers %}
+
+# peer: {{ peer.name }}
+[Peer]
+PublicKey = {{ peer.public_key }}
+{% if peer.psk_file | default('') | length > 0 %}
+PresharedKey = {{ lookup('file', peer.psk_file) | trim }}
+{% endif %}
+AllowedIPs = {{ peer.address }}
+{% endfor %}

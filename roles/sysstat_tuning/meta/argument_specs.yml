@@ -1,0 +1,11 @@
+---
+argument_specs:
+  main:
+    short_description: One averaged system activity sample per minute, kept for weeks
+    description:
+      - Configures sysstat to record one averaged sample per minute (for CPU steal and latency evidence) and keep the history.
+    options:
+      sysstat_tuning_history_days:
+        type: int
+        default: 28
+        description: Days of history kept.

@@ -1,0 +1,62 @@
+name: Converge
+
+# Applies the baseline playbook to the GitHub-hosted runner itself, twice, to smoke-test the roles (second run must change nothing).
+# A runner is an ephemeral machine, not a server you control: this is a smoke test, not proof of how a real server behaves.
+# The monitoring part needs webhook and heartbeat secrets and is covered by the VM-level test (tests/vm/run-vm-test.sh) instead.
+# Manual only. EXPERIMENTAL: not yet run on a runner; expect to adjust the variables below on the first run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  converge:
+    name: Converge baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ansible-core and WireGuard tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-ci.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wireguard-tools ufw fail2ban auditd chrony unattended-upgrades
+      - name: Build and install the collection from this checkout
+        run: |
+          "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection build --output-path "$RUNNER_TEMP/build" .
+          "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection install "$RUNNER_TEMP"/build/luunavr-secure_vps-*.tar.gz -p "$RUNNER_TEMP/collections"
+      - name: Write throwaway variables (generated keys, documentation-range addresses)
+        run: |
+          set -eu
+          ssh-keygen -q -t ed25519 -N "" -f "$RUNNER_TEMP/admin_key"
+          peer_key=$(wg genkey | wg pubkey)
+          iface=$(ip route show default | awk '{print $5; exit}')
+          cat > "$RUNNER_TEMP/vars.yml" <<EOF
+          secure_vps_admin_user: ciadmin
+          accounts_admin_pubkey: "$(cat "$RUNNER_TEMP/admin_key.pub")"
+          accounts_agent_pubkey: "$(cat "$RUNNER_TEMP/admin_key.pub")"
+          accounts_key_from: ""
+          secure_vps_tunnel_subnet: 10.0.0.0/24
+          secure_vps_primary_iface: $iface
+          wireguard_bootstrap_peers:
+            - name: ci peer
+              public_key: "$peer_key"
+              address: 10.0.0.2/32
+          EOF
+      - name: Apply the baseline
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ runner.temp }}/collections
+        run: |
+          sudo --preserve-env=ANSIBLE_COLLECTIONS_PATH "$RUNNER_TEMP/venv/bin/ansible-playbook" -i localhost, -c local luunavr.secure_vps.baseline -e "@$RUNNER_TEMP/vars.yml"
+      - name: Apply again (idempotence)
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ runner.temp }}/collections
+        run: |
+          set -eu
+          out=$(sudo --preserve-env=ANSIBLE_COLLECTIONS_PATH "$RUNNER_TEMP/venv/bin/ansible-playbook" -i localhost, -c local luunavr.secure_vps.baseline -e "@$RUNNER_TEMP/vars.yml")
+          printf '%s\n' "$out" | tail -n 8
+          printf '%s\n' "$out" | grep -E 'changed=0 .*failed=0'

@@ -1,0 +1,16 @@
+---
+- name: Is fail2ban installed?
+  ansible.builtin.stat:
+    path: /etc/fail2ban/jail.d
+  register: fail2ban_ignore__f2b
+
+- name: Never ban the admin tunnel network
+  diff: false  # the rendered file holds environment-specific values
+  ansible.builtin.template:
+    src: 99-ignore-tunnel.conf.j2
+    dest: /etc/fail2ban/jail.d/99-ignore-wireguard.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: fail2ban_ignore__f2b.stat.exists
+  notify: Reload fail2ban

@@ -1,0 +1,16 @@
+---
+argument_specs:
+  main:
+    short_description: Focused local audit logging with auditd
+    description:
+      - Installs auditd with a focused rule set (identity and authentication files, sudo and PAM, SSH, WireGuard and firewall configuration, local admin
+        tools, systemd units, cron, kernel modules, time changes and commands run by logged-in users), local logging only.
+    options:
+      auditd_max_log_file_mb:
+        type: int
+        default: 50
+        description: Size in megabytes at which a log file is rotated.
+      auditd_num_logs:
+        type: int
+        default: 8
+        description: Number of rotated log files kept.

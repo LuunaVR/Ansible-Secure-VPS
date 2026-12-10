@@ -1,0 +1,59 @@
+---
+argument_specs:
+  main:
+    short_description: Create the WireGuard tunnel configuration when it is missing
+    description:
+      - Installs wireguard-tools. If the interface configuration does not exist, generates the server key on the host (in memory only, never on a command line)
+        and writes the configuration from the declared peers. An existing configuration is never rewritten, so keys cannot change by accident.
+      - Enables and starts the interface at boot.
+    options:
+      secure_vps_no_log:
+        type: bool
+        default: true
+        description: >-
+          Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log.
+          Leave it on. Turn it off only to debug on a disposable host, never on a real one.
+      wireguard_bootstrap_conf_dir:
+        type: path
+        default: /etc/wireguard
+        description: Directory of the WireGuard configuration files.
+      secure_vps_tunnel_iface:
+        type: str
+        default: wg0
+        description: Name of the tunnel interface.
+      secure_vps_tunnel_subnet:
+        type: str
+        required: true
+        description: CIDR of the private administrator network, for example 10.0.0.0/24.
+      secure_vps_wireguard_port:
+        type: int
+        default: 51820
+        description: UDP port the server listens on.
+      wireguard_bootstrap_server_address:
+        type: str
+        description: Server address inside the tunnel with prefix length. Defaults to the .1 address of secure_vps_tunnel_subnet.
+      wireguard_bootstrap_peers:
+        type: list
+        elements: dict
+        default: []
+        description: Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device.
+        options:
+          name:
+            type: str
+            required: true
+            description: Friendly name used in a comment.
+          public_key:
+            type: str
+            required: true
+            description: The peer's public key.
+          address:
+            type: str
+            required: true
+            description: The peer's address inside the tunnel, a /32.
+          psk_file:
+            type: path
+            description: Optional path on the controller of the file that holds the preshared key. The content is never logged.
+      wireguard_bootstrap_start_service:
+        type: bool
+        default: true
+        description: Enable and start the interface. Turn off only for tests against a scratch directory.

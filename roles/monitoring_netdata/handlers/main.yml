@@ -1,0 +1,9 @@
+---
+- name: Reload systemd for netdata
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart netdata
+  ansible.builtin.systemd_service:
+    name: netdata
+    state: restarted

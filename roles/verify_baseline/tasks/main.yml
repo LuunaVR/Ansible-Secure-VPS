@@ -1,0 +1,43 @@
+---
+# Runs the read-only baseline verification on the host and fails when a check fails. Output contains only check names and PASS or FAIL.
+- name: Verification script directory
+  ansible.builtin.file:
+    path: "{{ verify_baseline_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Verification script
+  ansible.builtin.copy:
+    src: verify-baseline.sh
+    dest: "{{ verify_baseline_dir }}/verify-baseline.sh"
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Run the verification
+  ansible.builtin.command: bash {{ verify_baseline_dir }}/verify-baseline.sh
+  environment:
+    VERIFY_ADMIN_USER: "{{ secure_vps_admin_user }}"
+    VERIFY_AGENT_USER: "{{ accounts_agent_user }}"
+    VERIFY_SSH_GROUP: "{{ secure_vps_ssh_group }}"
+    VERIFY_SU_GROUP: "{{ secure_vps_su_group }}"
+    VERIFY_TUNNEL_IFACE: "{{ secure_vps_tunnel_iface }}"
+    VERIFY_TUNNEL_PREFIX: "{{ (secure_vps_tunnel_subnet.split('.')[:3] | join('.') ~ '.') if secure_vps_tunnel_subnet else '' }}"
+    VERIFY_WG_PORT: "{{ secure_vps_wireguard_port }}"
+    VERIFY_REDACT: "{{ 'yes' if secure_vps_no_log | bool else 'no' }}"
+    VERIFY_DNS_DOT: "{{ 'yes' if secure_vps_dns_dot_enabled | bool else 'no' }}"
+    VERIFY_EXPECT_NETDATA: "{{ 'yes' if secure_vps_netdata_enabled | bool else 'no' }}"
+    VERIFY_EXPECT_MONITORING: "{{ 'yes' if verify_baseline_expect_monitoring | bool else 'no' }}"
+    VERIFY_MONITORING_COMPONENTS: "{{ monitoring_agent_components | join(' ') }}"
+  register: verify_baseline__result
+  changed_when: false
+  check_mode: false
+  failed_when: verify_baseline__result.rc != 0 and verify_baseline_fail_on_failure | bool
+  when: not ansible_check_mode  # the script is only placed on the host in a real run
+
+- name: Verification result
+  ansible.builtin.debug:
+    msg: "{{ verify_baseline__result.stdout_lines | select('match', '^(FAIL|RESULT)') | list }}"
+  when: not ansible_check_mode

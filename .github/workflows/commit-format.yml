@@ -1,0 +1,40 @@
+name: Commit format
+
+# Every commit message is one lowercase "type: subject" line of at most 7 words with no commas (scripts/commit-message-check.sh),
+# and every new commit uses the GitHub noreply address and UTC timestamps. The local commit-msg and pre-push hooks enforce
+# this on the machine that makes the commit (and also require a good signature, which CI cannot verify because it has no
+# public keys); this workflow reports a violation on GitHub for pushes and pull requests from anywhere else.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  commit-format:
+    name: Commit format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the commit messages
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: sh scripts/check-commit-messages.sh "$BASE_SHA" "$HEAD_SHA"
+      - name: Check the commit identity and timestamps
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: python3 -I scripts/repo_policy.py commits --no-signatures "$BASE_SHA" "$HEAD_SHA"
+      - name: Check the push shape (one cohesive commit per push, linear)
+        if: github.event_name == 'push'
+        env:
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: python3 -I scripts/push_shape.py range "$BASE_SHA" "$HEAD_SHA"

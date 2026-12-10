@@ -1,0 +1,14 @@
+{
+  "approved_public": ["Luuna", "LuunaVR"],
+  "forbidden_terms": ["gravelhost", "luuna-vps", "ghmon"],
+  "allowed_domains": [
+    "github.com", "githubusercontent.com", "github.io", "githubassets.com",
+    "netdata.cloud", "cloudflare-dns.com", "cloudflare.com", "dns.google", "google.com",
+    "example.com", "example.org", "example.net",
+    "ubuntu.com", "canonical.com", "ansible.com", "python.org", "pypi.org", "readthedocs.io",
+    "zensical.org", "mkdocs.org", "squidfunk.github.io",
+    "discord.com", "discordapp.com", "healthchecks.io", "hc-ping.com",
+    "wireguard.com", "openssh.com", "gnupg.org", "kernel.org", "gnu.org", "fsf.org", "shellcheck.net", "json-schema.org"
+  ],
+  "standard_ports": [22, 53, 80, 123, 443, 853, 3306, 5432, 6379, 19132, 19133, 19999, 25565, 25575, 51820]
+}

@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Proposes weekly updates for the SHA-pinned GitHub Actions. Dependabot's own commit messages do not follow the one-line
+  # rule, so squash-merge its pull requests with a message of your own ("ci: bump checkout action").
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"

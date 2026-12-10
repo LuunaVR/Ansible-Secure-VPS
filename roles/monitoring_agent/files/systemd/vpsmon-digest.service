@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily health digest to Discord
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vpsmon-digest
+Nice=10
+TimeoutStartSec=300
+NoNewPrivileges=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/vpsmon

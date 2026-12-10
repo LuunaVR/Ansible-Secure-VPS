@@ -1,0 +1,40 @@
+# Focused audit rules for the game-hosting VPS (local logging only; no alerting configured).
+# Search with: ausearch -k <key> -i   Summaries: aureport --summary
+# Rules are not locked (-e 1) so they can be changed without a reboot while the setup is still evolving.
+-D
+-b 8192
+-f 1
+
+# Identity and authentication
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k sudoers
+-w /etc/sudoers.d/ -p wa -k sudoers
+-w /etc/pam.d/ -p wa -k pam
+
+# Remote access, firewall and tunnel configuration
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+-w /etc/ssh/authorized_keys/ -p wa -k ssh_keys
+-w /root/.ssh/ -p wa -k ssh_keys
+-w /etc/wireguard/ -p wa -k wireguard
+-w /etc/ufw/ -p wa -k firewall
+-w /etc/default/ufw -p wa -k firewall
+-w /etc/fail2ban/ -p wa -k fail2ban
+
+# Local admin tools, services and scheduled jobs
+-w /usr/local/sbin/ -p wa -k local_admin_tools
+-w /usr/local/lib/bench/ -p wa -k local_admin_tools
+-w /etc/systemd/system/ -p wa -k systemd_units
+-w /etc/cron.d/ -p wa -k cron
+-w /var/spool/cron/ -p wa -k cron
+-w /etc/audit/ -p wa -k audit_config
+
+# Kernel modules and clock changes
+-a always,exit -F arch=b64 -S init_module -S finit_module -S delete_module -k modules
+-a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time_change
+
+# Every command run by a logged-in account (admin or agent), including commands run through sudo
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=-1 -k user_exec

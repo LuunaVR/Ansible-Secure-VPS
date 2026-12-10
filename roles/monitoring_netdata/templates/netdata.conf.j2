@@ -1,0 +1,55 @@
+[global]
+    # Local-only Netdata: no Cloud, no public exposure. Reviewed 2026-12-09.
+    update every = 1
+
+[web]
+    # Loopback (for the local digest and API checks) and the admin tunnel address only.
+    bind to = 127.0.0.1 {{ secure_vps_tunnel_server_ip }}
+    allow connections from = localhost {{ monitoring_netdata_allow_pattern }}
+    allow dashboard from = localhost {{ monitoring_netdata_allow_pattern }}
+    allow management from = localhost
+
+[db]
+    mode = dbengine
+    # tier 0: per-second data; tier 1: per-minute; tier 2: per-hour
+    dbengine tier 0 retention time = 14d
+    dbengine tier 0 retention size = 1GiB
+    dbengine tier 1 retention time = 90d
+    dbengine tier 1 retention size = 512MiB
+    dbengine tier 2 retention time = 1y
+    dbengine tier 2 retention size = 256MiB
+
+[ml]
+    # Anomaly detection costs CPU and RAM; threshold alerts are enough for now. Enable later if wanted.
+    enabled = no
+
+[plugins]
+    # Needed: system metrics, disk space, per-service cgroups, per-application charts, Go collectors.
+    proc = yes
+    diskspace = yes
+    cgroups = yes
+    apps = yes
+    go.d = yes
+    # Not needed on a small VM
+    perf = no
+    ebpf = no
+    nfacct = no
+    debugfs = no
+    slabinfo = no
+    python.d = no
+    charts.d = no
+    idlejitter = no
+    tc = no
+    ebpf-go = no
+    dem = no
+    network-viewer = no
+    ioping = no
+    otel = no
+    netflow = no
+    freeipmi = no
+    cups = no
+    ibm = no
+    xenstat = no
+    logs-management = no
+    systemd-journal = no
+    systemd-units = no

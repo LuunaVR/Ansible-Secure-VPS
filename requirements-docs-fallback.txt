@@ -1,0 +1,33 @@
+# Fallback documentation generator, every package pinned to the versions that were validated (see docs/development/documentation.md).
+# Validated with: Python 3.10.11 on Windows, `mkdocs build --strict`. Not yet validated: the CI environment (the runner's Python).
+# Material for MkDocs is in maintenance mode and MkDocs 2.0 is a rewrite, so this stays on MkDocs 1.x.
+Jinja2==3.1.6
+Markdown==3.10.3
+MarkupSafe==3.0.4
+PyYAML==6.0.4
+Pygments==2.21.0
+babel==2.19.0
+backrefs==8.1
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+colorama==0.4.6 ; sys_platform == "win32"
+ghp-import==2.1.0
+idna==3.21
+mergedeep==1.3.4
+mkdocs-get-deps==0.2.2
+mkdocs-material-extensions==1.3.1
+mkdocs-material==9.7.7
+mkdocs==1.6.1
+packaging==26.4
+paginate==0.5.7
+pathspec==1.1.1
+platformdirs==4.12.4
+pymdown-extensions==12.3
+python-dateutil==3.0.0
+pyyaml_env_tag==1.1
+requests==2.34.2
+six==1.17.0
+tzdata==2026.6 ; sys_platform == "win32"
+urllib3==2.8.0
+watchdog==6.0.0

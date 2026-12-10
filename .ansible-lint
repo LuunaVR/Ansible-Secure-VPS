@@ -1,0 +1,10 @@
+# Draft configuration: ansible-lint has not run yet (it needs Linux), so the first run decides what to adjust. It is advisory in CI until it is clean.
+profile: basic
+exclude_paths:
+  - .tools/
+  - .local/
+  - local/
+  - docs/
+  - tests/
+  - tools/
+  - site/

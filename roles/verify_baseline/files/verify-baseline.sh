@@ -1,0 +1,115 @@
+#!/bin/bash
+# Baseline verification: checks a server against the documented secured baseline and prints PASS/FAIL per check.
+# Runs locally on the server (as root) or through SSH:   ssh host 'sudo bash -s' < verify-baseline.sh
+# Environment-specific values come from environment variables (the verify_baseline role sets them from the same variables as the other roles); defaults are generic.
+#   VERIFY_ADMIN_USER VERIFY_AGENT_USER VERIFY_SSH_GROUP VERIFY_SU_GROUP VERIFY_TUNNEL_IFACE VERIFY_TUNNEL_PREFIX VERIFY_WG_PORT
+#   VERIFY_DNS_DOT (yes/no) VERIFY_EXPECT_NETDATA (yes/no) VERIFY_EXPECT_MONITORING (yes/no)
+#   VERIFY_MONITORING_COMPONENTS (space separated: security boot digest heartbeat freeze)
+# Exit code: 0 when every check passes, 1 otherwise.
+set -u
+ADMIN="${VERIFY_ADMIN_USER:-admin}"; AGENT="${VERIFY_AGENT_USER:-agent}"; SSHG="${VERIFY_SSH_GROUP:-ssh-users}"; SUG="${VERIFY_SU_GROUP:-su-allowed}"
+TIF="${VERIFY_TUNNEL_IFACE:-wg0}"; TPFX="${VERIFY_TUNNEL_PREFIX:-10.0.0.}"; WGPORT="${VERIFY_WG_PORT:-51820}"
+DOT="${VERIFY_DNS_DOT:-no}"; NETDATA="${VERIFY_EXPECT_NETDATA:-no}"; MON="${VERIFY_EXPECT_MONITORING:-no}"
+COMPONENTS="${VERIFY_MONITORING_COMPONENTS:-security boot digest heartbeat}"
+PASS=0; FAIL=0
+ok()   { PASS=$((PASS+1)); printf 'PASS  %s\n' "$1"; }
+# Failure details hold real values (account names, ports, addresses, listeners). They are withheld when VERIFY_REDACT=yes, which is the default
+# when the script is run by the playbook, so that task output and logs never carry them. Run the script by hand on the host to see them.
+bad()  { FAIL=$((FAIL+1)); if [ "${VERIFY_REDACT:-no}" = "yes" ]; then printf 'FAIL  %s  (details withheld)\n' "$1"; else printf 'FAIL  %s  (%s)\n' "$1" "$2"; fi; }
+check() { # name, expected, actual
+  if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "expected '$2', got '$3'"; fi
+}
+has() { # name, haystack, needle
+  if printf '%s' "$2" | grep -qF -- "$3"; then ok "$1"; else bad "$1" "missing '$3'"; fi
+}
+
+echo "== SSH (effective configuration)"
+S=$(sshd -T 2>/dev/null)
+sv() { printf '%s\n' "$S" | awk -v k="$1" '$1==k{ $1=""; sub(/^ /,""); print; exit}'; }
+check "root login off"            "no"        "$(sv permitrootlogin)"
+check "password login off"        "no"        "$(sv passwordauthentication)"
+check "keyboard-interactive off"  "no"        "$(sv kbdinteractiveauthentication)"
+check "publickey only"            "publickey" "$(sv authenticationmethods)"
+check "root-owned key files"      "/etc/ssh/authorized_keys/%u" "$(sv authorizedkeysfile)"
+check "group allow-list"          "$SSHG"     "$(sv allowgroups)"
+check "TCP forwarding local only" "local"     "$(sv allowtcpforwarding)"
+check "agent forwarding off"      "no"        "$(sv allowagentforwarding)"
+check "X11 forwarding off"        "no"        "$(sv x11forwarding)"
+check "max auth tries"            "3"         "$(sv maxauthtries)"
+
+echo "== Accounts and privileges"
+id "$ADMIN" >/dev/null 2>&1 && ok "admin account exists" || bad "admin account exists" "$ADMIN missing"
+id "$AGENT" >/dev/null 2>&1 && ok "agent account exists" || bad "agent account exists" "$AGENT missing"
+has "admin in $SSHG" "$(id -nG "$ADMIN" 2>/dev/null)" "$SSHG"
+has "admin in $SUG"  "$(id -nG "$ADMIN" 2>/dev/null)" "$SUG"
+printf '%s' "$(id -nG "$AGENT" 2>/dev/null)" | grep -qw "$SUG" && bad "agent not in $SUG" "agent is a member" || ok "agent not in $SUG"
+has "su restricted by group" "$(cat /etc/pam.d/su 2>/dev/null)" "pam_wheel.so use_uid group=$SUG"
+[ -f "/etc/ssh/authorized_keys/$ADMIN" ] && ok "admin key file present" || bad "admin key file present" "missing"
+[ -f "/etc/ssh/authorized_keys/$AGENT" ] && ok "agent key file present (or access switched off)" || bad "agent key file present" "missing (agent access may be switched off)"
+check "key files root-owned" "root:root" "$(stat -c '%U:%G' /etc/ssh/authorized_keys/* 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ $//')"
+[ -z "$(awk -F: '$1=="root"&&$2==""{print 1}' /etc/shadow)" ] && ok "root password not empty" || bad "root password not empty" "EMPTY"
+visudo -c >/dev/null 2>&1 && ok "sudoers syntax valid" || bad "sudoers syntax valid" "visudo -c failed"
+
+echo "== Firewall (UFW)"
+U=$(ufw status verbose 2>/dev/null)
+has "ufw active" "$U" "Status: active"
+has "default deny incoming" "$U" "deny (incoming)"
+PUB=$(printf '%s\n' "$U" | awk '/ALLOW IN/ && !/ on /{print}' | grep -v "$WGPORT/udp" | sed 's/  */ /g')
+[ -z "$PUB" ] && ok "no public allow rules except WireGuard" || bad "no public allow rules except WireGuard" "$(echo "$PUB" | head -2 | tr '\n' ';')"
+has "WireGuard port allowed" "$U" "$WGPORT/udp"
+has "SSH allowed on tunnel interface only" "$U" "22/tcp on $TIF"
+
+echo "== Listeners"
+PUBL=$(ss -H -ltun | awk '{split($5,a,":"); addr=$5; sub(/:[0-9]+$/,"",addr); gsub(/[\[\]]/,"",addr); port=$5; sub(/.*:/,"",port); if (addr !~ /^127\./ && addr != "::1" && addr !~ /^fe80/ && addr !~ "^'"$TPFX"'") print $1":"port}' | sort -u | tr '\n' ' ' | sed 's/ $//')
+check "only expected public listeners" "tcp:22 udp:$WGPORT" "$PUBL"
+
+echo "== WireGuard"
+ip link show "$TIF" >/dev/null 2>&1 && ok "interface $TIF exists" || bad "interface $TIF exists" "missing"
+check "IP forwarding off" "0" "$(sysctl -n net.ipv4.ip_forward)"
+[ "$(wg show "$TIF" peers 2>/dev/null | wc -l)" -ge 1 ] && ok "at least one peer" || bad "at least one peer" "none"
+check "wg config root-only" "600 root:root" "$(stat -c '%a %U:%G' /etc/wireguard/$TIF.conf 2>/dev/null)"
+systemctl is-enabled "wg-quick@$TIF" >/dev/null 2>&1 && ok "tunnel starts at boot" || bad "tunnel starts at boot" "not enabled"
+
+echo "== Kernel settings"
+check "kptr_restrict"  "2" "$(sysctl -n kernel.kptr_restrict)"
+check "panic reboot 10 s" "10" "$(sysctl -n kernel.panic)"
+check "no send_redirects default" "0" "$(sysctl -n net.ipv4.conf.default.send_redirects)"
+
+echo "== DNS"
+if [ "$DOT" = "yes" ]; then
+  R=$(resolvectl status 2>/dev/null)
+  has "DNS-over-TLS on" "$R" "+DNSOverTLS"
+  has "DNSSEC validation on" "$R" "DNSSEC=yes"
+  resolvectl query -t A example.com >/dev/null 2>&1 && ok "name resolution works" || bad "name resolution works" "query failed"
+else
+  echo "SKIP  encrypted DNS not expected on this host"
+fi
+
+echo "== Services and audit"
+for s in ssh.socket ufw fail2ban auditd chrony unattended-upgrades; do systemctl is-active --quiet "$s" && ok "$s active" || bad "$s active" "not running"; done
+[ "$(auditctl -l 2>/dev/null | wc -l)" -ge 20 ] && ok "audit rules loaded" || bad "audit rules loaded" "$(auditctl -l 2>/dev/null | wc -l) rules"
+has "fail2ban ignores tunnel network" "$(fail2ban-client get sshd ignoreip 2>/dev/null)" "${TPFX}"
+if [ "$MON" = "yes" ]; then
+  for c in $COMPONENTS; do
+    case "$c" in
+      security|freeze) u="vpsmon-$c.service"; systemctl is-active --quiet "$u" && ok "$u active" || bad "$u active" "not running" ;;
+      digest|heartbeat) u="vpsmon-$c.timer"; systemctl is-active --quiet "$u" && ok "$u active" || bad "$u active" "not running" ;;
+      boot) systemctl is-enabled --quiet vpsmon-boot.service && ok "vpsmon-boot.service enabled" || bad "vpsmon-boot.service enabled" "not enabled" ;;
+    esac
+  done
+  check "webhook file permissions" "600 root:root" "$(stat -c '%a %U:%G' /etc/vpsmon/webhooks.env 2>/dev/null)"
+fi
+if [ "$NETDATA" = "yes" ]; then
+  systemctl is-active --quiet netdata && ok "netdata active" || bad "netdata active" "not running"
+  NL=$(ss -H -ltn | awk '{print $4}' | grep ':19999$' | sed 's/:19999//' | sort | tr '\n' ' ' | sed 's/ $//')
+  case "$NL" in *0.0.0.0*|*'*'*|*'['*) bad "netdata bound narrowly" "$NL";; *) ok "netdata bound narrowly";; esac
+fi
+
+echo "== Hygiene"
+SU=$(find / -xdev -perm -4000 -type f 2>/dev/null | grep -vE "^/usr/(bin|lib|libexec|sbin)/(sudo|su|mount|umount|passwd|chsh|chfn|gpasswd|newgrp|pkexec|fusermount3|ssh-keysign|dbus-daemon-launch-helper|polkit-agent-helper-1|unix_chkpwd|chage|expiry|at|crontab|write|wall)$|cargo/bin|sudo.ws|sudo-rs|su-rs|openssh/ssh-keysign|dbus-1.0|netdata/plugins.d/cgroup-network" | tr '\n' ' ')
+[ -z "$SU" ] && ok "no unexpected setuid binaries" || bad "no unexpected setuid binaries" "$SU"
+[ -z "$(find /etc/wireguard /etc/vpsmon -type f -perm /077 2>/dev/null)" ] && ok "secret directories not group/world readable" || bad "secret directories not group/world readable" "$(find /etc/wireguard /etc/vpsmon -type f -perm /077 2>/dev/null | tr '\n' ' ')"
+
+echo
+echo "RESULT: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

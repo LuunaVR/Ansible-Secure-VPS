@@ -1,0 +1,23 @@
+[Unit]
+Description=Security event watcher (access and configuration changes, no routine command spam)
+After=auditd.service ssh.socket network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/vpsmon-security
+Restart=always
+RestartSec=10
+Nice=10
+CPUQuota=15%
+MemoryMax=96M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ReadWritePaths=/var/lib/vpsmon /var/log/vpsmon
+
+[Install]
+WantedBy=multi-user.target

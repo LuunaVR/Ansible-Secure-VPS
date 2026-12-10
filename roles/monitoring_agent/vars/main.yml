@@ -1,0 +1,10 @@
+---
+# Internal mapping of components to units (not a user setting).
+monitoring_agent__component_units:
+  security: [vpsmon-security.service]
+  freeze: [vpsmon-freeze.service]
+  boot: [vpsmon-boot.service]
+  digest: [vpsmon-digest.timer]
+  heartbeat: [vpsmon-heartbeat.timer]
+monitoring_agent__watchers: [vpsmon-security.service, vpsmon-freeze.service]
+monitoring_agent__oneshot: [vpsmon-boot.service]

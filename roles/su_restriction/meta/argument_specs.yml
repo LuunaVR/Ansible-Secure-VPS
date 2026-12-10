@@ -1,0 +1,11 @@
+---
+argument_specs:
+  main:
+    short_description: Restrict su to one group
+    description:
+      - Only members of the su group may become root with su. Root itself and sudo are unaffected. The group and its members come from the accounts role.
+    options:
+      secure_vps_su_group:
+        type: str
+        default: su-allowed
+        description: Group whose members may use su.

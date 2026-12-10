@@ -1,0 +1,21 @@
+---
+argument_specs:
+  main:
+    short_description: Key-only SSH with a group allow-list, no root login and no password login
+    description:
+      - Installs an sshd drop-in that is read before distribution and provider drop-ins (sshd keeps the first value it reads), validates it with sshd -t
+        and reloads the service.
+      - On hosts that use cloud-init, stops it from re-enabling SSH password login.
+    options:
+      ssh_hardening_service:
+        type: str
+        default: ssh
+        description: Name of the SSH service unit (ssh on Ubuntu, sshd on many other distributions).
+      ssh_hardening_authorized_keys_dir:
+        type: path
+        default: /etc/ssh/authorized_keys
+        description: Root-owned directory of authorized key files, one per account (written by the accounts role).
+      secure_vps_ssh_group:
+        type: str
+        default: ssh-users
+        description: Only members of this group may log in over SSH.

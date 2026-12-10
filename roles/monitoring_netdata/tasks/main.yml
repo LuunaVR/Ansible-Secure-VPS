@@ -1,0 +1,147 @@
+---
+# Local-only Netdata (no Cloud). The dashboard listens on loopback and the tunnel address only; the firewall rule is in ufw_baseline.
+- name: Netdata repository key (downloaded once)
+  ansible.builtin.shell: |
+    set -o pipefail
+    curl -fsS "{{ monitoring_netdata_key_url }}" | gpg --dearmor > /etc/apt/keyrings/netdata.gpg
+    chmod 0644 /etc/apt/keyrings/netdata.gpg
+  args:
+    executable: /bin/bash
+    creates: /etc/apt/keyrings/netdata.gpg
+
+- name: Read the key fingerprint
+  ansible.builtin.command: gpg --show-keys --with-colons /etc/apt/keyrings/netdata.gpg
+  register: monitoring_netdata__netdata_key
+  changed_when: false
+  check_mode: false
+
+- name: Key fingerprint matches the expected one
+  ansible.builtin.assert:
+    that: monitoring_netdata_key_fingerprint in (monitoring_netdata__netdata_key.stdout | regex_findall('(?m)^fpr:::::::::([0-9A-F]+):') | list)
+    fail_msg: "Netdata repository key does not match monitoring_netdata_key_fingerprint"
+  when: monitoring_netdata_key_fingerprint | length > 0
+
+- name: Netdata repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/netdata.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: {{ monitoring_netdata_repo_url }}
+      Suites: {{ monitoring_netdata_repo_suite }}
+      Signed-By: /etc/apt/keyrings/netdata.gpg
+  register: monitoring_netdata__netdata_repo
+
+- name: Refresh package lists after a repository change
+  ansible.builtin.apt:
+    update_cache: true
+  when: monitoring_netdata__netdata_repo is changed
+
+- name: Is Netdata installed?
+  ansible.builtin.stat:
+    path: /usr/sbin/netdata
+  register: monitoring_netdata__netdata_bin
+
+- name: Install Netdata without letting it start unconfigured (it would listen on all interfaces)
+  when: not monitoring_netdata__netdata_bin.stat.exists
+  block:
+    - name: Block service start during installation
+      ansible.builtin.copy:
+        dest: /usr/sbin/policy-rc.d
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          exit 101
+    - name: Install the package
+      ansible.builtin.apt:
+        name: netdata
+        state: present
+  always:
+    - name: Allow service start again
+      ansible.builtin.file:
+        path: /usr/sbin/policy-rc.d
+        state: absent
+
+- name: No anonymous statistics
+  ansible.builtin.file:
+    path: /etc/netdata/.opt-out-from-anonymous-statistics
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    mode: "0644"
+
+- name: Main configuration (local only, tunnel access)
+  diff: false  # the rendered file holds environment-specific values
+  ansible.builtin.template:
+    src: netdata.conf.j2
+    dest: /etc/netdata/netdata.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: Restart netdata
+
+- name: Service override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/netdata.service.d
+    state: directory
+    mode: "0755"
+
+- name: Service override (wait for the tunnel, strip unused privileges, resource limits)
+  diff: false  # the rendered file holds environment-specific values
+  ansible.builtin.template:
+    src: netdata-service-override.conf.j2
+    dest: /etc/systemd/system/netdata.service.d/10-secure-vps.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for netdata
+    - Restart netdata
+
+- name: Alarm bridge to the notification pipeline
+  ansible.builtin.copy:
+    src: health_alarm_notify.conf
+    dest: /etc/netdata/health_alarm_notify.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: Restart netdata
+
+- name: Collectors
+  ansible.builtin.copy:
+    src: go.d.conf
+    dest: /etc/netdata/go.d.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: Restart netdata
+
+- name: Ping collector (internet and gateway)
+  diff: false  # the rendered file holds environment-specific values
+  ansible.builtin.template:
+    src: ping.conf.j2
+    dest: /etc/netdata/go.d/ping.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: Restart netdata
+
+- name: Narrow sudo rule for the alarm bridge
+  ansible.builtin.copy:
+    content: |
+      netdata ALL=(root) NOPASSWD: /usr/local/sbin/vpsmon-notify alert *, /usr/local/sbin/vpsmon-notify resolve *
+    dest: /etc/sudoers.d/netdata-notify
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Netdata enabled and running
+  ansible.builtin.systemd_service:
+    name: netdata
+    enabled: true
+    state: started
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the package is not installed yet

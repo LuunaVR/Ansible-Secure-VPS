@@ -1,0 +1,4 @@
+# Structure of the untracked local/ folder, checked by scripts/check-local.sh (names only, never values).
+# required PATH | optional PATH | variable PATH NAME   (paths are relative to local/; the .example suffix of a template is dropped)
+optional private-patterns.txt
+optional related-repos.txt

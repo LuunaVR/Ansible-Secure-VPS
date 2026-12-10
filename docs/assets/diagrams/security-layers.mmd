@@ -1,0 +1,21 @@
+flowchart TB
+  subgraph Provider["Your Provider"]
+    A(Panel Account)
+    B(Provider Firewall)
+    H(Snapshots and Backups)
+  end
+  subgraph Server["Your Server"]
+    C(Server Firewall)
+    D(WireGuard Tunnel):::key
+    E(Key-Only SSH)
+    F(Separate Accounts)
+    G(Monitoring and Audit)
+  end
+  A --> B
+  B --> C
+  C --> D
+  D --> E
+  E --> F
+  F --> G
+  G --> H
+  classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px

@@ -1,0 +1,152 @@
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "roles", "monitoring_agent", "files"))
+from vpsmon import security  # noqa: E402
+
+CFG = {"admin_users": ["adm"], "agent_users": ["agent-user"], "allowed_sources": ["10.0.0.2", "10.0.0.3"],
+       "expected_public_listeners": [], "expected_tunnel_listeners": [], "tunnel_prefix": "10.0.0.", "services": []}
+
+
+class SshTests(unittest.TestCase):
+    def test_expected_agent_login_is_rate_limited_info(self):
+        ev = security.classify_ssh("Accepted publickey for agent-user from 10.0.0.2 port 5 ssh2: ED25519 SHA256:x", CFG, {})[0]
+        self.assertEqual((ev["severity"], ev["key"], ev["cooldown"]), ("info", "ssh-agent", 21600))
+
+    def test_admin_login_info(self):
+        ev = security.classify_ssh("Accepted publickey for adm from 10.0.0.3 port 5 ssh2", CFG, {})[0]
+        self.assertEqual((ev["severity"], ev["key"]), ("info", "ssh-admin"))
+
+    def test_unknown_user_or_source_is_critical(self):
+        for msg in ("Accepted publickey for mallory from 10.0.0.2 port 1 ssh2", "Accepted publickey for adm from 203.0.113.9 port 1 ssh2"):
+            self.assertEqual(security.classify_ssh(msg, CFG, {})[0]["severity"], "critical")
+
+    def test_failed_publickey_warns(self):
+        ev = security.classify_ssh("Failed publickey for adm from 10.0.0.2 port 7 ssh2", CFG, {})[0]
+        self.assertEqual(ev["severity"], "warning")
+
+    def test_refused_user(self):
+        ev = security.classify_ssh("User root from 10.0.0.2 not allowed because none of user's groups are listed in AllowGroups", CFG, {})[0]
+        self.assertEqual(ev["title"], "SSH Login Refused")
+
+    def test_preauth_threshold(self):
+        w = {}
+        msg = "Connection closed by authenticating user adm 10.0.0.2 port 62662 [preauth]"
+        self.assertEqual(security.classify_ssh(msg, CFG, w), [])
+        self.assertEqual(security.classify_ssh(msg, CFG, w), [])
+        self.assertEqual(security.classify_ssh(msg, CFG, w)[0]["title"], "Repeated Aborted Connections")
+
+    def test_irrelevant_line_ignored(self):
+        self.assertEqual(security.classify_ssh("Received disconnect from 10.0.0.2 port 1:11: disconnected by user", CFG, {}), [])
+
+
+class SudoSuTests(unittest.TestCase):
+    def test_su_success_and_failure(self):
+        self.assertEqual(security.classify_sudo_su("su", "(to root) adm on pts/0")[0]["title"], "Su Used")
+        self.assertEqual(security.classify_sudo_su("su", "pam_unix(su:auth): authentication failure; logname= uid=1001 euid=0")[0]["severity"], "warning")
+
+    def test_sudo_command_lines_are_not_forwarded(self):
+        self.assertEqual(security.classify_sudo_su("sudo", "agent-user : PWD=/srv/x ; USER=root ; COMMAND=/usr/bin/secret --token abc"), [])
+
+    def test_sudo_failure(self):
+        self.assertEqual(security.classify_sudo_su("sudo", "adm : 3 incorrect password attempts ; PWD=/ ; USER=root")[0]["severity"], "warning")
+
+    def test_agent_access_and_ban(self):
+        self.assertEqual(security.classify_misc("agent-access", "agent access revoked by adm")[0]["severity"], "warning")
+        self.assertEqual(security.classify_misc("fail2ban-server", "[sshd] Ban 10.0.0.9")[0]["severity"], "critical")
+
+
+class AuditTests(unittest.TestCase):
+    def rec(self, line):
+        rtype, ts, eid, rest = security.parse_audit_line(line)
+        return rtype, rest
+
+    def test_summary_from_records(self):
+        recs = [self.rec('type=PATH msg=audit(1.5:9): item=0 name="/etc/ssh/sshd_config.d/00-x.conf" inode=1'),
+                self.rec('type=SYSCALL msg=audit(1.5:9): arch=c000003e syscall=257 success=yes exit=3 auid=1001 uid=0 exe="/usr/bin/install" key="sshd"')]
+        key, uid, exe, paths, actions = security.audit_event_summary(recs)
+        self.assertEqual((key, uid, exe), ("sshd", 1001, "/usr/bin/install"))
+        self.assertEqual(paths, ["/etc/ssh/sshd_config.d/00-x.conf"])
+        self.assertEqual(actions, {})  # no nametype in this record: nothing is claimed
+
+    def test_created_deleted_and_modified_come_from_nametype(self):
+        sc = 'type=SYSCALL msg=audit(1.5:9): success=yes auid=1001 exe="/usr/bin/x" key="cron"'
+        created = [self.rec(sc),
+                   self.rec('type=PATH msg=audit(1.5:9): item=1 name="/etc/cron.d/job" inode=1 mode=0100644 ouid=0 ogid=0 nametype=CREATE'),
+                   self.rec('type=PATH msg=audit(1.5:9): item=0 name="/etc/cron.d/" inode=2 mode=040755 ouid=0 ogid=0 nametype=PARENT')]
+        _, _, _, paths, actions = security.audit_event_summary(created)
+        self.assertEqual((paths, actions), (["/etc/cron.d/job"], {"/etc/cron.d/job": {"created"}}))
+        deleted = [self.rec(sc), self.rec('type=PATH msg=audit(1.5:9): item=1 name="/etc/cron.d/job" mode=0100644 nametype=DELETE')]
+        self.assertEqual(security.audit_event_summary(deleted)[4], {"/etc/cron.d/job": {"deleted"}})
+        modified = [self.rec(sc), self.rec('type=PATH msg=audit(1.5:9): item=0 name="/etc/cron.d/job" mode=0100644 nametype=NORMAL')]
+        self.assertEqual(security.audit_event_summary(modified)[4], {"/etc/cron.d/job": {"modified"}})
+
+    def test_rename_is_delete_of_the_old_name_and_create_of_the_new(self):
+        recs = [self.rec('type=SYSCALL msg=audit(1.5:9): success=yes auid=1001 exe="/usr/bin/mv" key="sshd"'),
+                self.rec('type=PATH msg=audit(1.5:9): item=2 name="/etc/ssh/a.tmp" mode=0100600 nametype=DELETE'),
+                self.rec('type=PATH msg=audit(1.5:9): item=3 name="/etc/ssh/a" mode=0100600 nametype=CREATE')]
+        self.assertEqual(security.audit_event_summary(recs)[4], {"/etc/ssh/a.tmp": {"deleted"}, "/etc/ssh/a": {"created"}})
+
+    def test_directories_touched_as_containers_are_ignored(self):
+        recs = [self.rec('type=SYSCALL msg=audit(1.5:9): success=yes auid=1001 exe="/usr/bin/touch" key="firewall"'),
+                self.rec('type=PATH msg=audit(1.5:9): item=0 name="/etc/ufw/" mode=040755 nametype=NORMAL')]
+        self.assertEqual(security.audit_event_summary(recs)[3], [])
+
+    def test_bullets_show_what_happened_to_each_file(self):
+        self.assertEqual(security.bullet("/etc/x", {"deleted", "created"}), "• /etc/x (created, deleted)")
+        self.assertEqual(security.bullet("/etc/x", None), "• /etc/x")
+        c = security.Coalescer(quiet=0)
+        c.add("cron", "adm", "/usr/bin/vi", ["/etc/cron.d/a", "/etc/cron.d/b"], 1.0, {"/etc/cron.d/a": {"created"}, "/etc/cron.d/b": {"modified"}})
+        self.assertEqual(c.ready(2.0)[0]["desc"], "• /etc/cron.d/a (created)\n• /etc/cron.d/b (modified)")
+
+    def test_rule_loads_and_failures_are_ignored(self):
+        self.assertIsNone(security.audit_event_summary([self.rec('type=SYSCALL msg=audit(1.5:9): success=yes auid=1001 exe="/usr/sbin/auditctl" key="sshd"')]))
+        self.assertIsNone(security.audit_event_summary([self.rec('type=SYSCALL msg=audit(1.5:9): success=no auid=1001 exe="/usr/bin/vi" key="sshd"')]))
+
+    def test_coalescer_waits_for_quiet_and_merges(self):
+        c = security.Coalescer(quiet=90)
+        c.add("sshd", "adm", "/usr/bin/install", ["/etc/ssh/a"], 100.0)
+        c.add("sshd", "adm", "/usr/bin/sed", ["/etc/ssh/b"], 110.0)
+        self.assertEqual(c.ready(150.0), [])
+        out = c.ready(201.0)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["severity"], "warning")
+        self.assertEqual(out[0]["title"], "SSH Config Changed")
+        self.assertEqual(out[0]["desc"], "• /etc/ssh/a\n• /etc/ssh/b")
+        self.assertEqual(dict((f[0], f[1]) for f in out[0]["fields"])["By"], "adm")
+
+    def test_tool_working_files_and_parent_directories_are_dropped(self):
+        paths = ["/root/.ansible/tmp/x/", "/etc/wireguard/", "/etc/wireguard/wg0.conf", "/root/.ansible/tmp/x/.source.conf", "/tmp/wgtest/a"]
+        self.assertEqual(security.clean_paths(paths), ["/etc/wireguard/wg0.conf"])
+
+    def test_change_with_only_working_files_is_not_reported(self):
+        c = security.Coalescer(quiet=0)
+        c.add("wireguard", "adm", "/usr/bin/python3", ["/root/.ansible/tmp/a/", "/tmp/b"], 1.0)
+        self.assertEqual(c.ready(2.0), [])
+
+    def test_routine_module_loads_by_the_system_are_not_reported(self):
+        c = security.Coalescer(quiet=0)
+        c.add("modules", security.SYSTEM_ACTOR, "/usr/bin/kmod", [], 1.0)
+        self.assertEqual(c.ready(2.0), [])
+        c.add("modules", "adm", "/usr/sbin/modprobe", [], 3.0)
+        self.assertEqual(c.ready(4.0)[0]["title"], "Kernel Modules Changed")
+
+    def test_many_files_are_summarised(self):
+        c = security.Coalescer(quiet=0)
+        c.add("cron", "adm", "/usr/bin/vi", [f"/etc/cron.d/j{i}" for i in range(9)], 1.0)
+        desc = c.ready(2.0)[0]["desc"]
+        self.assertEqual(desc.count("•"), 7)
+        self.assertIn("and 3 more", desc)
+
+    def test_info_keys_are_info(self):
+        c = security.Coalescer(quiet=0)
+        c.add("firewall", security.SYSTEM_ACTOR, "/usr/sbin/ufw", ["/etc/ufw/user.rules"], 1.0)
+        self.assertEqual(c.ready(2.0)[0]["severity"], "info")
+
+    def test_actor_name_unset(self):
+        self.assertIn("system", security.actor_name(4294967295))
+
+
+if __name__ == "__main__":
+    unittest.main()

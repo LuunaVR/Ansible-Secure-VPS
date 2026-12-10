@@ -1,0 +1,11 @@
+---
+# Tunnel addressing. Defaults assume a /24 with the server on .1; override both if different. secure_vps_tunnel_subnet must be supplied.
+secure_vps_tunnel_server_ip: "{{ secure_vps_tunnel_subnet | regex_replace('\\.0/\\d+$', '.1') }}"
+monitoring_netdata_allow_pattern: "{{ secure_vps_tunnel_subnet | regex_replace('\\.0/\\d+$', '.*') }}"
+# Fingerprint of the Netdata repository signing key (no spaces), enforced on every run. It was pinned from the observed key after cross-checking
+# the vendor's build code, a second vendor host and a public keyserver (the vendor publishes no fingerprint). Set it to an empty string only to
+# accept whatever key the repository serves, which is weaker.
+monitoring_netdata_key_fingerprint: "6E155DC153906B73765A74A99DD4A74CECFA8F4F"  # gitleaks:allow (a public key fingerprint, not a secret)
+monitoring_netdata_key_url: https://repository.netdata.cloud/netdatabot.gpg.key
+monitoring_netdata_repo_url: https://repository.netdata.cloud/repos/stable/ubuntu/
+monitoring_netdata_repo_suite: "{{ ansible_facts.distribution_release }}/"

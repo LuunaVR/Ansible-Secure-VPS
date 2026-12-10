@@ -1,0 +1,42 @@
+---
+namespace: luunavr
+name: secure_vps
+version: 0.1.0
+readme: README.md
+authors:
+  - Luuna
+description: Ansible baseline for hardening, monitoring and verifying a fresh Linux VPS
+license:
+  - AGPL-3.0-only
+tags:
+  - security
+  - hardening
+  - vps
+  - wireguard
+  - monitoring
+  - ubuntu
+repository: https://github.com/LuunaVR/Ansible-Secure-VPS
+documentation: https://github.com/LuunaVR/Ansible-Secure-VPS
+homepage: https://github.com/LuunaVR/Ansible-Secure-VPS
+issues: https://github.com/LuunaVR/Ansible-Secure-VPS/issues
+build_ignore:
+  - .git*
+  - .local
+  - .tools
+  - .privacy-policy.json
+  - .gitleaks.toml
+  - .gitattributes
+  - .githooks
+  - .github
+  - scripts
+  - site
+  - mkdocs.yml
+  - .yamllint
+  - .ansible-lint
+  - requirements-*.txt
+  - tests
+  - docs
+  - local
+  - tools
+  - CLAUDE.md
+  - "*.tar.gz"

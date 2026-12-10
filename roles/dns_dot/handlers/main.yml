@@ -1,0 +1,9 @@
+---
+- name: Restart resolved
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted
+
+- name: Reload network and resolved
+  ansible.builtin.shell: networkctl reload && systemctl restart systemd-resolved
+  changed_when: true

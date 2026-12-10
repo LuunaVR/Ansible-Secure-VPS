@@ -1,0 +1,14 @@
+# Documentation site tools, every package pinned to the versions that were validated (see docs/development/documentation.md).
+# Validated with: Python 3.10.11 on Windows, `zensical build --clean` (all pages build, strict link checks are done by the MkDocs fallback).
+# Not yet validated: the CI environment (the runner's Python). Zensical is pre-1.0: bump these pins deliberately, rebuild, and re-validate.
+Jinja2==3.1.6
+Markdown==3.10.3
+MarkupSafe==3.0.4
+PyYAML==6.0.4
+Pygments==2.21.0
+click==8.5.1
+deepmerge==4.0.1
+pathspec==1.1.1
+pymdown-extensions==12.3
+tomli==2.5.0
+zensical==0.0.67

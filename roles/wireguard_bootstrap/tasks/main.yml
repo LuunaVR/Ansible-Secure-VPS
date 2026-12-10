@@ -1,0 +1,77 @@
+---
+- name: WireGuard tools installed
+  ansible.builtin.apt:
+    name: wireguard-tools
+    state: present
+
+- name: Configuration directory
+  ansible.builtin.file:
+    path: "{{ wireguard_bootstrap_conf_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Does the interface configuration already exist?
+  ansible.builtin.stat:
+    path: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.conf"
+  register: wireguard_bootstrap__wg_conf
+
+- name: Create the configuration (first run only)
+  when: not wireguard_bootstrap__wg_conf.stat.exists
+  block:
+    - name: At least one peer is required to create a configuration
+      ansible.builtin.assert:
+        that: wireguard_bootstrap_peers | length > 0
+        fail_msg: "wireguard_bootstrap_peers is empty: refusing to create a tunnel nobody can use"
+
+    - name: Generate the server private key (kept in memory only)
+      ansible.builtin.command: wg genkey
+      register: wireguard_bootstrap__wg_key
+      changed_when: true
+      no_log: true
+      check_mode: false
+
+    - name: Derive the public key (the private key goes in on stdin, never on a command line)
+      ansible.builtin.command: wg pubkey
+      args:
+        stdin: "{{ wireguard_bootstrap__wg_key.stdout }}"
+      register: wireguard_bootstrap__wg_pub
+      changed_when: false
+      no_log: true
+      check_mode: false
+
+    - name: Write the configuration
+      ansible.builtin.template:
+        src: wg.conf.j2
+        dest: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.conf"
+        owner: root
+        group: root
+        mode: "0600"
+      vars:
+        wireguard_bootstrap__wg_private_key: "{{ wireguard_bootstrap__wg_key.stdout }}"
+      no_log: true
+
+    - name: Keep the public key for adding to the clients
+      ansible.builtin.copy:
+        content: "{{ wireguard_bootstrap__wg_pub.stdout }}\n"
+        dest: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.pub"
+        owner: root
+        group: root
+        mode: "0644"
+      no_log: "{{ secure_vps_no_log | bool }}"
+
+- name: Configuration is private
+  ansible.builtin.file:
+    path: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  when: wireguard_bootstrap__wg_conf.stat.exists
+
+- name: Interface enabled at boot and running
+  ansible.builtin.systemd_service:
+    name: "wg-quick@{{ secure_vps_tunnel_iface }}"
+    enabled: true
+    state: started
+  when: wireguard_bootstrap_start_service | bool

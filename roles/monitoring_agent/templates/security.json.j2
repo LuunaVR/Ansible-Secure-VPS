@@ -1,0 +1,24 @@
+{#- Security watcher and digest configuration, built from variables. It holds real account names and sources, so the file is root-only. -#}
+{%- set tunnel_prefix = (secure_vps_tunnel_subnet.split('.')[:3] | join('.') ~ '.') if secure_vps_tunnel_subnet else '' -%}
+{#- sshd binds every address (the firewall limits it to the tunnel), so it counts as a listener outside the tunnel network; WireGuard is the public UDP port. -#}
+{%- set ns = namespace(public=['tcp:22', 'udp:' ~ secure_vps_wireguard_port], tunnel=['tcp:22']) -%}
+{%- if secure_vps_netdata_enabled | bool -%}{%- set ns.tunnel = ns.tunnel + ['tcp:19999'] -%}{%- endif -%}
+{%- for service in secure_vps_services -%}
+{%- set listener = (service.protocol | default('tcp')) ~ ':' ~ service.port -%}
+{%- set exposure = service.exposure | default('tunnel-only') -%}
+{%- if exposure == 'public' -%}{%- set ns.public = ns.public + [listener] -%}
+{%- elif exposure == 'tunnel-only' -%}{%- set ns.tunnel = ns.tunnel + [listener] -%}{%- endif -%}
+{%- endfor -%}
+{%- set config = {
+  "admin_users": [secure_vps_admin_user],
+  "agent_users": monitoring_agent_agent_users,
+  "allowed_sources": monitoring_agent_allowed_sources,
+  "expected_public_listeners": ns.public,
+  "expected_tunnel_listeners": ns.tunnel,
+  "tunnel_prefix": tunnel_prefix,
+  "services": monitoring_agent_watched_services,
+  "peer_names": monitoring_agent_peer_names,
+  "public_ssh_closed_at": monitoring_agent_public_ssh_closed_at,
+  "digest_probes": monitoring_agent_digest_probes,
+} -%}
+{{ config | to_nice_json(indent=1) }}

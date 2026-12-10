@@ -1,0 +1,13 @@
+---
+# WireGuard bootstrap. An existing configuration is never touched (keys must not change by accident); it is only created when missing.
+wireguard_bootstrap_conf_dir: /etc/wireguard
+secure_vps_tunnel_iface: wg0
+secure_vps_wireguard_port: 51820
+# Server address inside the tunnel (default: .1 of the subnet, same prefix length). secure_vps_tunnel_subnet must be supplied.
+wireguard_bootstrap_server_address: "{{ secure_vps_tunnel_subnet | regex_replace('\\.0/(\\d+)$', '.1/\\1') }}"
+# Peers: list of { name, public_key, address (a /32 inside the tunnel), psk_file (optional path on the controller; the content is never logged) }
+wireguard_bootstrap_peers: []
+# Enable and start the interface. Turn off only for tests against a scratch directory.
+wireguard_bootstrap_start_service: true
+# Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
+secure_vps_no_log: true

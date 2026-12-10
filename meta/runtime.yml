@@ -1,0 +1,3 @@
+---
+# Collection runtime requirements. ansible-core 2.20 is what the collection is tested with.
+requires_ansible: ">=2.20.0"

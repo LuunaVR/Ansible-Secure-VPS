@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# Before a commit: the commit identity, UTC timestamps and signing setup, then the publication gate on the exact staged
+# snapshot (privacy rules plus Gitleaks). Fails closed. Needs the tools from scripts/install-tools.sh.
+set -eu
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+"$ROOT/scripts/py.sh" "$ROOT/scripts/repo_policy.py" identity
+exec "$ROOT/scripts/privacy-scan.sh" --staged

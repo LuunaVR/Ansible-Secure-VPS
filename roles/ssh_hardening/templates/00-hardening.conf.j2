@@ -1,0 +1,16 @@
+# Managed by Ansible (role ssh_hardening). Named 00- so it is read before distribution and provider drop-ins (for example cloud-init's
+# 50-cloud-init.conf): sshd keeps the first value it reads for each keyword.
+# Key-only logins, keys kept in root-owned files, group allow-list, no root login.
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+AuthorizedKeysFile {{ ssh_hardening_authorized_keys_dir }}/%u
+AllowGroups {{ secure_vps_ssh_group }}
+X11Forwarding no
+MaxAuthTries 3
+LoginGraceTime 30
+# Forwarding: local forwards (ssh -L) stay available for troubleshooting; remote forwards and agent forwarding are off.
+AllowTcpForwarding local
+AllowAgentForwarding no

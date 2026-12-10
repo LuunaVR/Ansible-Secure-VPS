@@ -1,0 +1,7 @@
+---
+# Name of the SSH service unit (Ubuntu uses ssh, other distributions use sshd).
+ssh_hardening_service: ssh
+# Directory of root-owned authorized key files, one per account (the accounts role writes them).
+ssh_hardening_authorized_keys_dir: /etc/ssh/authorized_keys
+# Only members of this group may log in over SSH.
+secure_vps_ssh_group: ssh-users

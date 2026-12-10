@@ -1,0 +1,11 @@
+[Unit]
+Description=External heartbeat ping (dead-man's switch)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vpsmon-heartbeat
+TimeoutStartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

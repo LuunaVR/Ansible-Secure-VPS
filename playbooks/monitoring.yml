@@ -1,0 +1,9 @@
+---
+# Monitoring layer: the notification agent and, optionally, a local-only Netdata. Separate from the baseline so it can be applied and verified on its own.
+- name: Monitoring
+  hosts: all
+  become: true
+  roles:
+    - role: luunavr.secure_vps.monitoring_agent
+    - role: luunavr.secure_vps.monitoring_netdata
+      when: secure_vps_netdata_enabled | default(false) | bool

@@ -1,0 +1,4 @@
+# Extra private patterns for the pre-commit and pre-push scans: one regular expression per line, matched as private-identifier findings.
+# Values in local/environment, local/inventory, local/secrets and local/generated are picked up automatically; list here only what they do not cover
+# (an old host name, a panel account id, a domain you plan to use, a region). Untracked.
+# example: (?i)\bexample-account-name\b

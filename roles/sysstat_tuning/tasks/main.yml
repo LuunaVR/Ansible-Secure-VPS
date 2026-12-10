@@ -1,0 +1,48 @@
+---
+- name: sysstat installed
+  ansible.builtin.apt:
+    name: sysstat
+    state: present
+
+- name: Drop-in directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/systemd/system/sysstat-collect.service.d
+    - /etc/systemd/system/sysstat-collect.timer.d
+
+- name: One averaged sample per minute (service)
+  ansible.builtin.copy:
+    src: collect-override.conf
+    dest: /etc/systemd/system/sysstat-collect.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for sysstat
+
+- name: One averaged sample per minute (timer)
+  ansible.builtin.copy:
+    src: collect-timer-override.conf
+    dest: /etc/systemd/system/sysstat-collect.timer.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for sysstat
+    - Restart sysstat timer
+
+- name: History kept (days)
+  ansible.builtin.lineinfile:
+    path: /etc/sysstat/sysstat
+    regexp: '^HISTORY='
+    line: "HISTORY={{ sysstat_tuning_history_days }}"
+
+- name: Collection timer enabled
+  ansible.builtin.systemd_service:
+    name: sysstat-collect.timer
+    enabled: true
+    state: started

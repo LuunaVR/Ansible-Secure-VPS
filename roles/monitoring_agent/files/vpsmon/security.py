@@ -1,0 +1,358 @@
+"""Security event watcher: actionable access and configuration events, no routine command spam.
+
+Reads the systemd journal (sshd, sudo, su, fail2ban, agent-access) and the audit log (changes to watched files), applies a
+small policy (cooldowns, coalescing, expected users and sources from /etc/vpsmon/security.json) and reports through notify.
+Command lines are never forwarded.
+"""
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import threading
+import time
+
+from vpsmon import notify
+
+CONFIG_PATH = os.environ.get("VPSMON_SECURITY_CONFIG", "/etc/vpsmon/security.json")
+AUDIT_LOG = os.environ.get("VPSMON_AUDIT_LOG", "/var/log/audit/audit.log")
+
+HIGH_KEYS = {"sshd", "ssh_keys", "sudoers", "identity", "pam", "wireguard"}
+INFO_KEYS = {"firewall", "fail2ban", "audit_config", "cron", "systemd_units", "local_admin_tools", "modules"}
+KEY_LABELS = {
+    "sshd": "SSH Config", "ssh_keys": "SSH Keys", "sudoers": "Sudo Rules", "identity": "Accounts", "pam": "PAM Config",
+    "wireguard": "WireGuard Config", "firewall": "Firewall Config", "fail2ban": "Fail2ban Config", "audit_config": "Audit Config",
+    "cron": "Scheduled Jobs", "systemd_units": "Services", "local_admin_tools": "Admin Tools", "modules": "Kernel Modules",
+}
+# Paths that are working files of tools (Ansible, temp dirs), not real configuration
+NOISE_PREFIXES = ("/root/.ansible/", "/tmp/", "/var/tmp/", "/run/", "/proc/", "/dev/")
+MAX_FILES = 6
+IGNORED_EXE = {"/usr/sbin/auditctl", "/usr/sbin/augenrules", "/usr/sbin/auditd"}
+SSH_OK = re.compile(r"Accepted (\S+) for (\S+) from (\S+) port \d+")
+SSH_BAD_KEY = re.compile(r"Failed (publickey|password) for (?:invalid user )?(\S+) from (\S+)")
+SSH_BAD_USER = re.compile(r"(?:Invalid user (\S+) from (\S+)|User (\S+) from (\S+) not allowed)")
+SSH_PREAUTH = re.compile(r"(Connection closed by authenticating user|Disconnected from authenticating user|maximum authentication attempts exceeded) (\S+) (\S+)")
+SU_OK = re.compile(r"\(to (\S+)\) (\S+) on")
+AUTH_FAIL = re.compile(r"authentication failure|incorrect password|FAILED SU|NOT in sudoers|not in the sudoers|command not allowed", re.I)
+BAN = re.compile(r"\bBan (\S+)")
+
+
+def load_config(path=None):
+    try:
+        with open(path or CONFIG_PATH, encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except (FileNotFoundError, ValueError):
+        cfg = {}
+    cfg.setdefault("admin_users", [])
+    cfg.setdefault("agent_users", [])
+    cfg.setdefault("allowed_sources", [])
+    cfg.setdefault("expected_public_listeners", [])
+    cfg.setdefault("expected_tunnel_listeners", [])
+    cfg.setdefault("tunnel_prefix", "")
+    cfg.setdefault("services", ["auditd", "fail2ban", "ufw", "ssh.socket"])
+    return cfg
+
+
+def event(channel, severity, title, desc="", fields=None, key=None, cooldown=0):
+    return {"channel": channel, "severity": severity, "title": title, "desc": desc, "fields": fields or [], "key": key, "cooldown": cooldown}
+
+
+def classify_ssh(msg, cfg, window):
+    """Return a list of events for one sshd log line. `window` is a dict used to count pre-auth failures."""
+    m = SSH_OK.search(msg)
+    if m:
+        method, user, ip = m.groups()
+        known_user = user in cfg["admin_users"] or user in cfg["agent_users"]
+        known_src = not cfg["allowed_sources"] or ip in cfg["allowed_sources"]
+        if not known_user or not known_src:
+            return [event("security", "critical", "Unexpected SSH Login", f"{user} logged in with {method}.", [("User", user), ("Source", ip)])]
+        if user in cfg["admin_users"]:
+            return [event("security", "info", "Admin Login", "", [("User", user)], "ssh-admin", 1800)]
+        return [event("security", "info", "Agent Session", "", [("User", user)], "ssh-agent", 21600)]
+    m = SSH_BAD_KEY.search(msg)
+    if m:
+        method, user, ip = m.groups()
+        return [event("security", "warning", "SSH Login Failed", "", [("User", user), ("Method", method), ("Source", ip)], f"ssh-fail-{user}", 600)]
+    m = SSH_BAD_USER.search(msg)
+    if m:
+        user = m.group(1) or m.group(3)
+        ip = m.group(2) or m.group(4)
+        return [event("security", "warning", "SSH Login Refused", "", [("User", user), ("Source", ip)], f"ssh-refused-{user}", 600)]
+    m = SSH_PREAUTH.search(msg)
+    if m:
+        t = time.time()
+        window["pre"] = [x for x in window.get("pre", []) if t - x < 600] + [t]
+        if len(window["pre"]) >= 3:
+            n = len(window["pre"])
+            window["pre"] = []
+            return [event("security", "warning", "Repeated Aborted Connections", f"{n} in 10 minutes.", [("User", m.group(2)), ("Source", m.group(3))], "ssh-preauth", 1800)]
+    return []
+
+
+def classify_sudo_su(ident, msg):
+    if AUTH_FAIL.search(msg):
+        return [event("security", "warning", f"{'Su' if ident.startswith('su') else 'Sudo'} Failed", "", [], f"{ident}-fail", 300)]
+    if ident.startswith("su"):
+        m = SU_OK.search(msg)
+        if m:
+            return [event("security", "info", "Su Used", "", [("By", m.group(2)), ("To", m.group(1))], "su-ok", 300)]
+    return []
+
+
+def classify_misc(ident, msg):
+    if ident == "agent-access":
+        if "revoked" in msg:
+            return [event("security", "warning", "Agent Access Revoked", "")]
+        if "restored" in msg:
+            return [event("security", "info", "Agent Access Restored", "")]
+    if ident.startswith("fail2ban"):
+        m = BAN.search(msg)
+        if m:
+            return [event("security", "critical", "Address Banned", "", [("Address", m.group(1))], "f2b-ban", 300)]
+    return []
+
+
+def parse_audit_line(line):
+    m = re.match(r"type=(\w+) msg=audit\((\d+\.\d+):(\d+)\): (.*)", line)
+    if not m:
+        return None
+    rtype, ts, eid, rest = m.groups()
+    return rtype, float(ts), eid, rest
+
+
+ACTIONS = {"CREATE": "created", "DELETE": "deleted", "NORMAL": "modified"}
+ACTION_ORDER = ("created", "modified", "deleted")
+
+
+def audit_event_summary(records):
+    """From the records of one audit event, return (key, actor_uid, exe, paths, actions) or None.
+    `actions` maps each path to created, modified or deleted, taken from the PATH record's nametype (a rename is a delete of the old
+    name plus a create of the new one). Parent-directory entries and directories touched only as containers are left out."""
+    key = uid = exe = None
+    success = True
+    paths = []
+    actions = {}
+    for rtype, rest in records:
+        if rtype == "SYSCALL":
+            k = re.search(r'key="([^"]+)"', rest)
+            a = re.search(r"\bauid=(\d+)", rest)
+            e = re.search(r'exe="([^"]+)"', rest)
+            s_ = re.search(r"success=(\w+)", rest)
+            key = k.group(1) if k else None
+            uid = int(a.group(1)) if a else None
+            exe = e.group(1) if e else None
+            success = (s_.group(1) == "yes") if s_ else True
+        elif rtype == "PATH":
+            n = re.search(r'name="([^"]+)"', rest)
+            if not n:
+                continue
+            nt = re.search(r"\bnametype=(\w+)", rest)
+            nametype = nt.group(1) if nt else "UNKNOWN"
+            if nametype == "PARENT":
+                continue
+            mode = re.search(r"\bmode=(\d+)", rest)
+            is_dir = bool(mode) and (int(mode.group(1), 8) & 0o170000) == 0o040000
+            if is_dir and nametype == "NORMAL":
+                continue
+            paths.append(n.group(1))
+            if nametype in ACTIONS:
+                actions.setdefault(n.group(1), set()).add(ACTIONS[nametype])
+    if not key or exe in IGNORED_EXE or not success:
+        return None
+    return key, uid, exe, paths, actions
+
+
+class Coalescer:
+    """Collect configuration-change events per key and release one message after a quiet period."""
+
+    def __init__(self, quiet=90):
+        self.quiet = quiet
+        self.items = {}
+
+    def add(self, key, actor, exe, paths, now, actions=None):
+        e = self.items.setdefault(key, {"actors": set(), "exes": set(), "paths": [], "actions": {}, "count": 0, "last": now})
+        for path, acts in (actions or {}).items():
+            e["actions"].setdefault(path, set()).update(acts)
+        e["actors"].add(actor)
+        e["exes"].add(os.path.basename(exe or "?"))
+        for p in paths:
+            if p not in e["paths"]:
+                e["paths"].append(p)
+        e["count"] += 1
+        e["last"] = now
+
+    def ready(self, now):
+        out = []
+        for key in [k for k, v in self.items.items() if now - v["last"] >= self.quiet]:
+            v = self.items.pop(key)
+            files = clean_paths(v["paths"])
+            system_only = v["actors"] <= {SYSTEM_ACTOR}
+            if key == "modules" and system_only:
+                continue  # automatic module loads (firewall, tunnel, drivers) are routine
+            if v["paths"] and not files:
+                continue  # only tool working files were touched
+            sev = "warning" if key in HIGH_KEYS else "info"
+            desc = "\n".join(bullet(f, v["actions"].get(f)) for f in files[:MAX_FILES]) + (f"\n• and {len(files) - MAX_FILES} more" if len(files) > MAX_FILES else "")
+            fields = [("By", ", ".join(sorted(v["actors"])))]
+            tools = sorted(t for t in v["exes"] if t != "?")
+            if tools and not system_only:
+                fields.append(("Tool", ", ".join(tools[:3])))
+            out.append(event("security", sev, f"{KEY_LABELS.get(key, key)} Changed", desc, fields, f"cfg-{key}", 300))
+        return out
+
+
+def bullet(path, actions):
+    """One file line: the path and, when the audit record says so, what happened to it."""
+    acts = [a for a in ACTION_ORDER if a in (actions or ())]
+    return f"• {path}" + (f" ({', '.join(acts)})" if acts else "")
+
+
+def clean_paths(paths):
+    """Keep real configuration paths: drop tool working files, and directory entries that only name the parent of a listed file."""
+    kept = [p for p in paths if not p.startswith(NOISE_PREFIXES)]
+    return sorted(p for p in dict.fromkeys(kept) if not any(o != p and o.startswith(p.rstrip("/") + "/") for o in kept))
+
+
+SYSTEM_ACTOR = "system"
+
+
+def actor_name(uid):
+    if uid is None or uid in (4294967295, -1):
+        return SYSTEM_ACTOR
+    try:
+        import pwd
+        return pwd.getpwuid(uid).pw_name
+    except Exception:
+        return f"uid {uid}"
+
+
+def emit(ev):
+    notify.notify(ev["channel"], ev["severity"], ev["title"], ev["desc"], ev["fields"], key=ev["key"], cooldown=ev["cooldown"])
+
+
+def journal_loop(cfg):
+    # journalctl ANDs different fields, so the unit group and the identifier group are joined with "+" (OR) using FIELD=value matches
+    cmd = ["journalctl", "-f", "-n", "0", "-o", "json", "--no-pager", "_SYSTEMD_UNIT=ssh.service", "_SYSTEMD_UNIT=fail2ban.service", "+",
+           "SYSLOG_IDENTIFIER=sudo", "SYSLOG_IDENTIFIER=su", "SYSLOG_IDENTIFIER=su-l", "SYSLOG_IDENTIFIER=agent-access"]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, bufsize=1)
+    window = {}
+    for line in proc.stdout:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        msg = str(e.get("MESSAGE", ""))
+        ident = str(e.get("SYSLOG_IDENTIFIER", ""))
+        unit = str(e.get("_SYSTEMD_UNIT", ""))
+        events = []
+        if ident.startswith("sshd") or unit == "ssh.service":
+            events = classify_ssh(msg, cfg, window)
+        elif ident in ("sudo", "su", "su-l"):
+            events = classify_sudo_su(ident, msg)
+        else:
+            events = classify_misc(ident, msg)
+        for ev in events:
+            emit(ev)
+    raise SystemExit("journal follower ended")
+
+
+def audit_loop(cfg):
+    coalescer = Coalescer()
+    pending = {}
+    fh = None
+    inode = None
+    last_flush = time.time()
+
+    def open_log(seek_end):
+        f = open(AUDIT_LOG, encoding="utf-8", errors="replace")
+        if seek_end:
+            f.seek(0, os.SEEK_END)
+        return f, os.fstat(f.fileno()).st_ino
+    fh, inode = open_log(True)
+    while True:
+        line = fh.readline()
+        now = time.time()
+        if line:
+            p = parse_audit_line(line)
+            if p:
+                rtype, ts, eid, rest = p
+                pending.setdefault(eid, {"ts": now, "recs": []})["recs"].append((rtype, rest))
+        else:
+            time.sleep(1.0)
+            try:
+                if os.stat(AUDIT_LOG).st_ino != inode:
+                    fh.close()
+                    fh, inode = open_log(False)
+            except FileNotFoundError:
+                pass
+        if now - last_flush >= 2.0:
+            last_flush = now
+            for eid in [k for k, v in pending.items() if now - v["ts"] >= 2.0]:
+                summary = audit_event_summary(pending.pop(eid)["recs"])
+                if summary and (summary[0] in HIGH_KEYS or summary[0] in INFO_KEYS):
+                    key, uid, exe, paths, actions = summary
+                    coalescer.add(key, actor_name(uid), exe, paths, now, actions)
+            for ev in coalescer.ready(now):
+                emit(ev)
+
+
+def public_listeners(prefix):
+    """Set of 'proto:port' for sockets reachable from outside the VM (not loopback, not the admin tunnel)."""
+    out = subprocess.run(["ss", "-H", "-ltun"], capture_output=True, text=True).stdout
+    public, tunnel = set(), set()
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 5:
+            continue
+        proto, local = parts[0], parts[4]
+        addr, _, port = local.rpartition(":")
+        addr = addr.strip("[]").split("%")[0]
+        if addr.startswith("127.") or addr in ("::1", "") or addr.startswith("fe80"):
+            continue
+        item = f"{proto}:{port}"
+        (tunnel if prefix and addr.startswith(prefix) else public).add(item)
+    return public, tunnel
+
+
+def periodic_loop(cfg):
+    while True:
+        try:
+            for svc in cfg["services"]:
+                active = subprocess.run(["systemctl", "is-active", "--quiet", svc]).returncode == 0
+                key = f"svc-{svc}"
+                if active:
+                    notify.resolve(key, "security", f"{svc} is running again")
+                else:
+                    notify.alert(key, "security", "critical", f"Security service down: {svc}", "A protection layer is not running.", [("Service", svc)], renotify=3600)
+            public, tunnel = public_listeners(cfg["tunnel_prefix"])
+            for label, found, expected in (("public", public, set(cfg["expected_public_listeners"])), ("tunnel", tunnel, set(cfg["expected_tunnel_listeners"]))):
+                for item in sorted(found - expected):
+                    notify.alert(f"listener-{label}-{item}", "security", "critical" if label == "public" else "warning", f"Unexpected {label} listener {item}", "A service started listening on an address that is not in the approved list.", [("Listener", item)], renotify=3600)
+                for item in sorted(expected - found):
+                    pass  # a missing expected listener is reported by the service check, not here
+                for key in [k for k in list(_active_listener_keys(label)) if k.split("-", 2)[2] not in found]:
+                    notify.resolve(key, "security", "Unexpected listener is gone")
+        except Exception as exc:  # keep monitoring
+            sys.stderr.write(f"vpsmon periodic error: {exc}\n")
+        time.sleep(60)
+
+
+def _active_listener_keys(label):
+    st = notify.State()
+    problems = st.update(lambda d: dict(d.get("problems", {})))
+    return [k for k in problems if k.startswith(f"listener-{label}-")]
+
+
+def main(argv=None):
+    cfg = load_config()
+    threads = [threading.Thread(target=fn, args=(cfg,), daemon=True) for fn in (journal_loop, audit_loop, periodic_loop)]
+    for t in threads:
+        t.start()
+    while all(t.is_alive() for t in threads):
+        time.sleep(5)
+    raise SystemExit("a monitor thread stopped")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,13 @@
+---
+# Example inventory. Real addresses live in an untracked file; never commit one.
+all:
+  children:
+    vps:
+      hosts:
+        # Local mode: run the playbook on the server itself:
+        #   ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
+        # Remote mode: run from a Linux, macOS or WSL controller that can reach the server over SSH.
+        server1:
+          ansible_host: 203.0.113.10        # documentation address, replace in your untracked copy
+          ansible_user: admin               # an account with sudo
+          # ansible_ssh_private_key_file: ~/.ssh/example_key

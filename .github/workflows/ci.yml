@@ -1,0 +1,154 @@
+name: CI
+
+# The publication gate, the tests, lint, a clean-install check of the built collection and docs builds. Runs on every push to main, every
+# pull request, weekly and on demand. Read-only permissions, no secrets. CI has no private values (addresses, names, hosts):
+# those are checked only on the owner's machine by the pre-commit and pre-push hooks, so nothing private can reach CI logs.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  privacy:
+    name: Privacy Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned tools
+        run: sh scripts/install-tools.sh
+      - name: Scan the publication set (generic rules and Gitleaks)
+        run: sh scripts/privacy-scan.sh
+      - name: Scan the history of this checkout
+        run: sh scripts/privacy-scan.sh --history HEAD
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        run: sh scripts/install-tools.sh
+      - name: Install Python requirements
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-ci.txt
+      - name: Configure git for the throwaway repositories the tests create
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@users.noreply.github.com"
+      - name: Compile
+        run: python3 -I -m compileall -q roles scripts tools tests
+      - name: Collection and monitoring agent tests
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          for suite in tests/collection tests/monitoring; do
+            python3 -I -m unittest discover -s "$suite" -p "test_*.py"
+          done
+      - name: Repository tooling tests (scanner, policy checks, hooks end to end)
+        run: |
+          PATH="$RUNNER_TEMP/venv/bin:$PATH" python3 -I -m unittest discover -s scripts/tests -p "test_*.py"
+      - name: The generated reference is up to date
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" tools/generate_reference.py --check
+
+  shell:
+    name: Shell Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        run: sh scripts/install-tools.sh
+      - name: shellcheck
+        run: |
+          set -eu
+          files=$(git ls-files '*.sh' '.githooks/*')
+          # shellcheck disable=SC2086  # the file list is split into arguments on purpose
+          ./.local/tools/shellcheck/shellcheck -S warning $files
+
+  workflows:
+    name: Lint Workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        run: sh scripts/install-tools.sh
+      - name: actionlint
+        run: ./.local/tools/actionlint/actionlint
+
+  yaml:
+    name: YAML Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Python requirements
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-ci.txt
+      - name: yamllint
+        run: |
+          "$RUNNER_TEMP/venv/bin/yamllint" -c .yamllint .
+
+  ansible:
+    name: Collection Clean Install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create a clean environment with the pinned ansible-core
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-ci.txt
+      - name: Build the collection
+        run: |
+          "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection build --output-path "$RUNNER_TEMP/build" .
+      - name: The build holds no development or local files
+        run: |
+          set -eu
+          tar -tzf "$RUNNER_TEMP"/build/luunavr-secure_vps-*.tar.gz > "$RUNNER_TEMP/files.txt"
+          if grep -E '(^|/)(\.local|\.tools|\.githooks|\.github|local|scripts)/|\.gitleaks\.toml|\.privacy-policy\.json' "$RUNNER_TEMP/files.txt"; then
+            echo "the build contains files that must not ship" >&2
+            exit 1
+          fi
+      - name: Install the build into an empty collections path
+        run: |
+          "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection install "$RUNNER_TEMP"/build/luunavr-secure_vps-*.tar.gz -p "$RUNNER_TEMP/collections"
+      - name: Syntax check the shipped playbooks by their fully qualified names
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ runner.temp }}/collections
+        run: |
+          set -eu
+          for playbook in baseline monitoring verify; do
+            "$RUNNER_TEMP/venv/bin/ansible-playbook" -i localhost, -c local --syntax-check "luunavr.secure_vps.$playbook" -e @examples/host_vars.yml
+          done
+      - name: ansible-lint (advisory until the first clean run on a Linux runner)
+        continue-on-error: true
+        run: |
+          "$RUNNER_TEMP/venv/bin/ansible-lint" --profile basic roles playbooks

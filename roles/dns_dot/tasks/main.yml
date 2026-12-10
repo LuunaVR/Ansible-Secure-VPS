@@ -1,0 +1,38 @@
+---
+# Strict DNS-over-TLS plus DNSSEC through systemd-resolved. Applies only where systemd-resolved is active.
+# Before enabling on a new host: confirm outbound TCP 853 works, and keep console access (a mistake here breaks name resolution).
+- name: Is systemd-resolved active?
+  ansible.builtin.command: systemctl is-active systemd-resolved
+  register: dns_dot__resolved
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Encrypted resolvers (global)
+  ansible.builtin.copy:
+    src: 10-secure-vps-dot.conf
+    dest: /etc/systemd/resolved.conf.d/10-secure-vps-dot.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: dns_dot__resolved.stdout == "active"
+  notify: Restart resolved
+
+- name: Drop-in directory beside the netplan-generated network unit
+  ansible.builtin.file:
+    path: "/etc/systemd/network/10-netplan-{{ secure_vps_primary_iface }}.network.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: dns_dot__resolved.stdout == "active"
+
+- name: Remove the provider's plaintext resolvers and search domain from the link
+  ansible.builtin.copy:
+    src: 10-secure-vps-dns-link.conf
+    dest: "/etc/systemd/network/10-netplan-{{ secure_vps_primary_iface }}.network.d/10-secure-vps-dns-link.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: dns_dot__resolved.stdout == "active"
+  notify: Reload network and resolved

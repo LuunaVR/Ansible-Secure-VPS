@@ -1,0 +1,81 @@
+# Keep the baseline up to date
+
+You stay on the commit you pinned until you decide to move. Updating is a routine: bump the pin, preview, apply, verify, and keep a way back.
+
+## Before you update
+
+- Read the release notes of the version you are moving to (the releases page of the repository), especially any removed or renamed variable.
+- Take a provider **snapshot** if your provider offers them. Many providers keep only a few, so keep one slot for exactly this.
+- Keep console access and an open session, as for the first run.
+- Make sure the current state is clean: run the verification and a baseline run that reports `changed=0`. If it does not, fix that first, otherwise you cannot tell what the update changed.
+
+## 1. Bump the pin
+
+Find the commit id of the new release tag:
+
+```bash
+git ls-remote --tags https://github.com/LuunaVR/Ansible-Secure-VPS.git
+```
+
+For an annotated tag, use the id on the line ending in `^{}`. Put it in `requirements.yml` and keep the tag name in a comment:
+
+```yaml
+collections:
+  - name: https://github.com/LuunaVR/Ansible-Secure-VPS.git
+    type: git
+    version: <full commit id>   # v0.2.0
+```
+
+Reinstall over the old version:
+
+```bash
+cd /opt/secure-vps
+ansible-galaxy collection install -r requirements.yml -p collections --force
+export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
+ansible-galaxy collection list luunavr.secure_vps
+```
+
+Check that the listed version is the one you expect. Compare the new `examples/host_vars.yml` with your variables for new settings; every variable has a default, but a new one may be worth setting.
+
+## 2. Preview
+
+```bash
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml --check
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml --check
+```
+
+Read what would change and ask whether each change is expected for the release you read. Use `--check` without `--diff`, because rendered files may contain values from your environment.
+
+> **Note:** Check mode is a preview, not proof. The real run and the verification decide.
+
+## 3. Apply
+
+```bash
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml
+```
+
+New monitoring code restarts the watchers on its own. If you want a quiet window, see [Operate notifications](operate-notifications.md#pause-the-watchers-for-maintenance).
+
+Run the baseline once more: the second run must report `changed=0`.
+
+## 4. Verify
+
+```bash
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml
+```
+
+If the update changed something that needs a reboot (a kernel setting, a unit), reboot and verify again, as in [Verify and reboot](../getting-started/verify-and-reboot.md). Send a test notification with `sudo vpsmon-notify test`.
+
+## 5. Snapshot again
+
+Once everything is green, replace the provider snapshot with a fresh one so your rollback point matches the new state. Keep the old pin in your notes until then.
+
+## Roll back
+
+- A bad update that left the host working: set `version` back to the previous commit, reinstall with `--force`, apply again. The roles are idempotent, so they converge to the older state; a file that a newer version added is not deleted, so review it.
+- A bad update that broke access: use [Recover from a lockout](recover-from-a-lockout.md), or restore the snapshot.
+
+## Keep the host's own packages updated too
+
+The baseline does not replace OS updates. `unattended-upgrades` installs security updates; the daily digest tells you when updates are pending and when a **reboot is needed**. Reboot in a planned window and run the verification afterwards.

@@ -1,0 +1,25 @@
+#!/usr/bin/env sh
+# The commit message rule. Reads one commit message on standard input and exits 1, saying why, when it breaks the rule:
+#   - one subject line only: no body, no description, no trailers (so no Co-Authored-By)
+#   - "type: subject" with a type of feat, fix, docs, test, refactor, perf, chore, build, ci, style or revert
+#   - all lowercase, acronyms and names included
+#   - no commas
+#   - at most 7 words including the "type:" prefix
+# Merge commits ("Merge ...") are not checked here; squash and push one commit instead.
+set -eu
+export LC_ALL=C
+msg=$(sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}')
+fail() {
+  echo "commit message rejected: $1" >&2
+  echo "  rule: one lowercase 'type: subject' line, at most 7 words with the type, no commas, no body or trailers" >&2
+  echo "  types: feat fix docs test refactor perf chore build ci style revert   example: docs: add backup runbook" >&2
+  exit 1
+}
+[ -n "$msg" ] || fail "it is empty"
+case "$msg" in "Merge "*) exit 0 ;; esac
+[ "$(printf '%s\n' "$msg" | wc -l | tr -d ' ')" -eq 1 ] || fail "use a single subject line, with no body or trailers (such as Co-Authored-By)"
+printf '%s' "$msg" | grep -Eq '^(feat|fix|docs|test|refactor|perf|chore|build|ci|style|revert): [a-z0-9]' || fail "it must start with a type and a colon, then a lowercase subject"
+printf '%s' "$msg" | grep -q '[A-Z]' && fail "it has capital letters, write everything in lowercase"
+printf '%s' "$msg" | grep -q ',' && fail "it has a comma, use 'and' or reword"
+[ "$(printf '%s' "$msg" | wc -w | tr -d ' ')" -le 7 ] || fail "it has more than 7 words (the type counts as one)"
+exit 0

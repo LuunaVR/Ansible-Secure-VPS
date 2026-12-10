@@ -1,0 +1,69 @@
+---
+argument_specs:
+  main:
+    short_description: Read-only verification of the host against the secured baseline
+    description:
+      - Copies the verification script to the host, runs it as root and fails when a check fails. About 55 checks cover the effective SSH configuration,
+        accounts and su restriction, sudoers, the firewall, listening sockets, the tunnel, kernel settings, encrypted DNS, services, audit rules, fail2ban,
+        monitoring and Netdata exposure, setuid hygiene and secret file permissions.
+      - It changes nothing on the host apart from placing the script.
+    options:
+      secure_vps_no_log:
+        type: bool
+        default: true
+        description: >-
+          Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log.
+          Leave it on. Turn it off only to debug on a disposable host, never on a real one.
+      verify_baseline_expect_monitoring:
+        type: bool
+        default: false
+        description: Also verify the monitoring agent (units, secret file permissions).
+      verify_baseline_fail_on_failure:
+        type: bool
+        default: true
+        description: Fail the play when a check fails. Set to false to only report.
+      verify_baseline_dir:
+        type: path
+        default: /usr/local/lib/secure-vps
+        description: Where the script is placed on the host.
+      secure_vps_admin_user:
+        type: str
+        default: admin
+        description: The administrator account the checks expect.
+      accounts_agent_user:
+        type: str
+        default: agent
+        description: The automation account the checks expect.
+      secure_vps_ssh_group:
+        type: str
+        default: ssh-users
+        description: The SSH login group the checks expect.
+      secure_vps_su_group:
+        type: str
+        default: su-allowed
+        description: The su group the checks expect.
+      secure_vps_tunnel_iface:
+        type: str
+        default: wg0
+        description: The tunnel interface.
+      secure_vps_tunnel_subnet:
+        type: str
+        default: ""
+        description: CIDR of the administrator network (used to tell tunnel sockets from public ones).
+      secure_vps_wireguard_port:
+        type: int
+        default: 51820
+        description: The public WireGuard port the checks expect.
+      secure_vps_dns_dot_enabled:
+        type: bool
+        default: false
+        description: Also verify encrypted DNS.
+      secure_vps_netdata_enabled:
+        type: bool
+        default: false
+        description: Also verify that Netdata is bound to the tunnel only.
+      monitoring_agent_components:
+        type: list
+        elements: str
+        default: [security, boot, digest, heartbeat]
+        description: The monitoring components expected to run when verify_baseline_expect_monitoring is set.

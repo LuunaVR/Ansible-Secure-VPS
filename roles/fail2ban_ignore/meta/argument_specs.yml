@@ -1,0 +1,11 @@
+---
+argument_specs:
+  main:
+    short_description: Never let fail2ban ban the administrator tunnel network
+    description:
+      - Adds the tunnel network and loopback to the fail2ban ignore list. Applies only where fail2ban is installed.
+    options:
+      secure_vps_tunnel_subnet:
+        type: str
+        required: true
+        description: CIDR of the private administrator network (WireGuard), for example 10.0.0.0/24.

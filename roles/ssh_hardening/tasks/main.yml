@@ -1,0 +1,24 @@
+---
+- name: SSH hardening drop-in (named 00- so it wins over provider and cloud-init files; sshd keeps the first value it reads)
+  ansible.builtin.template:
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload ssh
+
+- name: Does this host use cloud-init?
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud.cfg.d
+  register: ssh_hardening__cloud_init
+
+- name: Stop cloud-init from re-enabling SSH password login
+  ansible.builtin.copy:
+    src: zz-hardening.cfg
+    dest: /etc/cloud/cloud.cfg.d/zz-hardening.cfg
+    owner: root
+    group: root
+    mode: "0644"
+  when: ssh_hardening__cloud_init.stat.exists

@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# The commit message rule lives in scripts/commit-message-check.sh (also run before a push and by the commit-format
+# workflow on GitHub).
+set -eu
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+grep -v '^#' "$1" | sh "$ROOT/scripts/commit-message-check.sh"

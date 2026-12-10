@@ -1,0 +1,99 @@
+---
+- name: Monitoring agent directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /usr/local/lib/vpsmon, mode: "0755" }
+    - { path: /usr/local/lib/vpsmon/vpsmon, mode: "0755" }
+    - { path: /var/lib/vpsmon, mode: "0700" }
+    - { path: /var/log/vpsmon, mode: "0750" }
+    - { path: /etc/vpsmon, mode: "0750" }
+
+- name: Library modules
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /usr/local/lib/vpsmon/vpsmon/{{ item | basename }}
+    owner: root
+    group: root
+    mode: "0644"
+  with_fileglob: "{{ role_path }}/files/vpsmon/*.py"
+  notify: Restart vpsmon watchers
+
+- name: Command wrappers
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /usr/local/sbin/{{ item | basename }}
+    owner: root
+    group: root
+    mode: "0750"
+  with_fileglob: "{{ role_path }}/files/bin/*"
+  notify: Restart vpsmon watchers
+
+- name: systemd units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /etc/systemd/system/{{ item | basename }}
+    owner: root
+    group: root
+    mode: "0644"
+  with_fileglob: "{{ role_path }}/files/systemd/*"
+  notify:
+    - Reload systemd
+    - Restart vpsmon watchers
+
+- name: Security and digest configuration (built from variables)
+  diff: false  # the rendered file holds environment-specific values
+  ansible.builtin.template:
+    src: security.json.j2
+    dest: /etc/vpsmon/security.json
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart vpsmon watchers
+
+- name: Notification webhook URLs (secret, supplied from outside the repository)
+  ansible.builtin.copy:
+    src: "{{ monitoring_agent_webhooks_file }}"
+    dest: /etc/vpsmon/webhooks.env
+    owner: root
+    group: root
+    mode: "0600"
+  when: monitoring_agent_webhooks_file | length > 0
+  no_log: true
+
+- name: Heartbeat ping URL (secret, supplied from outside the repository)
+  ansible.builtin.copy:
+    src: "{{ monitoring_agent_heartbeat_url_file }}"
+    dest: /etc/vpsmon/heartbeat.url
+    owner: root
+    group: root
+    mode: "0600"
+  when: monitoring_agent_heartbeat_url_file | length > 0
+  no_log: true
+
+- name: Flush handlers so new units are known before enabling
+  ansible.builtin.meta: flush_handlers
+
+- name: Selected components enabled and started (the boot notice is a one-shot and only enabled; watchers wait while start_watchers is false)
+  ansible.builtin.systemd_service:
+    name: "{{ item.1 }}"
+    enabled: true
+    state: "{{ omit if (item.1 in monitoring_agent__oneshot or (item.1 in monitoring_agent__watchers and not (monitoring_agent_start_watchers | bool))) else 'started' }}"
+  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the units are not installed yet
+  loop: "{{ monitoring_agent__component_units | dict2items | selectattr('key', 'in', monitoring_agent_components) | subelements('value') }}"
+  loop_control:
+    label: "{{ item.1 }}"
+
+- name: Components that are not selected are disabled and stopped
+  ansible.builtin.systemd_service:
+    name: "{{ item.1 }}"
+    enabled: false
+    state: stopped
+  loop: "{{ monitoring_agent__component_units | dict2items | rejectattr('key', 'in', monitoring_agent_components) | subelements('value') }}"
+  loop_control:
+    label: "{{ item.1 }}"
+  failed_when: false

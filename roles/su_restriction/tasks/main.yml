@@ -1,0 +1,8 @@
+---
+# Only members of the su group may become root with su. Root itself and sudo are unaffected. The group and its members are created by the accounts role.
+- name: Require the su group for su (after the line that lets root through)
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/su
+    insertafter: '^auth\s+sufficient\s+pam_rootok\.so'
+    regexp: '^auth\s+required\s+pam_wheel\.so\s+use_uid\s+group='
+    line: "auth       required   pam_wheel.so use_uid group={{ secure_vps_su_group }}"

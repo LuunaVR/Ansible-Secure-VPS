@@ -1,0 +1,17 @@
+[Unit]
+Description=Announce the boot (clean or unexpected, with downtime)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vpsmon-boot
+TimeoutStartSec=180
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/vpsmon
+
+[Install]
+WantedBy=multi-user.target

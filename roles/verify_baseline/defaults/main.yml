@@ -1,0 +1,17 @@
+---
+verify_baseline_expect_monitoring: false
+verify_baseline_fail_on_failure: true
+verify_baseline_dir: /usr/local/lib/secure-vps
+# Values shared with the other roles (declared here with the same defaults so the role also works on its own).
+secure_vps_admin_user: admin
+accounts_agent_user: agent
+secure_vps_ssh_group: ssh-users
+secure_vps_su_group: su-allowed
+secure_vps_tunnel_iface: wg0
+secure_vps_tunnel_subnet: ""
+secure_vps_wireguard_port: 51820
+secure_vps_dns_dot_enabled: false
+secure_vps_netdata_enabled: false
+monitoring_agent_components: [security, boot, digest, heartbeat]
+# Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
+secure_vps_no_log: true

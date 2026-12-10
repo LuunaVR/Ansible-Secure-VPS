@@ -1,0 +1,72 @@
+---
+- name: Groups for SSH login and for su
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - "{{ secure_vps_ssh_group }}"
+    - "{{ secure_vps_su_group }}"
+
+- name: Admin account (sudo with a password, may use su)
+  ansible.builtin.user:
+    name: "{{ secure_vps_admin_user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: "{{ ['sudo', secure_vps_ssh_group, secure_vps_su_group] }}"
+    append: true
+
+- name: Agent account (login only; sudo is a separate rule below)
+  ansible.builtin.user:
+    name: "{{ accounts_agent_user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: "{{ [secure_vps_ssh_group] }}"
+    append: true
+
+- name: Root-owned directory for SSH key files
+  ansible.builtin.file:
+    path: "{{ accounts_key_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Admin key file (root-owned, optionally restricted to the tunnel address)
+  diff: false  # the rendered file holds environment-specific values
+  no_log: "{{ secure_vps_no_log | bool }}"  # the content holds the key and the tunnel address, and a failed task would print it
+  ansible.builtin.copy:
+    dest: "{{ accounts_key_dir }}/{{ secure_vps_admin_user }}"
+    content: "{{ ('from=\"' ~ accounts_key_from ~ '\" ' if accounts_key_from else '') ~ accounts_admin_pubkey }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: accounts_admin_pubkey | length > 0
+
+- name: Agent key file
+  diff: false  # the rendered file holds environment-specific values
+  no_log: "{{ secure_vps_no_log | bool }}"  # see the admin key file
+  ansible.builtin.copy:
+    dest: "{{ accounts_key_dir }}/{{ accounts_agent_user }}"
+    content: "{{ ('from=\"' ~ accounts_key_from ~ '\" ' if accounts_key_from else '') ~ accounts_agent_pubkey }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: accounts_agent_pubkey | length > 0
+
+- name: Agent sudo rule (permanent passwordless sudo is an accepted, documented risk)
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ accounts_agent_user }}"
+    content: "{{ accounts_agent_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  when: accounts_agent_passwordless_sudo | bool
+
+- name: Emergency kill switch for the agent account
+  ansible.builtin.template:
+    src: agent-access.j2
+    dest: /usr/local/sbin/agent-access
+    owner: root
+    group: root
+    mode: "0750"

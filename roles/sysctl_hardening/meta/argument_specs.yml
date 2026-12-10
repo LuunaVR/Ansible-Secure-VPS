@@ -1,0 +1,8 @@
+---
+argument_specs:
+  main:
+    short_description: Small, low-risk kernel hardening additions
+    description:
+      - Installs a sysctl drop-in with a few settings that distribution and provider defaults do not cover (hidden kernel pointers, no ICMP redirects,
+        automatic reboot after a kernel panic). Takes no variables.
+    options: {}

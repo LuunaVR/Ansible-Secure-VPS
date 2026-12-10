@@ -1,0 +1,13 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart vpsmon watchers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+  loop: "{{ monitoring_agent__watchers | intersect(monitoring_agent__component_units | dict2items | selectattr('key', 'in', monitoring_agent_components) | map(attribute='value') | flatten) }}"
+  when: monitoring_agent_start_watchers | bool
+  # On a first run the units may not exist yet when this handler is first queued; the final task starts them.
+  failed_when: false

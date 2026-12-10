@@ -1,0 +1,121 @@
+# Ignore rules.
+# Defence in depth only: the publication gate (scripts/privacy-scan.sh, run by the pre-commit and
+# pre-push hooks and by CI) checks the exact staged snapshot, and refuses force-added ignored files.
+
+# Private notes, real values and secrets. Real addresses, names, keys and webhook URLs live here only.
+/local/
+
+# Project-local tools, caches and runtime files (pinned scanners, test scratch). Safe to delete.
+/.local/
+# Temporary render tooling for documentation diagrams (removed after use)
+/.tools/
+# Built documentation site
+/site/
+
+# Real environment and secret material
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+secrets/
+!/templates/local/secrets/
+*.secret
+*.secrets
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*.kdbx
+credentials*.json
+token*.json
+wg*.conf
+*.psk
+
+# Diagnostic and trace output, local generated files, Ansible working files
+diagnostics/
+*.trace
+*.out
+*.har
+*.retry
+.ansible/
+/generated-local/
+*.local.yml
+*.local.yaml
+*.local.json
+*.local.env
+
+# Databases, dumps, backups, logs, captures, crash dumps
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+*.bak
+*.log
+logs/
+*.dmp
+*.mdmp
+*.pcap
+*.pcapng
+
+# Archives and binaries
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Images: only diagrams under docs/assets are published (their metadata is checked)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+!docs/assets/**
+
+# Python and build output
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+node_modules/
+/dist/
+/build/
+
+# Coding-agent files, transcripts, memory and instruction files are never part of a project
+CLAUDE*.md
+AGENTS*.md
+GEMINI*.md
+GEMINI.md
+copilot-instructions.md
+*.instructions.md
+.claude/
+.copilot/
+.cursor/
+.agents/
+
+# Editor and OS machine-specific files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+*.code-workspace

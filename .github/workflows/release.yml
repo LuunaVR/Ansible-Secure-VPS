@@ -1,0 +1,65 @@
+name: Release
+
+# Builds the collection archive and its checksums for a version tag and creates a DRAFT release. It never publishes:
+# the maintainer reviews the draft (notes, attachments) and publishes it by hand. Nothing is pushed to Ansible Galaxy or any registry.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # create the draft release
+
+jobs:
+  draft-release:
+    name: Draft release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned tools
+        run: sh scripts/install-tools.sh
+      - name: Scan the tagged tree and its history
+        run: |
+          sh scripts/privacy-scan.sh
+          sh scripts/privacy-scan.sh --history HEAD
+      - name: Check that the tag matches the collection version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          version=$(sed -n 's/^version: *//p' galaxy.yml | head -n 1)
+          [ "$TAG" = "v$version" ] || { echo "tag $TAG does not match galaxy.yml version $version" >&2; exit 1; }
+      - name: Build the collection and checksums
+        run: |
+          set -eu
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-ci.txt
+          mkdir dist
+          "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection build --output-path dist .
+          (cd dist && sha256sum ./*.tar.gz > SHA256SUMS)
+      - name: Scan the built archive for secrets and identifying information
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/unpacked"
+          ./.local/tools/gitleaks/gitleaks dir "$RUNNER_TEMP/unpacked" --config .gitleaks.toml --redact --verbose --no-banner
+          cp .privacy-policy.json "$RUNNER_TEMP/unpacked/"  # the archive does not ship the policy; the scan needs it
+          git -C "$RUNNER_TEMP/unpacked" init -q
+          python3 -I scripts/privacy_scan.py --repo "$RUNNER_TEMP/unpacked" --tools "$PWD" --no-gitleaks
+      - name: Extract the release notes from the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          awk -v v="${TAG#v}" '$0 ~ "^## " v "( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no section for ${TAG#v}" >&2; exit 1; }
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/*.tar.gz dist/SHA256SUMS --draft --title "$TAG" --notes-file notes.md

@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily health digest at 14:00 UTC
+
+[Timer]
+OnCalendar=*-*-* 14:00:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

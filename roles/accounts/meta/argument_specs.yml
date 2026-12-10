@@ -1,0 +1,51 @@
+---
+argument_specs:
+  main:
+    short_description: Administrator and automation accounts, SSH key files and the agent kill switch
+    description:
+      - Creates the SSH login group and the su group, the administrator account (sudo with a password, may use su) and an automation account.
+      - Writes root-owned authorized key files (optionally restricted to a source address), an optional passwordless sudo rule for the automation account
+        and the agent-access kill switch.
+    options:
+      secure_vps_no_log:
+        type: bool
+        default: true
+        description: >-
+          Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log.
+          Leave it on. Turn it off only to debug on a disposable host, never on a real one.
+      secure_vps_admin_user:
+        type: str
+        default: admin
+        description: Name of the administrator account.
+      secure_vps_ssh_group:
+        type: str
+        default: ssh-users
+        description: Group whose members may log in over SSH (also used by the ssh_hardening role).
+      secure_vps_su_group:
+        type: str
+        default: su-allowed
+        description: Group whose members may use su to become root (also used by the su_restriction role).
+      accounts_agent_user:
+        type: str
+        default: agent
+        description: Name of the automation account (login only; sudo is a separate rule).
+      accounts_admin_pubkey:
+        type: str
+        default: ""
+        description: Public key line for the administrator. Empty means no key file is written. Never put a private key here.
+      accounts_agent_pubkey:
+        type: str
+        default: ""
+        description: Public key line for the automation account. Empty means no key file is written.
+      accounts_key_from:
+        type: str
+        default: ""
+        description: Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Empty disables the restriction.
+      accounts_agent_passwordless_sudo:
+        type: bool
+        default: false
+        description: Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately.
+      accounts_key_dir:
+        type: path
+        default: /etc/ssh/authorized_keys
+        description: Root-owned directory of authorized key files, one per account.

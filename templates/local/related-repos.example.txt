@@ -1,0 +1,2 @@
+# Other repositories whose local/ values must also never appear here: one path per line (relative to this repository). Untracked.
+# example: ../Other-Repository

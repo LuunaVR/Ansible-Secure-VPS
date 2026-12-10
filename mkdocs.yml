@@ -1,0 +1,88 @@
+site_name: Ansible-Secure-VPS
+site_description: Luuna's Ansible baseline for hardening, monitoring and verifying a fresh Linux VPS
+repo_url: https://github.com/LuunaVR/Ansible-Secure-VPS
+docs_dir: docs
+site_dir: site
+strict: true
+
+# Portable configuration: plain Markdown pages, no generator-specific syntax in the pages themselves.
+# Built with Zensical (preferred); MkDocs with the Material theme builds the same pages (see docs/development/documentation.md).
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+
+markdown_extensions:
+  - tables
+  - admonition
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Prerequisites: getting-started/prerequisites.md
+      - Install the Collection: getting-started/install-the-collection.md
+      - Configure: getting-started/configure.md
+      - First Run: getting-started/first-run.md
+      - Verify and Reboot: getting-started/verify-and-reboot.md
+      - Next Steps: getting-started/next-steps.md
+  - How-To Guides:
+      - Connect Through the Tunnel: how-to/connect-through-the-tunnel.md
+      - Recover From a Lockout: how-to/recover-from-a-lockout.md
+      - Add or Replace a WireGuard Device: how-to/add-or-replace-a-wireguard-device.md
+      - Use the Agent Kill Switch: how-to/use-the-agent-kill-switch.md
+      - Operate Notifications: how-to/operate-notifications.md
+      - Recover DNS: how-to/recover-dns.md
+      - Add a Service: how-to/add-a-service.md
+      - Keep the Baseline Up to Date: how-to/keep-the-baseline-up-to-date.md
+      - Rebuild or Migrate: how-to/rebuild-or-migrate-to-another-host.md
+  - Reference:
+      - Variables: reference/variables.md
+      - Roles: reference/roles.md
+      - Verification Checks: reference/verification-checks.md
+      - Notifications: reference/notifications.md
+      - Commands and Files: reference/commands-and-files.md
+  - Concepts:
+      - Overview: concepts/overview.md
+      - Security Layers: concepts/security-layers.md
+      - Access Model: concepts/access-model.md
+      - Services and Ports: concepts/services-and-ports.md
+      - Monitoring: concepts/monitoring.md
+      - Secrets and Privacy: concepts/secrets-and-privacy.md
+      - Threat Model: concepts/threat-model.md
+  - Decisions:
+      - Index: decisions/README.md
+      - "0001 Key-Only SSH": decisions/0001-key-only-ssh.md
+      - "0002 Two Firewall Layers": decisions/0002-two-firewall-layers.md
+      - "0003 Accounts and Key Files": decisions/0003-accounts-and-key-files.md
+      - "0004 WireGuard Administration Network": decisions/0004-wireguard-admin-network.md
+      - "0005 Restrict su to a Group": decisions/0005-su-restriction.md
+      - "0006 Local Audit Logging": decisions/0006-audit-logging.md
+      - "0007 Notification Pipeline": decisions/0007-notification-pipeline.md
+      - "0008 External Heartbeat": decisions/0008-external-heartbeat.md
+      - "0009 Netdata, Local Only": decisions/0009-netdata-local-only.md
+      - "0010 Encrypted DNS with Strict Validation": decisions/0010-encrypted-dns.md
+      - "0011 Ansible Collection and Local Mode": decisions/0011-ansible-collection-and-local-mode.md
+      - "0012 Filesystem Freeze Monitoring": decisions/0012-freeze-monitoring.md
+  - Providers:
+      - Index: providers/README.md
+      - Template: providers/template.md
+  - Development:
+      - Enforcement: development/enforcement.md
+      - Testing: development/testing.md
+      - Releases: development/releases.md
+      - Documentation: development/documentation.md

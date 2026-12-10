@@ -1,0 +1,41 @@
+#!/bin/bash
+# agent-access: emergency switch for the `{{ accounts_agent_user }}` account.
+#   agent-access off     revoke new logins and sudo, then terminate live sessions and processes
+#   agent-access on      restore the account exactly as it was
+#   agent-access status  show current state
+# Limits (also in docs/runbooks): this is a lever, not a security boundary against root. If the agent
+# account was already used to gain persistent root access (a backdoor, a root-owned service, changed files),
+# `off` does not undo that; restore a snapshot or rebuild instead. Run it from your own admin account.
+set -u
+U={{ accounts_agent_user }}
+KEY=/etc/ssh/authorized_keys/$U
+SUDOERS=/etc/sudoers.d/$U
+STASH=/etc/agent-access
+[ "$(id -u)" -eq 0 ] || { echo "run with sudo" >&2; exit 1; }
+state() {
+  [ -f "$KEY" ] && k=present || k=missing
+  [ -f "$SUDOERS" ] && s=present || s=missing
+  if chage -l "$U" 2>/dev/null | awk -F: '/^Account expires/{print $2}' | grep -q '1970'; then l=expired; else l=active; fi
+  echo "ssh key: $k | sudo rule: $s | account: $l | live sessions: $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u=$U '$3==u' | wc -l) | processes: $(pgrep -U $U -c 2>/dev/null || echo 0)"
+}
+case "${1:-status}" in
+  off)
+    install -d -m 0700 -o root -g root "$STASH"
+    [ -f "$KEY" ] && mv -f "$KEY" "$STASH/authorized_keys"
+    [ -f "$SUDOERS" ] && mv -f "$SUDOERS" "$STASH/sudoers"
+    usermod -e 1 "$U"      # expiry in the past blocks key logins (PAM account check); no password lock/unlock games
+    loginctl terminate-user "$U" 2>/dev/null
+    pkill -KILL -U "$U" 2>/dev/null; pkill -KILL -u "$U" 2>/dev/null
+    sleep 1; pkill -KILL -U "$U" 2>/dev/null
+    logger -t agent-access "agent access revoked by ${SUDO_USER:-root}"
+    echo "agent access OFF"; state ;;
+  on)
+    [ -f "$STASH/authorized_keys" ] && install -m 0644 -o root -g root "$STASH/authorized_keys" "$KEY" && rm -f "$STASH/authorized_keys"
+    [ -f "$STASH/sudoers" ] && install -m 0440 -o root -g root "$STASH/sudoers" "$SUDOERS" && rm -f "$STASH/sudoers"
+    visudo -c >/dev/null 2>&1 || { echo "sudoers check failed, restoring aborted" >&2; rm -f "$SUDOERS"; exit 1; }
+    usermod -e '' "$U"
+    logger -t agent-access "agent access restored by ${SUDO_USER:-root}"
+    echo "agent access ON"; state ;;
+  status) state ;;
+  *) echo "usage: agent-access {off|on|status}" >&2; exit 2 ;;
+esac

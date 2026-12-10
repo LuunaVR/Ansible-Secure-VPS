@@ -1,0 +1,7 @@
+---
+# How a consumer pins this collection. The version is a full commit id (content-addressed, it cannot be moved like a tag); keep the tag in a comment.
+# Install with: ansible-galaxy collection install -r requirements.yml -p collections
+collections:
+  - name: https://github.com/LuunaVR/Ansible-Secure-VPS.git
+    type: git
+    version: 0000000000000000000000000000000000000000   # replace with the commit id of the release tag, for example v0.1.0

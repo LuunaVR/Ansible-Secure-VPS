@@ -1,0 +1,85 @@
+---
+# Default-deny firewall. Adds only the rules below; it never removes rules it does not know about (workloads add their ports through
+# secure_vps_services, or through their own roles).
+# Idempotency: `ufw show added` lists the rules as the commands that created them, so each rule is added only when its exact command is absent.
+- name: Validate the declared services
+  ansible.builtin.assert:
+    that:
+      - item.id is defined and item.id is match('^[a-z0-9][a-z0-9_-]*$')
+      - item.protocol | default('tcp') in ['tcp', 'udp']
+      - item.port is defined and (item.port | int) >= 1 and (item.port | int) <= 65535
+      - item.exposure | default('tunnel-only') in ['public', 'tunnel-only', 'local']
+    fail_msg: "secure_vps_services entry {{ item.id | default('?') }} is invalid (id, protocol tcp|udp, port 1-65535, exposure public|tunnel-only|local)"
+    quiet: true
+  loop: "{{ secure_vps_services }}"
+  loop_control:
+    label: "{{ item.id | default('?') }}"
+
+- name: ufw installed
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Current rules as commands
+  ansible.builtin.command: ufw show added
+  register: ufw_baseline__ufw_added
+  changed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
+
+- name: Current status and default policies
+  ansible.builtin.command: ufw status verbose
+  register: ufw_baseline__ufw_status
+  changed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
+
+- name: Default policy for incoming traffic
+  ansible.builtin.command: ufw default deny incoming
+  when: "'deny (incoming)' not in ufw_baseline__ufw_status.stdout"
+
+- name: Default policy for outgoing traffic
+  ansible.builtin.command: ufw default allow outgoing
+  when: "'allow (outgoing)' not in ufw_baseline__ufw_status.stdout"
+
+- name: Build the list of baseline rules
+  ansible.builtin.set_fact:
+    ufw_baseline__ufw_rules: >-
+      {{ ["allow " ~ secure_vps_wireguard_port ~ "/udp comment 'wireguard'",
+          "allow in on " ~ secure_vps_tunnel_iface ~ " to any port 22 proto tcp comment 'ssh via wireguard'"]
+         + (["allow in on " ~ secure_vps_tunnel_iface ~ " to any port 19999 proto tcp comment 'netdata dashboard via wireguard'"] if secure_vps_netdata_enabled | bool else []) }}
+
+- name: Add the rules for the declared services (public ports, or tunnel-only ports; local services need no rule)
+  ansible.builtin.set_fact:
+    ufw_baseline__ufw_rules: >-
+      {{ ufw_baseline__ufw_rules +
+         (["allow " ~ item.port ~ "/" ~ (item.protocol | default('tcp')) ~ " comment '" ~ item.id ~ "'"]
+          if (item.exposure | default('tunnel-only')) == 'public'
+          else ["allow in on " ~ secure_vps_tunnel_iface ~ " to any port " ~ item.port ~ " proto " ~ (item.protocol | default('tcp')) ~ " comment '" ~ item.id ~ " via tunnel'"]) }}
+  loop: "{{ secure_vps_services }}"
+  loop_control:
+    label: "{{ item.id }}"
+  when: (item.exposure | default('tunnel-only')) != 'local'
+
+- name: Add missing rules
+  ansible.builtin.command: "ufw {{ item }}"
+  loop: "{{ ufw_baseline__ufw_rules }}"
+  loop_control:
+    label: ufw rule
+  when: ("ufw " ~ item) not in ufw_baseline__ufw_added.stdout
+  register: ufw_baseline__added
+  failed_when: false  # judged by the next task, whose message is safe to print
+  no_log: "{{ secure_vps_no_log | bool }}"  # the command line holds ports and the tunnel interface
+
+- name: Every rule was added
+  ansible.builtin.assert:
+    that: ufw_baseline__added.results | default([]) | selectattr('rc', 'defined') | rejectattr('rc', 'equalto', 0) | list | length == 0
+    fail_msg: >-
+      {{ ufw_baseline__added.results | default([]) | selectattr('rc', 'defined') | rejectattr('rc', 'equalto', 0) | list | length }} firewall rule command(s) failed.
+      The details are hidden because they carry ports and the tunnel interface. Run 'ufw status verbose' on the server to see what is in place, or set
+      secure_vps_no_log to false on a disposable host to see the command output.
+    quiet: true
+
+- name: Enable ufw
+  ansible.builtin.command: ufw --force enable
+  when: "'Status: active' not in ufw_baseline__ufw_status.stdout"

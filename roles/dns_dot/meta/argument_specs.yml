@@ -1,0 +1,13 @@
+---
+argument_specs:
+  main:
+    short_description: Strict DNS-over-TLS with DNSSEC through systemd-resolved
+    description:
+      - Applies only where systemd-resolved is active. Two independent non-filtering resolver providers over IPv4 and IPv6, certificate name validation,
+        DNSSEC validation and no plaintext fallback.
+      - Before enabling on a new host confirm that outbound TCP 853 works and keep console access, because a mistake breaks name resolution.
+    options:
+      secure_vps_primary_iface:
+        type: str
+        default: eth0
+        description: Name of the primary network interface as named by netplan (its generated unit is given a drop-in that clears the plaintext resolvers).

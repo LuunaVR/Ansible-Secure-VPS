@@ -1,0 +1,50 @@
+name: Docs
+
+# Builds the documentation with Zensical (preferred) and with MkDocs Material (fallback) to prove that the pages stay generator-agnostic.
+# It never publishes: there is no deployment step. Publishing to GitHub Pages needs a public repository and the maintainer's approval.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "requirements-docs*.txt"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "requirements-docs*.txt"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.generator }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        generator: [zensical, mkdocs]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the generator
+        env:
+          REQUIREMENTS: ${{ matrix.generator == 'zensical' && 'requirements-docs.txt' || 'requirements-docs-fallback.txt' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r "$REQUIREMENTS"
+      - name: Build with Zensical
+        if: matrix.generator == 'zensical'
+        run: |
+          "$RUNNER_TEMP/venv/bin/zensical" build --clean
+      - name: Build with MkDocs (strict, so a broken link fails the build)
+        if: matrix.generator == 'mkdocs'
+        run: |
+          "$RUNNER_TEMP/venv/bin/mkdocs" build --strict

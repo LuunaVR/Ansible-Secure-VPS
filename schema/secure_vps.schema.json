@@ -1,0 +1,555 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ansible-Secure-VPS host variables",
+  "description": "Every variable the roles accept. Generated from the roles' argument specifications; do not edit by hand.",
+  "type": "object",
+  "properties": {
+    "accounts_admin_pubkey": {
+      "type": "string",
+      "description": "Public key line for the administrator. Empty means no key file is written. Never put a private key here.",
+      "default": "",
+      "x-used-by-roles": [
+        "accounts"
+      ]
+    },
+    "accounts_agent_passwordless_sudo": {
+      "type": "boolean",
+      "description": "Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately.",
+      "default": false,
+      "x-used-by-roles": [
+        "accounts"
+      ]
+    },
+    "accounts_agent_pubkey": {
+      "type": "string",
+      "description": "Public key line for the automation account. Empty means no key file is written.",
+      "default": "",
+      "x-used-by-roles": [
+        "accounts"
+      ]
+    },
+    "accounts_agent_user": {
+      "type": "string",
+      "description": "Name of the automation account (login only; sudo is a separate rule).",
+      "default": "agent",
+      "x-used-by-roles": [
+        "accounts",
+        "verify_baseline"
+      ]
+    },
+    "accounts_key_dir": {
+      "type": "string",
+      "description": "Root-owned directory of authorized key files, one per account.",
+      "default": "/etc/ssh/authorized_keys",
+      "x-used-by-roles": [
+        "accounts"
+      ]
+    },
+    "accounts_key_from": {
+      "type": "string",
+      "description": "Source address both keys are restricted to (adds from=\"...\"), usually the administrator's tunnel address. Empty disables the restriction.",
+      "default": "",
+      "x-used-by-roles": [
+        "accounts"
+      ]
+    },
+    "auditd_max_log_file_mb": {
+      "type": "integer",
+      "description": "Size in megabytes at which a log file is rotated.",
+      "default": 50,
+      "x-used-by-roles": [
+        "auditd"
+      ]
+    },
+    "auditd_num_logs": {
+      "type": "integer",
+      "description": "Number of rotated log files kept.",
+      "default": 8,
+      "x-used-by-roles": [
+        "auditd"
+      ]
+    },
+    "monitoring_agent_agent_users": {
+      "type": "array",
+      "description": "Automation accounts whose logins are classified as expected.",
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_allowed_sources": {
+      "type": "array",
+      "description": "Source addresses SSH logins are expected from. Empty accepts any source for known accounts.",
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_components": {
+      "type": "array",
+      "description": "Which components run. freeze needs a QEMU/KVM guest agent and is off by default.",
+      "default": [
+        "security",
+        "boot",
+        "digest",
+        "heartbeat"
+      ],
+      "enum": [
+        "security",
+        "boot",
+        "digest",
+        "heartbeat",
+        "freeze"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "x-used-by-roles": [
+        "monitoring_agent",
+        "verify_baseline"
+      ]
+    },
+    "monitoring_agent_digest_probes": {
+      "type": "array",
+      "description": "Optional measurement CSV files summarised in the daily digest.",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "csv": {
+            "type": "string",
+            "description": "Path of the CSV file on the host."
+          },
+          "timestamp_column": {
+            "type": "string",
+            "description": "Column holding the UTC timestamp (YYYY-MM-DDTHH:MM:SSZ).",
+            "default": "ts_utc"
+          },
+          "trends": {
+            "type": "array",
+            "description": "Columns compared with the previous week; a regression of more than 10 percent is flagged.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "type": "string",
+                  "description": "CSV column."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Name shown in the digest."
+                },
+                "better": {
+                  "type": "string",
+                  "description": "Whether a higher or lower value is better.",
+                  "default": "higher",
+                  "enum": [
+                    "higher",
+                    "lower"
+                  ]
+                }
+              },
+              "required": [
+                "column"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "network": {
+            "type": "object",
+            "description": "Columns that describe a ping measurement, shown as a network field.",
+            "properties": {
+              "column": {
+                "type": "string",
+                "description": "Column with the average round-trip time in milliseconds."
+              },
+              "loss_column": {
+                "type": "string",
+                "description": "Column with the packet loss percentage."
+              },
+              "target": {
+                "type": "string",
+                "description": "What was pinged, shown in the field."
+              }
+            },
+            "required": [
+              "column"
+            ]
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "additionalProperties": false
+      },
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_heartbeat_url_file": {
+      "type": "string",
+      "description": "Controller-side file holding only the heartbeat ping URL. Empty leaves an installed file alone.",
+      "default": "",
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_peer_names": {
+      "type": "object",
+      "description": "Friendly names for tunnel peers keyed by the last octet of the peer address, shown in the digest.",
+      "default": {},
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_public_ssh_closed_at": {
+      "type": "string",
+      "description": "ISO time (UTC) from which failed SSH attempts from outside the tunnel count as findings. Empty counts all of them.",
+      "default": "",
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_start_watchers": {
+      "type": "boolean",
+      "description": "Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards.",
+      "default": true,
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_watched_services": {
+      "type": "array",
+      "description": "Services whose absence is reported as a security problem.",
+      "default": [
+        "auditd",
+        "fail2ban",
+        "ufw",
+        "ssh.socket"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_agent_webhooks_file": {
+      "type": "string",
+      "description": "Controller-side file with the notification webhook URLs, one NAME=URL line per channel (VPS_UPTIME, VPS_SYSTEM, VPS_SECURITY, VPS_DIGEST). Empty leaves an installed file alone.",
+      "default": "",
+      "x-used-by-roles": [
+        "monitoring_agent"
+      ]
+    },
+    "monitoring_netdata_allow_pattern": {
+      "type": "string",
+      "description": "Netdata access pattern for the tunnel network. Defaults to the first three octets of the subnet followed by .* (a /24 is assumed).",
+      "x-used-by-roles": [
+        "monitoring_netdata"
+      ]
+    },
+    "monitoring_netdata_key_fingerprint": {
+      "type": "string",
+      "description": "Expected fingerprint of the repository signing key, enforced on every run. Empty accepts any key (weaker).",
+      "default": "6E155DC153906B73765A74A99DD4A74CECFA8F4F",
+      "x-used-by-roles": [
+        "monitoring_netdata"
+      ]
+    },
+    "monitoring_netdata_key_url": {
+      "type": "string",
+      "description": "Where the repository signing key is downloaded from.",
+      "default": "https://repository.netdata.cloud/netdatabot.gpg.key",
+      "x-used-by-roles": [
+        "monitoring_netdata"
+      ]
+    },
+    "monitoring_netdata_repo_suite": {
+      "type": "string",
+      "description": "Repository suite. Defaults to the distribution release name followed by a slash.",
+      "x-used-by-roles": [
+        "monitoring_netdata"
+      ]
+    },
+    "monitoring_netdata_repo_url": {
+      "type": "string",
+      "description": "Package repository URL.",
+      "default": "https://repository.netdata.cloud/repos/stable/ubuntu/",
+      "x-used-by-roles": [
+        "monitoring_netdata"
+      ]
+    },
+    "secure_vps_admin_user": {
+      "type": "string",
+      "description": "Name of the administrator account.",
+      "default": "admin",
+      "x-used-by-roles": [
+        "accounts",
+        "monitoring_agent",
+        "verify_baseline"
+      ]
+    },
+    "secure_vps_dns_dot_enabled": {
+      "type": "boolean",
+      "description": "Also verify encrypted DNS.",
+      "default": false,
+      "x-used-by-roles": [
+        "verify_baseline"
+      ]
+    },
+    "secure_vps_netdata_enabled": {
+      "type": "boolean",
+      "description": "Whether Netdata listens on the tunnel (an expected tunnel listener).",
+      "default": false,
+      "x-used-by-roles": [
+        "monitoring_agent",
+        "ufw_baseline",
+        "verify_baseline"
+      ]
+    },
+    "secure_vps_no_log": {
+      "type": "boolean",
+      "description": "Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.",
+      "default": true,
+      "x-used-by-roles": [
+        "accounts",
+        "ufw_baseline",
+        "verify_baseline",
+        "wireguard_bootstrap"
+      ]
+    },
+    "secure_vps_primary_iface": {
+      "type": "string",
+      "description": "Name of the primary network interface as named by netplan (its generated unit is given a drop-in that clears the plaintext resolvers).",
+      "default": "eth0",
+      "x-used-by-roles": [
+        "dns_dot"
+      ]
+    },
+    "secure_vps_services": {
+      "type": "array",
+      "description": "Declared services (see the ufw_baseline role); public and tunnel-only ones become expected listeners.",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier."
+          },
+          "protocol": {
+            "type": "string",
+            "description": "Transport protocol.",
+            "default": "tcp",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "description": "Listening port."
+          },
+          "exposure": {
+            "type": "string",
+            "description": "Who can reach the service.",
+            "default": "tunnel-only",
+            "enum": [
+              "public",
+              "tunnel-only",
+              "local"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "port"
+        ],
+        "additionalProperties": false
+      },
+      "x-used-by-roles": [
+        "monitoring_agent",
+        "ufw_baseline"
+      ]
+    },
+    "secure_vps_ssh_group": {
+      "type": "string",
+      "description": "Group whose members may log in over SSH (also used by the ssh_hardening role).",
+      "default": "ssh-users",
+      "x-used-by-roles": [
+        "accounts",
+        "ssh_hardening",
+        "verify_baseline"
+      ]
+    },
+    "secure_vps_su_group": {
+      "type": "string",
+      "description": "Group whose members may use su to become root (also used by the su_restriction role).",
+      "default": "su-allowed",
+      "x-used-by-roles": [
+        "accounts",
+        "su_restriction",
+        "verify_baseline"
+      ]
+    },
+    "secure_vps_tunnel_iface": {
+      "type": "string",
+      "description": "Name of the WireGuard tunnel interface.",
+      "default": "wg0",
+      "x-used-by-roles": [
+        "ufw_baseline",
+        "verify_baseline",
+        "wireguard_bootstrap"
+      ]
+    },
+    "secure_vps_tunnel_server_ip": {
+      "type": "string",
+      "description": "The server's address inside the tunnel. Defaults to the .1 address of secure_vps_tunnel_subnet (a /24 is assumed).",
+      "x-used-by-roles": [
+        "monitoring_netdata"
+      ]
+    },
+    "secure_vps_tunnel_subnet": {
+      "type": "string",
+      "description": "CIDR of the private administrator network (WireGuard), for example 10.0.0.0/24.",
+      "default": "",
+      "x-used-by-roles": [
+        "fail2ban_ignore",
+        "monitoring_agent",
+        "monitoring_netdata",
+        "verify_baseline",
+        "wireguard_bootstrap"
+      ],
+      "x-required-by-roles": [
+        "fail2ban_ignore",
+        "monitoring_netdata",
+        "wireguard_bootstrap"
+      ]
+    },
+    "secure_vps_wireguard_port": {
+      "type": "integer",
+      "description": "Public WireGuard UDP port (an expected public listener).",
+      "default": 51820,
+      "x-used-by-roles": [
+        "monitoring_agent",
+        "ufw_baseline",
+        "verify_baseline",
+        "wireguard_bootstrap"
+      ]
+    },
+    "ssh_hardening_authorized_keys_dir": {
+      "type": "string",
+      "description": "Root-owned directory of authorized key files, one per account (written by the accounts role).",
+      "default": "/etc/ssh/authorized_keys",
+      "x-used-by-roles": [
+        "ssh_hardening"
+      ]
+    },
+    "ssh_hardening_service": {
+      "type": "string",
+      "description": "Name of the SSH service unit (ssh on Ubuntu, sshd on many other distributions).",
+      "default": "ssh",
+      "x-used-by-roles": [
+        "ssh_hardening"
+      ]
+    },
+    "sysstat_tuning_history_days": {
+      "type": "integer",
+      "description": "Days of history kept.",
+      "default": 28,
+      "x-used-by-roles": [
+        "sysstat_tuning"
+      ]
+    },
+    "verify_baseline_dir": {
+      "type": "string",
+      "description": "Where the script is placed on the host.",
+      "default": "/usr/local/lib/secure-vps",
+      "x-used-by-roles": [
+        "verify_baseline"
+      ]
+    },
+    "verify_baseline_expect_monitoring": {
+      "type": "boolean",
+      "description": "Also verify the monitoring agent (units, secret file permissions).",
+      "default": false,
+      "x-used-by-roles": [
+        "verify_baseline"
+      ]
+    },
+    "verify_baseline_fail_on_failure": {
+      "type": "boolean",
+      "description": "Fail the play when a check fails. Set to false to only report.",
+      "default": true,
+      "x-used-by-roles": [
+        "verify_baseline"
+      ]
+    },
+    "wireguard_bootstrap_conf_dir": {
+      "type": "string",
+      "description": "Directory of the WireGuard configuration files.",
+      "default": "/etc/wireguard",
+      "x-used-by-roles": [
+        "wireguard_bootstrap"
+      ]
+    },
+    "wireguard_bootstrap_peers": {
+      "type": "array",
+      "description": "Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device.",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Friendly name used in a comment."
+          },
+          "public_key": {
+            "type": "string",
+            "description": "The peer's public key."
+          },
+          "address": {
+            "type": "string",
+            "description": "The peer's address inside the tunnel, a /32."
+          },
+          "psk_file": {
+            "type": "string",
+            "description": "Optional path on the controller of the file that holds the preshared key. The content is never logged."
+          }
+        },
+        "required": [
+          "address",
+          "name",
+          "public_key"
+        ],
+        "additionalProperties": false
+      },
+      "x-used-by-roles": [
+        "wireguard_bootstrap"
+      ]
+    },
+    "wireguard_bootstrap_server_address": {
+      "type": "string",
+      "description": "Server address inside the tunnel with prefix length. Defaults to the .1 address of secure_vps_tunnel_subnet.",
+      "x-used-by-roles": [
+        "wireguard_bootstrap"
+      ]
+    },
+    "wireguard_bootstrap_start_service": {
+      "type": "boolean",
+      "description": "Enable and start the interface. Turn off only for tests against a scratch directory.",
+      "default": true,
+      "x-used-by-roles": [
+        "wireguard_bootstrap"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

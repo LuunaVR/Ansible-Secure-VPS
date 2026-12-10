@@ -1,0 +1,11 @@
+update_every: 5
+jobs:
+  - name: internet
+    hosts:
+      - 1.1.1.1
+      - 9.9.9.9
+    packets: 3
+  - name: gateway
+    hosts:
+      - {{ ansible_facts.default_ipv4.gateway }}
+    packets: 3
