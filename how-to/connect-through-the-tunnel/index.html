@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1754,6 +1756,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2140,38 +2196,38 @@
 <p>You need three things from the server side: its public endpoint, the server's tunnel public key and (if you use one) the preshared key.</p>
 <ul>
 <li>Endpoint: the server's public address and the WireGuard port, for example <code>203.0.113.10:51820</code>.</li>
-<li>Server public key: the content of <code>/etc/wireguard/wg0.pub</code> on the server (it is a public key, safe to read out and copy).</li>
+<li>Server public key: shown by <code>sudo secure-vps-access status</code> on the server, or the content of <code>/etc/wireguard/wg0.pub</code> (it is a public key, safe to read out and copy).</li>
 <li>Preshared key: the file you named in <code>psk_file</code> for this device.</li>
 </ul>
 <p>Create a tunnel in the WireGuard app so the device generates its own private key, or write the configuration by hand:</p>
-<p>```ini
-[Interface]
-PrivateKey = <generated on this device>
-Address = 10.0.0.2/32</p>
-<p>[Peer]
-PublicKey = <server public key>
-PresharedKey = <preshared key, if you configured one>
-Endpoint = 203.0.113.10:51820
-AllowedIPs = 10.0.0.1/32
-PersistentKeepalive = 25
-```</p>
+<div class="highlight"><pre><span></span><code><span class="k">[Interface]</span>
+<span class="na">PrivateKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&lt;generated on this device&gt;</span>
+<span class="na">Address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">10.0.0.2/32</span>
+
+<span class="k">[Peer]</span>
+<span class="na">PublicKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&lt;server public key&gt;</span>
+<span class="na">PresharedKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&lt;preshared key, if you configured one&gt;</span>
+<span class="na">Endpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">203.0.113.10:51820</span>
+<span class="na">AllowedIPs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">10.0.0.1/32</span>
+<span class="na">PersistentKeepalive</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">25</span>
+</code></pre></div>
 <p><code>AllowedIPs</code> lists only the server's tunnel address, so only administration traffic uses the tunnel and the rest of your traffic is unaffected. The <code>Address</code> must be the one you declared for this device. Delete any temporary configuration file or QR code after importing it.</p>
 <p>Activate the tunnel. Then, on the server, <code>sudo wg show</code> lists your peer with a recent <code>latest handshake</code>.</p>
 <h2 id="connect">Connect<a class="headerlink" href="#connect" title="Permanent link">&para;</a></h2>
-<p><code>bash
-ssh admin@10.0.0.1</code></p>
+<div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>admin@10.0.0.1
+</code></pre></div>
 <p>The first time, SSH shows the server's host key fingerprint. Compare it with the one the server reports at the console before you accept:</p>
-<p><code>bash
-ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code></p>
+<div class="highlight"><pre><span></span><code>ssh-keygen<span class="w"> </span>-lf<span class="w"> </span>/etc/ssh/ssh_host_ed25519_key.pub
+</code></pre></div>
 <p>Administrative tasks need sudo and the administrator's password:</p>
-<p><code>bash
-sudo -v</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-v
+</code></pre></div>
 <p>For a shorter command, add an entry to your SSH configuration:</p>
-<p><code>text
-Host vps
+<div class="highlight"><pre><span></span><code>Host vps
     HostName 10.0.0.1
     User admin
-    IdentityFile ~/.ssh/id_ed25519</code></p>
+    IdentityFile ~/.ssh/id_ed25519
+</code></pre></div>
 <p>Then <code>ssh vps</code> is enough. If you enabled Netdata, its dashboard is at <code>http://10.0.0.1:19999</code> while the tunnel is up.</p>
 <h2 id="if-it-does-not-connect">If it does not connect<a class="headerlink" href="#if-it-does-not-connect" title="Permanent link">&para;</a></h2>
 <table>
@@ -2209,14 +2265,15 @@ Host vps
 </tbody>
 </table>
 <p>On the server, these show the effective SSH rules that apply to you:</p>
-<p><code>bash
-sudo sshd -T | grep -E '^(allowgroups|authorizedkeysfile|authenticationmethods|permitrootlogin)'
-id admin
-ls -l /etc/ssh/authorized_keys/</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>sshd<span class="w"> </span>-T<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'^(allowgroups|authorizedkeysfile|authenticationmethods|permitrootlogin)'</span>
+id<span class="w"> </span>admin
+ls<span class="w"> </span>-l<span class="w"> </span>/etc/ssh/authorized_keys/
+</code></pre></div>
 <p>fail2ban never bans the tunnel network, so repeated failures from your tunnel address will not lock you out by themselves.</p>
-<blockquote>
-<p><strong>Note:</strong> Public SSH is closed on purpose. If you ever re-open it for an emergency, open UFW first and then the provider panel, and close both again afterwards.</p>
-</blockquote>
+<div class="admonition warning">
+<p class="admonition-title">Public SSH is closed on purpose</p>
+<p>If you ever re-open it for an emergency, open UFW first and then the provider panel, and close both again afterwards.</p>
+</div>
 
 
 

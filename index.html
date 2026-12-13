@@ -50,6 +50,8 @@
       
     
     
+      <link rel="stylesheet" href="./assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL(".",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1833,6 +1835,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2300,15 +2356,15 @@
 <p><code>luunavr.secure_vps</code> is an Ansible collection that turns a fresh Linux VPS into a hardened, monitored and verifiable host. It is a reusable baseline: it knows nothing about what you will run on the server, and it leaves room for any workload on top.</p>
 <h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Private administration.</strong> SSH accepts keys only, from one login group, and the firewall lets it in on a private WireGuard tunnel only. The public side of the server exposes the tunnel port and whatever services you declare.</li>
-<li><strong>A default-deny firewall (UFW)</strong> that only ever adds rules it knows about and never removes yours.</li>
-<li><strong>Hardened accounts.</strong> An administrator account (sudo with a password), an automation account (<code>agent</code>), root-owned key files, <code>su</code> limited to one group, and an emergency kill switch for the automation account.</li>
-<li><strong>Kernel, DNS and audit hardening.</strong> A few low-risk kernel settings, optional strict DNS-over-TLS with DNSSEC, focused local audit logging, and fail2ban that never bans your tunnel.</li>
-<li><strong>Monitoring.</strong> A small notification agent that reports to Discord channels (security events, boot and reboot notices, a daily digest) and pings an external dead-man's-switch check. Optional local-only Netdata.</li>
-<li><strong>Verification.</strong> A read-only check of about 56 points that tells you whether the host still matches the baseline.</li>
+<li><strong>Private administration.</strong> SSH accepts keys only, from one login group, and the firewall lets it in on a private WireGuard tunnel only (or, if you choose no tunnel, key-only SSH rate limited by the firewall and fail2ban). A staged cutover keeps your current way in open until you have proven the new one, and rolls the SSH configuration back by itself if you never confirm.</li>
+<li><strong>A default-deny firewall (UFW)</strong> that owns the rules it adds, removes only those, and only when they are no longer wanted. Rules you added yourself are kept and, if they open something to the world, reported.</li>
+<li><strong>Hardened accounts.</strong> An administrator account (sudo with a password), root-owned key files, <code>su</code> limited to one group. An automation account (<code>agent</code>) with an emergency kill switch is available, but off unless you turn it on.</li>
+<li><strong>Kernel, DNS and audit hardening.</strong> A few low-risk kernel settings, optional strict DNS-over-TLS with DNSSEC (checked with a real lookup and rolled back if names stop resolving), focused local audit logging, and fail2ban that never bans your tunnel.</li>
+<li><strong>Monitoring.</strong> A small notification agent that reports to Discord channels (security events, boot and reboot notices, a daily digest), pings an external dead-man's-switch check, and watches its own health. Discord and the heartbeat are optional and can be added later. Optional local-only Netdata.</li>
+<li><strong>Verification.</strong> A read-only check of about 60 points that tells you whether the host still matches the baseline, following the features you selected.</li>
 </ul>
 <h2 id="who-it-is-for">Who it is for<a class="headerlink" href="#who-it-is-for" title="Permanent link">&para;</a></h2>
-<p>You run a Linux VPS (a game server, a small web service, a bot, a build box) and want a secure starting point that you can rebuild from code. You are comfortable on the command line and have console access to the server through your provider. It is not a turnkey application stack and it does not manage backups of your data.</p>
+<p>You run a Linux VPS (a web service, a game server, a bot, a build box) and want a secure starting point that you can rebuild from code. You are comfortable on the command line and have console access to the server through your provider. It is not a turnkey application stack and it does not manage backups of your data.</p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <p>Three playbooks ship in the collection:</p>
 <table>
@@ -2321,7 +2377,7 @@
 <tbody>
 <tr>
 <td><code>luunavr.secure_vps.baseline</code></td>
-<td>Accounts, SSH, <code>su</code>, kernel settings, optional encrypted DNS, auditing, fail2ban, the WireGuard tunnel, sysstat and the firewall.</td>
+<td>Input checks, packages, the staged access cutover, accounts, SSH, <code>su</code>, kernel settings, optional encrypted DNS, auditing, fail2ban, the WireGuard tunnel, sysstat and the firewall.</td>
 </tr>
 <tr>
 <td><code>luunavr.secure_vps.monitoring</code></td>
@@ -2343,9 +2399,10 @@
 <li><a href="getting-started/verify-and-reboot/">Verify and reboot</a></li>
 <li><a href="getting-started/next-steps/">Next steps</a></li>
 </ol>
-<blockquote>
-<p><strong>Note:</strong> Keep console access to the server open while you follow the first run. It is your way back in if a step goes wrong.</p>
-</blockquote>
+<div class="admonition warning">
+<p class="admonition-title">Keep console access open</p>
+<p>Keep console access to the server open while you follow the first run. It is your way back in if a step goes wrong.</p>
+</div>
 <h2 id="status-and-support">Status and support<a class="headerlink" href="#status-and-support" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2373,7 +2430,7 @@
 </tr>
 <tr>
 <td>Local mode (run on the server itself)</td>
-<td>Tested</td>
+<td>Tested (the core roles); the staged access cutover and the newer roles are tested against simulated commands only, see <a href="development/testing/">Testing</a></td>
 </tr>
 <tr>
 <td>Remote-controller mode (run from Linux or macOS over SSH)</td>

@@ -67,6 +67,12 @@
         <loc>https://luunavr.github.io/Ansible-Secure-VPS/decisions/0012-freeze-monitoring/</loc>
       </url>
       <url>
+        <loc>https://luunavr.github.io/Ansible-Secure-VPS/decisions/0013-staged-access-cutover/</loc>
+      </url>
+      <url>
+        <loc>https://luunavr.github.io/Ansible-Secure-VPS/decisions/0014-firewall-rule-ownership/</loc>
+      </url>
+      <url>
         <loc>https://luunavr.github.io/Ansible-Secure-VPS/development/documentation/</loc>
       </url>
       <url>

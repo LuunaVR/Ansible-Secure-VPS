@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1765,6 +1767,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2167,8 +2223,9 @@
 <li>UFW is under configuration management and can express interface-specific rules, such as SSH only on the tunnel interface.</li>
 <li>A mistake in one layer is caught by the other. An unwanted connection can pass the provider rule and still be dropped by UFW.</li>
 <li>UFW's rule language is simple enough to review at a glance and is available on the supported distribution. Raw nftables offers more power than this baseline needs.</li>
-<li>The <code>ufw_baseline</code> role only adds rules, each only when its exact command is absent, so repeated runs change nothing and unknown rules are never removed.</li>
-<li>When first enabling a firewall on a remote server, keep an existing session open and test a fresh connection before closing it. Some administrators also schedule an automatic disable beforehand and cancel it after the test.</li>
+<li>The <code>ufw_baseline</code> role marks every rule it adds with a <code>secure-vps:</code> comment and adds each only when its exact command is absent, so repeated runs change nothing. It removes only marked rules, and only when they are no longer wanted (see <a href="../0014-firewall-rule-ownership/">decision 0014</a>); unknown rules are never removed.</li>
+<li>When first enabling a firewall on a remote server, keep an existing session open and test a fresh connection before closing it. The collection does this for you: it keeps a temporary public SSH rule until you confirm the tunnel from a new session (see <a href="../0013-staged-access-cutover/">decision 0013</a>).</li>
+<li>Docker (and other software that publishes ports itself) adds firewall rules that bypass UFW. A port published by a container is reachable even where UFW says it is closed, so this layer cannot protect it; that is one more reason for the provider firewall. See <a href="../../how-to/add-a-service/#docker-and-ufw">Add a service</a>.</li>
 </ul>
 <p>Test your provider's firewall once: whether it is stateful, whether it covers IPv6, and whether an IPv4 rule also opens IPv6 (see <a href="../../providers/">Providers</a>).</p>
 <h2 id="how-to-reverse">How to reverse<a class="headerlink" href="#how-to-reverse" title="Permanent link">&para;</a></h2>

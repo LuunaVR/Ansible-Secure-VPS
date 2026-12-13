@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1079,6 +1081,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#monitoring-health-channel-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Monitoring health (channel: system)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#netdata-channel-system-optional" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1859,6 +1872,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2266,6 +2333,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#monitoring-health-channel-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Monitoring health (channel: system)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#netdata-channel-system-optional" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2602,8 +2680,31 @@
 </tr>
 </tbody>
 </table>
+<h3 id="monitoring-health-channel-system">Monitoring health (channel: system)<a class="headerlink" href="#monitoring-health-channel-system" title="Permanent link">&para;</a></h3>
+<p>Sent by the health check, which runs from its own timer and does not depend on the security watcher or the heartbeat.</p>
+<table>
+<thead>
+<tr>
+<th>Title</th>
+<th>Severity</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Monitoring Service Down: <em>unit</em></td>
+<td>critical</td>
+<td>A monitoring unit that should be running is not (repeated every six hours while it stays down). Field: Service</td>
+</tr>
+<tr>
+<td><em>unit</em> Is Running Again</td>
+<td>ok</td>
+<td>The unit is back, with Duration</td>
+</tr>
+</tbody>
+</table>
 <h3 id="netdata-channel-system-optional">Netdata (channel: system, optional)<a class="headerlink" href="#netdata-channel-system-optional" title="Permanent link">&para;</a></h3>
-<p>Netdata's alarm sender forwards only warnings and criticals, through one narrow sudo rule.</p>
+<p>Netdata's alarm sender forwards only warnings and criticals, through one dedicated command (<code>vpsmon-netdata-notify</code>) that can post to this channel only.</p>
 <table>
 <thead>
 <tr>

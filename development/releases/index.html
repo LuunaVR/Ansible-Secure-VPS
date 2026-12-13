@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1672,6 +1674,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2209,9 +2265,15 @@
 <h2 id="preparing-a-release">Preparing a release<a class="headerlink" href="#preparing-a-release" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Update <code>CHANGELOG.md</code> and the version in <code>galaxy.yml</code>, and run <code>python3 tools/generate_reference.py</code> if variables changed.</li>
-<li>Run <code>sh scripts/preflight.sh</code> and the full test suite, and complete the VM-level test on a disposable machine.</li>
+<li>Run <code>sh scripts/preflight.sh</code> and the full test suite, check that the <code>converge</code> workflow passed on the pull request, and run the first-run flow on a disposable server (see <a href="../testing/">Testing</a>).</li>
 <li>Scan the release notes, the changelog and the build artifacts for secrets and identifying information, including file metadata. The privacy scan covers the repository contents; the release workflow scans the built archive.</li>
-<li>The maintainer approves the commit and the tag, and pushes them.</li>
+<li>
+<p>The changes reach <code>main</code> through a pull request that only the maintainer merges, never with the button on the website: GitHub stamps a web merge with the time zone the browser last reported, which would publish the maintainer's. Merge through the API with an explicit UTC time zone instead, naming the reviewed head commit so nothing newer is merged by accident:</p>
+<div class="highlight"><pre><span></span><code>gh<span class="w"> </span>api<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span><span class="s1">'repos/{owner}/{repo}/pulls/N/merge'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Time-Zone: Etc/UTC'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-f<span class="w"> </span><span class="nv">merge_method</span><span class="o">=</span>squash<span class="w"> </span>-f<span class="w"> </span><span class="nv">sha</span><span class="o">=</span>HEAD_SHA<span class="w"> </span>-f<span class="w"> </span><span class="nv">commit_title</span><span class="o">=</span><span class="s1">'type: subject (#N)'</span>
+</code></pre></div>
+<p>Check the merge commit right away (<code>git fetch</code> and <code>git log -1 --format='%ad %cd' --date=iso-strict origin/main</code> must end in <code>Z</code>); the commit-format workflow also fails on a merge commit that is not in UTC. The maintainer then tags the merged commit <code>vX.Y.Z</code>, approves the tag push (<code>scripts/approve-push.sh vX.Y.Z</code>) and pushes the tag alone.</p>
+</li>
 </ol>
 <h2 id="what-the-release-workflow-does">What the release workflow does<a class="headerlink" href="#what-the-release-workflow-does" title="Permanent link">&para;</a></h2>
 <p>When a tag named <code>v*</code> is pushed, the <code>release</code> workflow builds the collection archive and a <code>SHA256SUMS</code> file, scans the archive contents, and creates a <strong>draft</strong> release with both attached. It never publishes. The maintainer reviews the draft and publishes it.</p>
@@ -2221,12 +2283,12 @@
 <h2 id="before-the-repository-becomes-public">Before the repository becomes public<a class="headerlink" href="#before-the-repository-becomes-public" title="Permanent link">&para;</a></h2>
 <p>Each step needs the maintainer's explicit approval; none of it happens automatically.</p>
 <ol>
-<li>Scan every commit ever pushed, all refs, tags, releases, Actions logs, wikis and issues. Treat anything ever pushed as permanent.</li>
+<li>Scan every commit ever pushed, all refs, tags, releases, Actions logs, wikis and issues. Include the hidden pull request refs (<code>refs/pull/*</code>, which GitHub keeps even for closed pull requests and which cannot be removed) and the <code>pages</code> branch, whose bot commits are unsigned by design. Treat anything ever pushed as permanent. Decide which of the wiki, Projects and Issues to leave enabled; an empty one is still a place for content once the repository is public.</li>
 <li>Enable private vulnerability reporting (approved): on GitHub open the repository, <strong>Settings</strong>, then <strong>Code security</strong> (labelled <strong>Advanced Security</strong> or <strong>Security</strong> in some layouts), find <strong>Private vulnerability reporting</strong> and choose <strong>Enable</strong>. It needs repository admin rights. It reaches outside reporters only once the repository is public. <code>SECURITY.md</code> describes it.</li>
-<li>Settings: squash-only merging, Dependabot, workflow permissions and <code>main</code> protection are already set (see the enforcement page). When the repository becomes public, re-read them, set <strong>Settings, Actions, General, Fork pull request workflows</strong> to require approval for outside contributors (the private-repository behaviour of not running fork workflows no longer applies), and keep GitHub Pages off until the documentation is approved for publication.</li>
+<li>Settings: squash-only merging, Dependabot, workflow permissions and <code>main</code> protection are already set (see the enforcement page). When the repository becomes public, re-read them, and set <strong>Settings, Actions, General, Fork pull request workflows</strong> to require approval for outside contributors (the private-repository behaviour of not running fork workflows no longer applies).</li>
 <li>Confirm the licence file, <code>galaxy.yml</code> and the third-party notices are consistent: AGPL-3.0-only.</li>
 <li>Change the visibility only on the maintainer's explicit instruction.</li>
-<li>GitHub Pages: the <code>pages</code> branch exists and the docs workflow maintains it. The maintainer enables Pages in the repository settings (source: branch <code>pages</code>, root folder). Confirm that the first automatic update after a push to <code>main</code> reaches the site; the workflow's build request is best effort and unverified until then.</li>
+<li>GitHub Pages: the <code>pages</code> branch exists and the docs workflow maintains it. Pages is enabled in the repository settings (source: branch <code>pages</code>, root folder) and serves its site publicly even while the repository itself is private, so every push to <code>main</code> republishes the documentation. Confirm that the first automatic update after a push to <code>main</code> reaches the site; the workflow's build request is best effort and unverified until then.</li>
 </ol>
 
 

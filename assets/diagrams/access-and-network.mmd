@@ -1,4 +1,16 @@
+---
+config:
+  layout: elk
+  elk:
+    nodePlacementStrategy: BRANDES_KOEPF
+    mergeEdges: false
+    lineHops: false
+    nodePlacementAlignment: LEFTDOWN
+    forceNodeModelOrder: true
+    considerModelOrder: NODES_AND_EDGES
+---
 flowchart TB
+  Visitors(Other Internet Users)
   subgraph Devices["Your Devices"]
     Laptop(Admin Laptop)
   end
@@ -8,19 +20,18 @@ flowchart TB
   end
   subgraph Server["Your Server"]
     UFW(Server Firewall)
-    Tunnel(WireGuard Tunnel):::key
-    SSH(SSH Access)
-    Dash(Netdata Dashboard)
+    Rec(Console Login)
     Svc(Public Services)
+    Tunnel(WireGuard Tunnel):::key
+    SSH(Key-Only SSH)
+    Dash(Netdata Dashboard)
   end
-  Visitors(Other Internet Users)
+  Visitors -.->|Declared Ports Only| Svc
   Laptop -->|Encrypted UDP| PFW
-  PFW --> UFW
-  UFW --> Tunnel
-  Tunnel -->|Keys Only| SSH
-  Tunnel --> Dash
-  Visitors -.->|Declared Ports Only| PFW
-  UFW -.-> Svc
   Laptop -->|Login| Console
-  Console -->|Recovery Access| Server
+  PFW --> UFW
+  Console -->|Recovery Access| Rec
+  UFW --> Tunnel
+  Tunnel --> SSH
+  Tunnel --> Dash
   classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px

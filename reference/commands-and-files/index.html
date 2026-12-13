@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1084,10 +1086,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#kernel-dns-audit-and-fail2ban" class="md-nav__link">
+  <a href="#packages-kernel-dns-audit-and-fail2ban" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Kernel, DNS, audit and fail2ban
+        Packages, kernel, DNS, audit and fail2ban
       </span>
     </span>
   </a>
@@ -1859,6 +1861,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2244,10 +2300,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#kernel-dns-audit-and-fail2ban" class="md-nav__link">
+  <a href="#packages-kernel-dns-audit-and-fail2ban" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Kernel, DNS, audit and fail2ban
+        Packages, kernel, DNS, audit and fail2ban
       </span>
     </span>
   </a>
@@ -2358,8 +2414,14 @@
 </thead>
 <tbody>
 <tr>
+<td><code>/usr/local/sbin/secure-vps-access</code></td>
+<td><code>access_cutover</code></td>
+<td><code>0750</code></td>
+<td>The staged access cutover: <code>status</code>, <code>confirm</code> (run with sudo from a new session through the tunnel), <code>rollback</code>. See <a href="../../getting-started/first-run/">First run</a> and <a href="../../decisions/0013-staged-access-cutover/">decision 0013</a>. <code>arm</code>, <code>disarm</code> and <code>tick</code> are internal.</td>
+</tr>
+<tr>
 <td><code>/usr/local/sbin/agent-access</code></td>
-<td><code>accounts</code></td>
+<td><code>accounts</code> (only with <code>accounts_agent_enabled</code>)</td>
 <td><code>0750</code></td>
 <td>Emergency kill switch for the automation account: <code>off</code>, <code>on</code>, <code>status</code>. See <a href="../../how-to/use-the-agent-kill-switch/">Use the agent kill switch</a>.</td>
 </tr>
@@ -2368,6 +2430,18 @@
 <td><code>monitoring_agent</code></td>
 <td><code>0750</code></td>
 <td>Send notifications: <code>send</code>, <code>alert</code>, <code>resolve</code> and <code>test</code>. <code>test</code> sends a labelled test message to every channel.</td>
+</tr>
+<tr>
+<td><code>/usr/local/sbin/vpsmon-netdata-notify</code></td>
+<td><code>monitoring_agent</code></td>
+<td><code>0750</code></td>
+<td>The only command Netdata's alarm script may run as root: <code>alert</code> and <code>resolve</code>, system channel only, Netdata-specific problem keys.</td>
+</tr>
+<tr>
+<td><code>/usr/local/sbin/vpsmon-health</code></td>
+<td><code>monitoring_agent</code></td>
+<td><code>0750</code></td>
+<td>Check that the monitoring services are running and report a stopped one on the system channel (run by its timer).</td>
 </tr>
 <tr>
 <td><code>/usr/local/sbin/vpsmon-security</code></td>
@@ -2447,7 +2521,19 @@
 <td><code>vpsmon-heartbeat.service</code>, <code>vpsmon-heartbeat.timer</code></td>
 <td>one-shot and timer</td>
 <td>yes (component <code>heartbeat</code>)</td>
-<td>Heartbeat ping 60 seconds after boot and then every 60 seconds.</td>
+<td>Heartbeat ping 60 seconds after boot and then every 60 seconds. Independent of every other monitor.</td>
+</tr>
+<tr>
+<td><code>vpsmon-health.service</code>, <code>vpsmon-health.timer</code></td>
+<td>one-shot and timer</td>
+<td>yes (component <code>health</code>)</td>
+<td>Every five minutes, checks that the other monitoring units (and Netdata) are running and reports a stopped one on the system channel.</td>
+</tr>
+<tr>
+<td><code>secure-vps-access-rollback.service</code>, <code>.timer</code></td>
+<td>one-shot and timer</td>
+<td>no; enabled only while a rollback is armed</td>
+<td>Checks every minute whether the cutover confirmation window has passed and then restores the previous SSH configuration.</td>
 </tr>
 <tr>
 <td><code>wg-quick@wg0.service</code></td>
@@ -2490,6 +2576,11 @@
 <td><code>/etc/ssh/authorized_keys/</code></td>
 <td><code>0755</code></td>
 <td>One root-owned key file per account.</td>
+</tr>
+<tr>
+<td><code>/var/lib/secure-vps/</code> and <code>/var/lib/secure-vps/rollback/</code></td>
+<td><code>0700</code></td>
+<td>The access cutover state: the confirmation marker, and the recorded previous SSH configuration and rollback deadline while one is armed.</td>
 </tr>
 <tr>
 <td><code>/etc/wireguard/</code></td>
@@ -2554,25 +2645,31 @@
 <td><code>/etc/ssh/authorized_keys/&lt;admin&gt;</code></td>
 <td><code>0644</code></td>
 <td><code>accounts</code></td>
-<td>Public key, with <code>from="&lt;accounts_key_from&gt;"</code> in front if set. Only written when the public key variable is not empty.</td>
+<td>Public key, with <code>from="&lt;accounts_key_from&gt;"</code> in front once the access cutover is confirmed and the variable is set. Always written from the key that is in place: the variable, or the existing managed key when the variable is empty.</td>
 </tr>
 <tr>
 <td><code>/etc/ssh/authorized_keys/&lt;agent&gt;</code></td>
 <td><code>0644</code></td>
 <td><code>accounts</code></td>
-<td>Same for the automation account.</td>
+<td>Same for the automation account. Only with <code>accounts_agent_enabled</code>.</td>
 </tr>
 <tr>
 <td><code>/etc/sudoers.d/&lt;agent&gt;</code></td>
 <td><code>0440</code></td>
 <td><code>accounts</code></td>
-<td>Passwordless sudo, only with <code>accounts_agent_passwordless_sudo</code>. Validated with <code>visudo</code>.</td>
+<td>Passwordless sudo, only with <code>accounts_agent_enabled</code> and <code>accounts_agent_passwordless_sudo</code>. Validated with <code>visudo</code>.</td>
 </tr>
 <tr>
 <td><code>/etc/ssh/sshd_config.d/00-hardening.conf</code></td>
 <td><code>0644</code></td>
 <td><code>ssh_hardening</code></td>
-<td>Key-only SSH, group allow-list, no root login. Validated with <code>sshd -t</code>; sshd is reloaded on change.</td>
+<td>Key-only SSH, group allow-list, no root login. Validated with <code>sshd -t</code>; sshd is reloaded on change. The previous version is recorded under <code>/var/lib/secure-vps/rollback/</code> first.</td>
+</tr>
+<tr>
+<td><code>/var/lib/secure-vps/access-confirmed</code></td>
+<td><code>0600</code></td>
+<td><code>access_cutover</code>, <code>secure-vps-access</code></td>
+<td>Records that the access cutover was confirmed, and for which access mode (tunnel or public).</td>
 </tr>
 <tr>
 <td><code>/etc/cloud/cloud.cfg.d/zz-hardening.cfg</code></td>
@@ -2588,8 +2685,8 @@
 </tr>
 </tbody>
 </table>
-<p>The roles also create the login group, the <code>su</code> group and the two accounts. The administrator is added to <code>sudo</code>, the login group and the <code>su</code> group; the automation account is added to the login group only.</p>
-<h3 id="kernel-dns-audit-and-fail2ban">Kernel, DNS, audit and fail2ban<a class="headerlink" href="#kernel-dns-audit-and-fail2ban" title="Permanent link">&para;</a></h3>
+<p>The roles also create the login group, the <code>su</code> group and the administrator account. The administrator is added to <code>sudo</code>, the login group and the <code>su</code> group; the automation account, when enabled, is added to the login group only.</p>
+<h3 id="packages-kernel-dns-audit-and-fail2ban">Packages, kernel, DNS, audit and fail2ban<a class="headerlink" href="#packages-kernel-dns-audit-and-fail2ban" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -2601,6 +2698,12 @@
 </thead>
 <tbody>
 <tr>
+<td><code>fail2ban</code>, <code>chrony</code>, <code>unattended-upgrades</code> (packages)</td>
+<td>n/a</td>
+<td><code>base_packages</code></td>
+<td>Installed and started unless <code>base_packages_install</code> is off.</td>
+</tr>
+<tr>
 <td><code>/etc/sysctl.d/60-hardening.conf</code></td>
 <td><code>0644</code></td>
 <td><code>sysctl_hardening</code></td>
@@ -2610,7 +2713,7 @@
 <td><code>/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf</code></td>
 <td><code>0644</code></td>
 <td><code>dns_dot</code></td>
-<td>Strict DNS-over-TLS, DNSSEC, no fallback servers.</td>
+<td>Strict DNS-over-TLS, DNSSEC, no fallback servers. Removed again if names stop resolving right after this run added it.</td>
 </tr>
 <tr>
 <td><code>/etc/systemd/network/10-netplan-&lt;interface&gt;.network.d/10-secure-vps-dns-link.conf</code></td>
@@ -2622,7 +2725,7 @@
 <td><code>/etc/audit/rules.d/60-secure-vps.rules</code></td>
 <td><code>0640</code></td>
 <td><code>auditd</code></td>
-<td>The audit rule set; loaded on change.</td>
+<td>The audit rule set, rendered from a template (32-bit system calls on x86_64 and aarch64, plus <code>auditd_extra_watches</code>); loaded on change. It records full command lines, so never type a secret on one.</td>
 </tr>
 <tr>
 <td><code>/etc/audit/auditd.conf</code></td>
@@ -2631,10 +2734,16 @@
 <td><code>max_log_file</code>, <code>num_logs</code> and <code>max_log_file_action = ROTATE</code> lines are set.</td>
 </tr>
 <tr>
+<td><code>/etc/default/ufw</code></td>
+<td>unchanged</td>
+<td><code>ufw_baseline</code></td>
+<td>The <code>IPV6=</code> line is set to <code>yes</code>.</td>
+</tr>
+<tr>
 <td><code>/etc/fail2ban/jail.d/99-ignore-wireguard.conf</code></td>
 <td><code>0644</code></td>
 <td><code>fail2ban_ignore</code></td>
-<td><code>ignoreip</code> with loopback and the tunnel network. Only where fail2ban is installed.</td>
+<td><code>ignoreip</code> with loopback and the tunnel network. Only with the tunnel, and only where fail2ban is installed.</td>
 </tr>
 </tbody>
 </table>
@@ -2659,7 +2768,7 @@
 <td><code>/etc/wireguard/&lt;interface&gt;.pub</code></td>
 <td><code>0600</code></td>
 <td><code>wireguard_bootstrap</code></td>
-<td>The server's public key, for your devices (read it with sudo). Written when the configuration is created.</td>
+<td>The server's public key, for your devices (<code>sudo secure-vps-access status</code> shows it). Written when the configuration is created.</td>
 </tr>
 </tbody>
 </table>
@@ -2707,7 +2816,7 @@
 <tr>
 <td><code>/usr/local/lib/vpsmon/vpsmon/*.py</code></td>
 <td><code>0644</code></td>
-<td><code>__init__</code>, <code>boot</code>, <code>digest</code>, <code>freeze</code>, <code>heartbeat</code>, <code>notify</code>, <code>security</code>.</td>
+<td><code>__init__</code>, <code>boot</code>, <code>digest</code>, <code>freeze</code>, <code>health</code>, <code>heartbeat</code>, <code>netdata_bridge</code>, <code>notify</code>, <code>security</code>.</td>
 </tr>
 <tr>
 <td><code>/etc/systemd/system/vpsmon-*.service</code>, <code>vpsmon-*.timer</code></td>
@@ -2717,17 +2826,17 @@
 <tr>
 <td><code>/etc/vpsmon/security.json</code></td>
 <td><code>0600</code></td>
-<td>Rendered from your variables: account names, allowed sources, expected listeners, watched services, peer names, digest probes. Root-only because it names your accounts and sources.</td>
+<td>Rendered from your variables: account names, allowed sources, expected listeners, watched services, the units the health check expects, the tunnel interface, peer names, digest probes. Root-only because it names your accounts and sources.</td>
 </tr>
 <tr>
 <td><code>/etc/vpsmon/webhooks.env</code></td>
 <td><code>0600</code></td>
-<td>The webhook URLs, <code>NAME=URL</code> lines. Secret. Copied from <code>monitoring_agent_webhooks_file</code>.</td>
+<td>The webhook URLs, <code>NAME=URL</code> lines. Secret. Copied from <code>monitoring_agent_webhooks_file</code>. Optional: without it the monitors stay quiet.</td>
 </tr>
 <tr>
 <td><code>/etc/vpsmon/heartbeat.url</code></td>
 <td><code>0600</code></td>
-<td>The heartbeat ping URL. Secret. Copied from <code>monitoring_agent_heartbeat_url_file</code>.</td>
+<td>The heartbeat ping URL. Secret. Copied from <code>monitoring_agent_heartbeat_url_file</code>. Optional.</td>
 </tr>
 </tbody>
 </table>
@@ -2767,7 +2876,7 @@
 <tr>
 <td><code>/etc/apt/keyrings/netdata.gpg</code></td>
 <td><code>0644</code></td>
-<td>Repository signing key, downloaded once; its fingerprint is checked against <code>monitoring_netdata_key_fingerprint</code> on every run.</td>
+<td>Repository signing key, downloaded once. It must hold exactly one primary key, and it must be the one pinned in <code>monitoring_netdata_key_fingerprint</code>; otherwise the key and the repository entry are removed and nothing is installed.</td>
 </tr>
 <tr>
 <td><code>/etc/apt/sources.list.d/netdata.sources</code></td>
@@ -2777,12 +2886,12 @@
 <tr>
 <td><code>/etc/netdata/netdata.conf</code></td>
 <td><code>0640</code>, <code>root:netdata</code></td>
-<td>Listens on loopback and the tunnel address only, no cloud connection, bounded retention.</td>
+<td>Listens on loopback and the tunnel address only (loopback only without a tunnel), no cloud connection, bounded retention.</td>
 </tr>
 <tr>
 <td><code>/etc/netdata/health_alarm_notify.conf</code></td>
 <td><code>0640</code>, <code>root:netdata</code></td>
-<td>Forwards warnings and criticals to <code>vpsmon-notify</code>.</td>
+<td>Forwards warnings and criticals to <code>vpsmon-netdata-notify</code>.</td>
 </tr>
 <tr>
 <td><code>/etc/netdata/go.d.conf</code>, <code>/etc/netdata/go.d/ping.conf</code></td>
@@ -2797,43 +2906,59 @@
 <tr>
 <td><code>/etc/systemd/system/netdata.service.d/10-secure-vps.conf</code></td>
 <td><code>0644</code></td>
-<td>Waits for the tunnel, strips unused privileges from plugins, resource limits (25 percent CPU, 512 MB memory ceiling).</td>
+<td>Waits for the tunnel interface, strips unused privileges from plugins, resource limits (25 percent CPU, 512 MB memory ceiling).</td>
 </tr>
 <tr>
 <td><code>/etc/sudoers.d/netdata-notify</code></td>
 <td><code>0440</code></td>
-<td>One narrow rule that lets the <code>netdata</code> user run <code>vpsmon-notify alert</code> and <code>vpsmon-notify resolve</code> as root. Validated with <code>visudo</code>.</td>
+<td>One narrow rule that lets the <code>netdata</code> user run <code>vpsmon-netdata-notify alert</code> and <code>vpsmon-netdata-notify resolve</code> as root. Validated with <code>visudo</code>.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="firewall-rules">Firewall rules<a class="headerlink" href="#firewall-rules" title="Permanent link">&para;</a></h2>
-<p>UFW is set to deny incoming, allow outgoing. The baseline adds these rules, each only when it is absent, and never removes any rule:</p>
+<p>UFW is set to deny incoming, allow outgoing, with IPv6 handling on. The baseline adds these rules, each only when it is absent. Every rule carries a comment that starts with <code>secure-vps:</code>; the baseline removes only such rules, and only when they are no longer wanted. It never removes a rule without that comment (see <a href="../../decisions/0014-firewall-rule-ownership/">decision 0014</a>):</p>
 <table>
 <thead>
 <tr>
 <th>Rule</th>
+<th>Comment</th>
 <th>When</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>allow &lt;wireguard port&gt;/udp</code> with comment <code>wireguard</code></td>
-<td>always</td>
+<td><code>allow &lt;wireguard port&gt;/udp</code></td>
+<td><code>secure-vps: wireguard</code></td>
+<td>with the tunnel</td>
 </tr>
 <tr>
-<td><code>allow in on &lt;tunnel interface&gt; to any port 22 proto tcp</code> with comment <code>ssh via wireguard</code></td>
-<td>always</td>
+<td><code>allow in on &lt;tunnel interface&gt; to any port 22 proto tcp</code></td>
+<td><code>secure-vps: ssh via tunnel</code></td>
+<td>with the tunnel</td>
 </tr>
 <tr>
-<td><code>allow in on &lt;tunnel interface&gt; to any port 19999 proto tcp</code> with comment <code>netdata dashboard via wireguard</code></td>
-<td><code>secure_vps_netdata_enabled</code></td>
+<td><code>limit 22/tcp</code></td>
+<td><code>secure-vps: ssh rate limited</code></td>
+<td>without the tunnel</td>
 </tr>
 <tr>
-<td><code>allow &lt;port&gt;/&lt;protocol&gt;</code> with the service id as comment</td>
+<td><code>allow 22/tcp</code></td>
+<td><code>secure-vps: transitional ssh</code></td>
+<td>with the tunnel, while the access cutover is unconfirmed and SSH was reachable from the internet before; removed by <code>secure-vps-access confirm</code></td>
+</tr>
+<tr>
+<td><code>allow in on &lt;tunnel interface&gt; to any port 19999 proto tcp</code></td>
+<td><code>secure-vps: netdata via tunnel</code></td>
+<td><code>secure_vps_netdata_enabled</code> with the tunnel</td>
+</tr>
+<tr>
+<td><code>allow &lt;port&gt;/&lt;protocol&gt;</code></td>
+<td><code>secure-vps: &lt;id&gt;</code></td>
 <td>each <code>public</code> service</td>
 </tr>
 <tr>
-<td><code>allow in on &lt;tunnel interface&gt; to any port &lt;port&gt; proto &lt;protocol&gt;</code> with the comment <code>&lt;id&gt; via tunnel</code></td>
+<td><code>allow in on &lt;tunnel interface&gt; to any port &lt;port&gt; proto &lt;protocol&gt;</code></td>
+<td><code>secure-vps: &lt;id&gt; via tunnel</code></td>
 <td>each <code>tunnel-only</code> service</td>
 </tr>
 </tbody>
@@ -2862,6 +2987,10 @@
 <tr>
 <td>Kill switch use</td>
 <td>The journal, tag <code>agent-access</code></td>
+</tr>
+<tr>
+<td>Access cutover</td>
+<td>The journal, tag <code>secure-vps-access</code></td>
 </tr>
 </tbody>
 </table>

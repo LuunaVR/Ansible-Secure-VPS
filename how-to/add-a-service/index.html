@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -801,6 +803,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Remove a service
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#docker-and-ufw" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Docker and UFW
       </span>
     </span>
   </a>
@@ -1776,6 +1789,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2159,6 +2226,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#docker-and-ufw" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Docker and UFW
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2182,11 +2260,11 @@
 <p>The baseline does not install or start your workload. It gives your workload a firewall rule and tells the security watcher that its listener is expected. You declare the service in <code>secure_vps_services</code> and run two playbooks.</p>
 <h2 id="1-declare-it">1. Declare it<a class="headerlink" href="#1-declare-it" title="Permanent link">&para;</a></h2>
 <p>Add an entry to <code>secure_vps_services</code> in your variables:</p>
-<p><code>yaml
-secure_vps_services:
-  - {id: web, protocol: tcp, port: 443, exposure: public}
-  - {id: dashboard, protocol: tcp, port: 80, exposure: tunnel-only}
-  - {id: resolver, protocol: udp, port: 53, exposure: local}</code></p>
+<div class="highlight"><pre><span></span><code><span class="nt">secure_vps_services</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">web</span><span class="p p-Indicator">,</span><span class="nt"> protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">tcp</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">,</span><span class="nt"> exposure</span><span class="p">:</span><span class="w"> </span><span class="nv">public</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">dashboard</span><span class="p p-Indicator">,</span><span class="nt"> protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">tcp</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">80</span><span class="p p-Indicator">,</span><span class="nt"> exposure</span><span class="p">:</span><span class="w"> </span><span class="nv">tunnel-only</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">resolver</span><span class="p p-Indicator">,</span><span class="nt"> protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">udp</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">53</span><span class="p p-Indicator">,</span><span class="nt"> exposure</span><span class="p">:</span><span class="w"> </span><span class="nv">local</span><span class="p p-Indicator">}</span>
+</code></pre></div>
 <table>
 <thead>
 <tr>
@@ -2216,12 +2294,13 @@ secure_vps_services:
 <p>An invalid entry stops the play with a message naming the entry and the allowed values; no firewall rule is added until the list is valid.</p>
 <h2 id="2-apply">2. Apply<a class="headerlink" href="#2-apply" title="Permanent link">&para;</a></h2>
 <p>The firewall comes from the baseline, and the list of expected listeners comes from the monitoring role, so run both, in this order:</p>
-<p><code>bash
-cd /opt/secure-vps
-export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml --check
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <p>The baseline adds one rule per service, each only when its exact command is absent:</p>
 <table>
 <thead>
@@ -2260,20 +2339,29 @@ ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host
 </ul>
 <p>Because the list is rendered from your variables, rerunning the monitoring playbook after every change to <code>secure_vps_services</code> is required. Otherwise your own new service is reported as unexpected.</p>
 <p>To also be told when the service itself stops, add its systemd unit to <code>monitoring_agent_watched_services</code>. The default is <code>auditd</code>, <code>fail2ban</code>, <code>ufw</code> and <code>ssh.socket</code>, and a list you set replaces the default, so keep those:</p>
-<p><code>yaml
-monitoring_agent_watched_services: [auditd, fail2ban, ufw, ssh.socket, myapp.service]</code></p>
+<div class="highlight"><pre><span></span><code><span class="nt">monitoring_agent_watched_services</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">auditd</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">fail2ban</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ufw</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ssh.socket</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">myapp.service</span><span class="p p-Indicator">]</span>
+</code></pre></div>
 <p>A stopped watched service raises a critical <strong>Security Service Down</strong> message.</p>
 <h2 id="4-verify">4. Verify<a class="headerlink" href="#4-verify" title="Permanent link">&para;</a></h2>
-<p><code>bash
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml</code></p>
-<p>The verification knows the baseline only: it expects SSH and WireGuard as the only public listeners and no public allow rule except WireGuard. A <code>public</code> service therefore makes two checks fail by design (<code>no public allow rules except WireGuard</code>, <code>only expected public listeners</code>). Make sure those are the only failures and that they name exactly the ports you declared. Tunnel-only services pass when they listen on the tunnel address. To only report and not fail the play, add <code>-e verify_baseline_fail_on_failure=false</code>.</p>
+<div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
+<p>The verification knows your declared services, because it reads the same <code>secure_vps_services</code> list (pass the same variables file). A <code>public</code> service is expected: its firewall rule and its listener are not reported. A <code>tunnel-only</code> service must stay on the tunnel interface, and a rule on the tunnel for a port nothing declares is reported as stale. Anything else that allows access from anywhere is reported as unexpected public exposure, which is the point of the check.</p>
+<p>Do not turn the failure off to get a green result: <code>-e verify_baseline_fail_on_failure=false</code> only collects a report, and a valid configuration does not need it. If a check fails for a service you declared, the declaration (port, protocol or exposure) does not match what the host really does; fix that.</p>
 <p>Then test from outside: a public port answers, and a tunnel-only port times out from the public side and answers through the tunnel.</p>
 <h2 id="remove-a-service">Remove a service<a class="headerlink" href="#remove-a-service" title="Permanent link">&para;</a></h2>
-<p>The baseline never removes firewall rules, so deleting the entry from the list does not close the port. Remove the entry, then delete the rule yourself:</p>
-<p><code>bash
-sudo ufw status numbered
-sudo ufw delete &lt;number&gt;</code></p>
-<p>Delete the IPv4 and IPv6 lines separately, highest number first. Then run the monitoring playbook so the watcher stops expecting the listener.</p>
+<p>Remove the entry from <code>secure_vps_services</code> and run the baseline again. The firewall role removes the rule it added for that service (its comment starts with <code>secure-vps:</code>), IPv4 and IPv6 together. It never removes a rule it did not add: if you opened the port yourself, delete that rule with <code>sudo ufw status numbered</code> and <code>sudo ufw delete &lt;number&gt;</code>, highest number first. Then run the monitoring playbook so the watcher stops expecting the listener.</p>
+<h2 id="docker-and-ufw">Docker and UFW<a class="headerlink" href="#docker-and-ufw" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Published container ports bypass UFW</p>
+<p>Docker (and other container engines) insert their own firewall rules ahead of UFW's. A port you publish with <code>-p 8080:80</code> is reachable from the internet even if UFW says it is closed, and <code>exposure: tunnel-only</code> in <code>secure_vps_services</code> does <strong>not</strong> protect it. The same is true of any software that manages the firewall itself.</p>
+</div>
+<p>If you run containers:</p>
+<ul>
+<li>Publish only to an address you control, for example <code>-p 10.0.0.1:8080:80</code> (the tunnel address) or <code>-p 127.0.0.1:8080:80</code> (this host only), never to all addresses, for a service that must not be public.</li>
+<li>Treat the provider's firewall as the real boundary for container ports, and keep it closed by default.</li>
+<li>The verification reports a public listener that is not declared and the watcher raises a critical alert for it, so an accidentally published port is noticed; declare a port that is public on purpose.</li>
+<li>Container engines usually turn on IP forwarding, which the verification expects to be off (<code>IP forwarding off</code>). That check is about the tunnel server role; on a host that runs containers, expect it to fail and note it as an accepted difference.</li>
+</ul>
 
 
 

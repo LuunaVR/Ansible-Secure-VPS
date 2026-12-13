@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1765,6 +1767,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2160,38 +2216,39 @@
 <p>You install the collection from a pinned git commit so a run today and a run in a year use the same code.</p>
 <h2 id="1-create-a-working-directory">1. Create a working directory<a class="headerlink" href="#1-create-a-working-directory" title="Permanent link">&para;</a></h2>
 <p>Run the rest of this guide as root, from a directory only root can read. In local mode this directory holds your pinned <code>requirements.yml</code>, your host variables and your secret files.</p>
-<p><code>bash
-sudo install -d -m 0700 /opt/secure-vps
-sudo -i
-cd /opt/secure-vps</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-d<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>/opt/secure-vps
+sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
 <h2 id="2-pin-the-version">2. Pin the version<a class="headerlink" href="#2-pin-the-version" title="Permanent link">&para;</a></h2>
 <p>Create <code>requirements.yml</code> from <a href="https://github.com/LuunaVR/Ansible-Secure-VPS/blob/main/examples/requirements.yml"><code>examples/requirements.yml</code></a>:</p>
-<p><code>yaml
-collections:
-  - name: https://github.com/LuunaVR/Ansible-Secure-VPS.git
-    type: git
-    version: 0000000000000000000000000000000000000000   # replace with the commit id of a release tag</code></p>
-<p>Use the full commit id of the release you want, not the tag name. A commit id cannot be moved, a tag can. Keep the tag name in a comment so you know what you are on.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">collections</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/LuunaVR/Ansible-Secure-VPS.git</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">git</span>
+<span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"0000000000000000000000000000000000000000"</span><span class="w">   </span><span class="c1"># replace with the commit id of a release tag; keep the quotes</span>
+</code></pre></div>
+<p>Use the full commit id of the release you want, not the tag name. A commit id cannot be moved, a tag can. Keep the tag name in a comment so you know what you are on. Keep the quotes around the id: without them YAML reads an id made only of digits as a number.</p>
 <p>To find the commit id of a tag:</p>
-<p><code>bash
-git ls-remote --tags https://github.com/LuunaVR/Ansible-Secure-VPS.git</code></p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>ls-remote<span class="w"> </span>--tags<span class="w"> </span>https://github.com/LuunaVR/Ansible-Secure-VPS.git
+</code></pre></div>
 <p>If the tag is annotated, two lines are listed for it; use the id on the line that ends in <code>^{}</code>, which is the commit.</p>
 <h2 id="3-install">3. Install<a class="headerlink" href="#3-install" title="Permanent link">&para;</a></h2>
-<p><code>bash
-ansible-galaxy collection install -r requirements.yml -p collections</code></p>
+<div class="highlight"><pre><span></span><code>ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.yml<span class="w"> </span>-p<span class="w"> </span>collections
+</code></pre></div>
 <p>The collection lands in <code>collections/ansible_collections/luunavr/secure_vps</code>.</p>
 <h2 id="4-tell-ansible-where-to-find-it">4. Tell Ansible where to find it<a class="headerlink" href="#4-tell-ansible-where-to-find-it" title="Permanent link">&para;</a></h2>
 <p>Because the playbooks are run by their fully qualified name, Ansible has to be told about the local <code>collections</code> directory. Set it for the shell you work in:</p>
-<p><code>bash
-export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"</code></p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+</code></pre></div>
 <p>Alternatively put <code>collections_path = ./collections</code> under <code>[defaults]</code> in an <code>ansible.cfg</code> next to your variables file.</p>
 <p>Check that it is found:</p>
-<p><code>bash
-ansible-galaxy collection list luunavr.secure_vps</code></p>
+<div class="highlight"><pre><span></span><code>ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>list<span class="w"> </span>luunavr.secure_vps
+</code></pre></div>
 <p>The three playbooks are now available as <code>luunavr.secure_vps.baseline</code>, <code>luunavr.secure_vps.monitoring</code> and <code>luunavr.secure_vps.verify</code>.</p>
-<blockquote>
-<p><strong>Note:</strong> Do the <code>export</code> again in every new shell, or use the <code>ansible.cfg</code> file, otherwise Ansible reports that the playbook cannot be found.</p>
-</blockquote>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Do the <code>export</code> again in every new shell, or use the <code>ansible.cfg</code> file, otherwise Ansible reports that the playbook cannot be found.</p>
+</div>
 <p>Next: <a href="../configure/">Configure</a>.</p>
 
 

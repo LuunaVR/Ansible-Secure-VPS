@@ -50,6 +50,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1670,6 +1672,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2035,6 +2091,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#the-rendered-site-is-checked-not-only-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The rendered site is checked, not only built
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2153,6 +2220,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#the-rendered-site-is-checked-not-only-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The rendered site is checked, not only built
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2194,13 +2272,14 @@
 <ul>
 <li>Write for a reader who has not seen the repository. Use short sections and tables for comparisons.</li>
 <li>Never include a real address, domain, port in use, host name, account name, key, token or webhook URL. Use documentation ranges and <code>example.com</code>.</li>
-<li>Do not put Mermaid blocks or ASCII diagrams in a page. A diagram is a Mermaid source in <code>docs/assets/diagrams/&lt;name&gt;.mmd</code> and two images, <code>&lt;name&gt;-light.png</code> and <code>&lt;name&gt;-dark.png</code>, rendered on a transparent background at twice the display size with no metadata. A page embeds both with a <code>&lt;picture&gt;</code> element so that the reader sees the variant that fits their color scheme.</li>
+<li>Do not put Mermaid blocks or ASCII diagrams in a page. A diagram is a Mermaid source in <code>docs/assets/diagrams/&lt;name&gt;.mmd</code> and two images, <code>&lt;name&gt;-light.png</code> and <code>&lt;name&gt;-dark.png</code>, rendered on a transparent background at twice the display size with no metadata. A page embeds both in a <code>&lt;div class="diagram" markdown&gt;</code> (copy an existing page): the light and the dark image as Markdown, each in a link to the full-size file, the dark one with an empty description. Markdown, not raw <code>&lt;img&gt;</code> tags, because MkDocs does not adjust paths inside raw HTML and the images would be missing from its build. <code>docs/assets/stylesheets/extra.css</code> shows the variant that matches the site's own theme toggle, and keeps the labels readable on a phone by letting the diagram scroll sideways instead of shrinking it.</li>
 <li>Diagram labels are Title Case and one to four words.</li>
 <li>Generated pages (<code>docs/reference/variables.md</code>, <code>docs/reference/roles.md</code>) are never edited by hand: change the role definition and run <code>python3 tools/generate_reference.py</code>. CI fails when they drift.</li>
 <li>The role definitions (<code>roles/*/meta/argument_specs.yml</code>) and the code are the source of truth. Prose must not contradict them.</li>
 </ul>
 <h2 id="rendering-diagrams">Rendering diagrams<a class="headerlink" href="#rendering-diagrams" title="Permanent link">&para;</a></h2>
 <p>Render with a headless browser and a locally installed Mermaid in a git-ignored folder (<code>.tools/</code>), then delete the tooling. Strip any metadata and inspect each image, because the privacy scan also checks PNG metadata and a diagram is as much a publication as a page.</p>
+<p>The house style is Mermaid's <code>base</code> theme with the ELK layout (set in each source's front matter): white (light) or near-black (dark) rounded nodes with a violet border, the one key component filled violet, containers in a soft neutral, container titles on a solid pill that sits on the container's border where no line crosses it, and edge labels on a solid rounded background. Lines are straight with sharp right-angle turns, used sparingly: no curves, and no line hops. Keep each diagram small enough that its lines do not need to cross. Re-render all diagrams together when the style changes, so the set stays consistent.</p>
 <h2 id="the-site-generator">The site generator<a class="headerlink" href="#the-site-generator" title="Permanent link">&para;</a></h2>
 <p><code>mkdocs.yml</code> describes the navigation and theme and is read by both generators below. The pages are identical for both.</p>
 <table>
@@ -2234,27 +2313,29 @@
 </tr>
 <tr>
 <td>Diagram images</td>
-<td><code>&lt;picture&gt;</code> works; it follows the operating-system color scheme, not the site's toggle</td>
+<td>Light and dark variants, chosen by the site's own theme toggle (<code>extra.css</code>)</td>
 <td>Same</td>
 </tr>
 </tbody>
 </table>
 <h3 id="reproducible-builds">Reproducible builds<a class="headerlink" href="#reproducible-builds" title="Permanent link">&para;</a></h3>
-<p><code>requirements-docs.txt</code> (Zensical) and <code>requirements-docs-fallback.txt</code> (MkDocs) pin every package, including the indirect ones, to the versions that were validated. Nothing floats. To update, install the new versions in a clean environment, rebuild, compare the result, and replace the pins together.</p>
+<p><code>requirements-docs.txt</code> (Zensical) pins every package, including the indirect ones, to the versions that were validated, <strong>with the sha256 of every published file of each version</strong>: pip refuses anything else (hash-checking mode switches on by itself when a requirement has a hash). <code>requirements-docs-fallback.txt</code> (MkDocs) pins the versions without hashes: it is only used to prove that the pages stay generator-agnostic, in a job with no write access. Nothing floats. To update a Zensical pin, change the version, take the new digests from the package's PyPI page (or <code>pip hash</code>), install into a clean environment, rebuild, compare the result, and replace the pins together.</p>
 <ul>
-<li><strong>Validated:</strong> Python 3.10.11 on Windows. Both pin files were installed into a fresh virtual environment and both generators built every page (MkDocs in strict mode).</li>
-<li><strong>Validated on GitHub:</strong> the <code>docs</code> workflow installed the pinned requirements on the runner and both generators built every page. The runner's Python version was not printed in that run; the workflow now prints it, so the next run records it. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one validated here.</li>
+<li><strong>Validated:</strong> Python 3.10.11 on Windows. The hashed pin file installs into a fresh virtual environment (so the dependency closure is complete there) and builds every page; the fallback builds in strict mode.</li>
+<li><strong>Validated on GitHub:</strong> the <code>docs</code> workflow installed the pinned requirements on the runner and both generators built every page. The runner's Python version was not printed in that run; the workflow now prints it, so the next run records it. The hashed file itself has not yet run on the runner. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one validated here.</li>
 </ul>
+<h3 id="the-rendered-site-is-checked-not-only-built">The rendered site is checked, not only built<a class="headerlink" href="#the-rendered-site-is-checked-not-only-built" title="Permanent link">&para;</a></h3>
+<p>Both generators exit successfully on a site whose code blocks are broken (a missing Markdown extension turns every fence into one wrapped line of inline code). <code>tools/check_site.py</code> therefore reads the <strong>built</strong> HTML: every fenced block in a Markdown page must become a <code>&lt;pre&gt;</code> block, no inline code may hold a line break, every diagram needs both variants with a description on the visible one, the stylesheet must switch variants with the site's theme, and no third-party resource may be loaded. CI runs it on both builds; <code>tests/docs</code> tests the checker against synthetic pages, so it is known to catch the failure it exists for.</p>
 <p>Build locally in a throwaway virtual environment:</p>
-<p><code>sh
-python3 -m venv .tools/docs-venv
-.tools/docs-venv/bin/pip install -r requirements-docs.txt
-.tools/docs-venv/bin/zensical build --clean       # writes the git-ignored site/ folder</code></p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.tools/docs-venv
+.tools/docs-venv/bin/pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements-docs.txt
+.tools/docs-venv/bin/zensical<span class="w"> </span>build<span class="w"> </span>--clean<span class="w">       </span><span class="c1"># writes the git-ignored site/ folder</span>
+</code></pre></div>
 <p>The fallback:</p>
-<p><code>sh
-.tools/docs-venv/bin/pip install -r requirements-docs-fallback.txt
-.tools/docs-venv/bin/mkdocs build --strict</code></p>
-<p>CI builds the site with both generators on every change. After a push to <code>main</code>, the publish job commits the generated Zensical site to the <code>pages</code> branch (generated static files only; see <a href="../enforcement/#the-generated-website-the-pages-branch">Enforcement</a>). The site loads no web fonts and makes no request to a third party when it is read; a link you click leaves the site. The maintainer enables GitHub Pages in the repository settings (source: the <code>pages</code> branch, root folder); GitHub Pages for a private repository needs a paid plan, so it is normally enabled once the repository is public.</p>
+<div class="highlight"><pre><span></span><code>.tools/docs-venv/bin/pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements-docs-fallback.txt
+.tools/docs-venv/bin/mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+</code></pre></div>
+<p>CI builds the site with both generators on every change and checks the rendered output. After a push to <code>main</code>, publishing happens in two separated stages: the <code>archive</code> job (read-only token, no credentials on disk) installs the hash-pinned generator, builds and checks the site and uploads it as one archive with its digest; the <code>publish</code> job, the only one with write permission, installs no package and runs no generator. It verifies the digest, unpacks the archive with <code>tools/unpack_site.py</code> (regular files and directories only, paths that stay inside the destination, only the file types the privacy policy lists), applies the generated-site privacy scan, and pushes a fast-forward of the <code>pages</code> branch (generated static files only; see <a href="../enforcement/#the-generated-website-the-pages-branch">Enforcement</a>). The token is handed to just the two steps that talk to GitHub. The site loads no web fonts and makes no request to a third party when it is read; a link you click leaves the site. The maintainer enables GitHub Pages in the repository settings (source: the <code>pages</code> branch, root folder); GitHub Pages for a private repository needs a paid plan, so it is normally enabled once the repository is public.</p>
 <h2 id="planned-configurator">Planned: configurator<a class="headerlink" href="#planned-configurator" title="Permanent link">&para;</a></h2>
 <p>A configurator that generates a variables file from answers is a possible later addition. It will be built on the generated schema (<code>schema/secure_vps.schema.json</code>) once the variables are stable, so it cannot drift from the roles.</p>
 

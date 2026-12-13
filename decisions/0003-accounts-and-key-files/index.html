@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1765,6 +1767,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2161,8 +2217,9 @@
 <p>Two named accounts, separate groups for SSH login and for <code>su</code>, and SSH keys stored only in root-owned files.</p>
 <ul>
 <li>The administrator account has sudo with a password and may use <code>su</code>.</li>
-<li>The automation account may log in over SSH and has no sudo by default. Permanent passwordless sudo is an option that must be enabled deliberately.</li>
-<li>Key files live in a root-owned directory (default <code>/etc/ssh/authorized_keys/&lt;account&gt;</code>), and sshd is told to read keys only from there. Each key can carry a <code>from="&lt;tunnel address&gt;"</code> restriction.</li>
+<li>The automation (agent) account is <strong>optional and off by default</strong>. When enabled it may log in over SSH and has no sudo by default. Permanent passwordless sudo is a further option that must be enabled deliberately. When it is off, no account, key, sudo rule or kill switch exists.</li>
+<li>Key files live in a root-owned directory (default <code>/etc/ssh/authorized_keys/&lt;account&gt;</code>), and sshd is told to read keys only from there. Each key can carry a <code>from="&lt;tunnel address&gt;"</code> restriction, applied once the administrator has confirmed the new access path (see <a href="../0013-staged-access-cutover/">0013</a>).</li>
+<li>The administrator's key is required on a fresh host and is checked (also with <code>ssh-keygen</code>) before anything changes, because the SSH hardening makes sshd read keys only from these files.</li>
 <li>Root SSH login is off (see <a href="../0001-key-only-ssh/">0001</a>).</li>
 </ul>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>

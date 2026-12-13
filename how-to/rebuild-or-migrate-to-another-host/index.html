@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1782,6 +1784,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2279,7 +2335,7 @@
 <li><strong>Install the same pin</strong> from your <code>requirements.yml</code> (<a href="../../getting-started/install-the-collection/">Install the collection</a>). To change versions during a move, do it as a separate step afterwards, not at the same time.</li>
 <li><strong>Bring your variables and secret files</strong> to <code>/opt/secure-vps</code> (modes <code>0600</code>, directory <code>0700</code>). Adjust only what differs on the new host: the primary interface name (<code>secure_vps_primary_iface</code>) and, if you use remote mode, the inventory address.</li>
 <li><strong>Provide the tunnel peers.</strong> <code>wireguard_bootstrap_peers</code> must list your devices, because the new host has no tunnel configuration yet (unless you copied the old one).</li>
-<li><strong>Run the baseline</strong> as in <a href="../../getting-started/first-run/">First run</a>: preview, apply, set the administrator password, run again until <code>changed=0</code>. Test the tunnel before closing public SSH.</li>
+<li><strong>Run the baseline</strong> as in <a href="../../getting-started/first-run/">First run</a>: preview, apply, confirm through the tunnel (it asks for the administrator password), run again until <code>changed=0</code>. Test the tunnel before closing public SSH.</li>
 <li><strong>Run the monitoring playbook</strong> and send a test: <code>sudo vpsmon-notify test</code>.</li>
 <li><strong>Verify</strong> and reboot, then verify again.</li>
 <li><strong>Restore your data</strong> from your own backups, start your services, and test locally through the tunnel. Declare the services as in <a href="../add-a-service/">Add a service</a> and rerun both playbooks.</li>

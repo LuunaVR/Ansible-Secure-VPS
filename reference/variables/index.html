@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -920,6 +922,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#access_cutover" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        access_cutover
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#accounts" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -935,6 +948,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         auditd
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#base_packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        base_packages
       </span>
     </span>
   </a>
@@ -979,6 +1003,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         monitoring_netdata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preflight" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        preflight
       </span>
     </span>
   </a>
@@ -1864,6 +1899,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2193,6 +2282,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#access_cutover" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        access_cutover
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#accounts" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2208,6 +2308,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         auditd
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#base_packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        base_packages
       </span>
     </span>
   </a>
@@ -2252,6 +2363,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         monitoring_netdata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preflight" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        preflight
       </span>
     </span>
   </a>
@@ -2359,10 +2481,101 @@
 
 <p>Every variable belongs to the role that uses it. Variables shared by several roles are prefixed <code>secure_vps_</code>; the rest are prefixed with the role name.
 Set them in your own (untracked) host variables; see <code>examples/host_vars.yml</code>.</p>
+<h2 id="access_cutover">access_cutover<a class="headerlink" href="#access_cutover" title="Permanent link">&para;</a></h2>
+<p>Staged access cutover with an automatic rollback</p>
+<p>Installs the secure-vps-access tool and the units behind its automatic rollback, and records the state of the cutover. It runs before the SSH hardening.</p>
+<p>Until the administrator confirms the new access path, the key source restriction is not applied, the temporary public SSH rule stays (when SSH was reachable from the internet before), and a change of the SSH hardening reverts by itself after the confirmation window. The administrator confirms with "sudo secure-vps-access confirm" from a new SSH session through the tunnel; the tool checks the session's origin and that sudo works, then removes the temporary rule, applies the key restriction and cancels the rollback.</p>
+<p>The rollback restores only the SSH configuration that was in place before the baseline changed it. It never touches the firewall, so it cannot reopen public SSH by itself.</p>
+<p>A host that already completed a cutover with this collection is recognised and treated as confirmed.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_no_log</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.</td>
+</tr>
+<tr>
+<td><code>access_cutover_confirm_minutes</code></td>
+<td>int</td>
+<td><code>10</code></td>
+<td>Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back.</td>
+</tr>
+<tr>
+<td><code>secure_vps_access_state_dir</code></td>
+<td>path</td>
+<td><code>/var/lib/secure-vps</code></td>
+<td>Root-only directory that holds the cutover state (the confirmation marker and the rollback point).</td>
+</tr>
+<tr>
+<td><code>secure_vps_admin_user</code></td>
+<td>str</td>
+<td><code>admin</code></td>
+<td>Name of the administrator account.</td>
+</tr>
+<tr>
+<td><code>accounts_agent_user</code></td>
+<td>str</td>
+<td><code>agent</code></td>
+<td>Name of the automation account (login only; sudo is a separate rule).</td>
+</tr>
+<tr>
+<td><code>accounts_agent_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them.</td>
+</tr>
+<tr>
+<td><code>accounts_key_dir</code></td>
+<td>path</td>
+<td><code>/etc/ssh/authorized_keys</code></td>
+<td>Root-owned directory of authorized key files, one per account.</td>
+</tr>
+<tr>
+<td><code>accounts_key_from</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_manage</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_iface</code></td>
+<td>str</td>
+<td><code>wg0</code></td>
+<td>Name of the WireGuard tunnel interface.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_subnet</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
+</tr>
+<tr>
+<td><code>ssh_hardening_service</code></td>
+<td>str</td>
+<td><code>ssh</code></td>
+<td>Name of the SSH service unit (Ubuntu uses ssh, other distributions use sshd).</td>
+</tr>
+</tbody>
+</table>
 <h2 id="accounts">accounts<a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h2>
-<p>Administrator and automation accounts, SSH key files and the agent kill switch</p>
-<p>Creates the SSH login group and the su group, the administrator account (sudo with a password, may use su) and an automation account.</p>
-<p>Writes root-owned authorized key files (optionally restricted to a source address), an optional passwordless sudo rule for the automation account and the agent-access kill switch.</p>
+<p>Administrator account, optional automation account, SSH key files and the agent kill switch</p>
+<p>Creates the SSH login group and the su group and the administrator account (sudo with a password, may use su). Writes its root-owned authorized key file after checking the key (also with ssh-keygen). A fresh host needs the administrator's key; an empty value only keeps an existing, valid managed key.</p>
+<p>The key source restriction (accounts_key_from) is applied only after the access cutover has been confirmed.</p>
+<p>Optionally (accounts_agent_enabled, off by default) creates a login-only automation account with its key file, an optional passwordless sudo rule and the agent-access kill switch.</p>
 <table>
 <thead>
 <tr>
@@ -2398,6 +2611,12 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>Group whose members may use su to become root (also used by the su_restriction role).</td>
 </tr>
 <tr>
+<td><code>accounts_agent_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them. Turning it off after it was on revokes its access (key and sudo rule) but keeps the account and its files.</td>
+</tr>
+<tr>
 <td><code>accounts_agent_user</code></td>
 <td>str</td>
 <td><code>agent</code></td>
@@ -2407,25 +2626,25 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>accounts_admin_pubkey</code></td>
 <td>str</td>
 <td><code>""</code></td>
-<td>Public key line for the administrator, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. Never put a private key here.</td>
+<td>Public key line for the administrator, one OpenSSH public key line, checked (also by ssh-keygen) before anything changes. Required on a fresh host: an empty value only keeps an existing, valid managed key file, because without a key nobody could log in over SSH. Never put a private key here.</td>
 </tr>
 <tr>
 <td><code>accounts_agent_pubkey</code></td>
 <td>str</td>
 <td><code>""</code></td>
-<td>Public key line for the automation account, one OpenSSH public key line (checked before anything changes). Empty means no key file is written.</td>
+<td>Public key line for the automation account (used only when accounts_agent_enabled is on), one OpenSSH public key line. Empty means no key file is written.</td>
 </tr>
 <tr>
 <td><code>accounts_key_from</code></td>
 <td>str</td>
 <td><code>""</code></td>
-<td>Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Empty disables the restriction.</td>
+<td>Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role), so a restriction can never lock out a path that was not yet proven. Empty disables the restriction.</td>
 </tr>
 <tr>
 <td><code>accounts_agent_passwordless_sudo</code></td>
 <td>bool</td>
 <td><code>false</code></td>
-<td>Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately.</td>
+<td>Give the automation account permanent passwordless sudo (only with accounts_agent_enabled). A documented, accepted risk; enable only deliberately.</td>
 </tr>
 <tr>
 <td><code>accounts_key_dir</code></td>
@@ -2433,11 +2652,19 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>/etc/ssh/authorized_keys</code></td>
 <td>Root-owned directory of authorized key files, one per account.</td>
 </tr>
+<tr>
+<td><code>secure_vps_access_state_dir</code></td>
+<td>path</td>
+<td><code>/var/lib/secure-vps</code></td>
+<td>Root-only directory that holds the cutover state (the confirmation marker and the rollback point).</td>
+</tr>
 </tbody>
 </table>
 <h2 id="auditd">auditd<a class="headerlink" href="#auditd" title="Permanent link">&para;</a></h2>
 <p>Focused local audit logging with auditd</p>
 <p>Installs auditd with a focused rule set (identity and authentication files, sudo and PAM, SSH, WireGuard and firewall configuration, local admin tools, systemd units, cron, kernel modules, time changes and commands run by logged-in users), local logging only.</p>
+<p>On x86_64 and aarch64 hosts the kernel-module, clock and command rules also cover the 32-bit system-call interface.</p>
+<p>The command rule records the full command line of every command a logged-in account runs, so a secret typed on a command line is stored in the audit log in clear text. Never put secrets on a command line (the warning is repeated in the rules file).</p>
 <table>
 <thead>
 <tr>
@@ -2460,12 +2687,59 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>8</code></td>
 <td>Number of rotated log files kept.</td>
 </tr>
+<tr>
+<td><code>auditd_extra_watches</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Extra absolute paths to watch for writes and attribute changes (key local_admin_tools), for example the folder of your own admin scripts.</td>
+</tr>
+<tr>
+<td><code>auditd_cover_32bit</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Also record the 32-bit system-call interface on x86_64 and aarch64 hosts.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="base_packages">base_packages<a class="headerlink" href="#base_packages" title="Permanent link">&para;</a></h2>
+<p>Install and start the packages the core protections rely on</p>
+<p>Installs fail2ban (banning), chrony (time synchronisation) and unattended-upgrades (automatic security updates) and makes sure they are enabled and running. The verification expects all three, so the baseline installs them instead of asking for a manual step.</p>
+<p>Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed). fail2ban's own configuration is handled by the fail2ban_ignore role.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>base_packages_install</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing).</td>
+</tr>
+<tr>
+<td><code>base_packages_names</code></td>
+<td>list</td>
+<td><code>["fail2ban", "chrony", "unattended-upgrades"]</code></td>
+<td>Packages to install. Each is also the name of the service that is enabled and started.</td>
+</tr>
+<tr>
+<td><code>base_packages_setuid_removed</code></td>
+<td>list</td>
+<td><code>["/usr/bin/ntfs-3g"]</code></td>
+<td>Files whose setuid bit is removed. The tools stay installed and work for root and through sudo; only running them with root rights as an ordinary user stops. The change is recorded with dpkg-statoverride, so package updates keep it, and a file that already has an override is left alone. Use [] to keep every setuid bit; to give one back later, run sudo dpkg-statoverride --remove FILE and sudo chmod u+s FILE.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="dns_dot">dns_dot<a class="headerlink" href="#dns_dot" title="Permanent link">&para;</a></h2>
 <p>Strict DNS-over-TLS with DNSSEC through systemd-resolved</p>
 <p>Applies only where systemd-resolved is active. Two independent non-filtering resolver providers over IPv4 and IPv6, certificate name validation, DNSSEC validation and no plaintext fallback.</p>
 <p>Before enabling on a new host confirm that outbound TCP 853 works and keep console access, because a mistake breaks name resolution.</p>
+<p>After a change the role checks that names actually resolve (retrying while the resolver settles). If they do not, the change made by that run is rolled back to the previous resolvers and the run fails with a message. A host that was already configured is never downgraded because of a failed lookup, the run only fails.</p>
 <table>
 <thead>
 <tr>
@@ -2506,13 +2780,16 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 </tbody>
 </table>
 <h2 id="monitoring_agent">monitoring_agent<a class="headerlink" href="#monitoring_agent" title="Permanent link">&para;</a></h2>
-<p>Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, optional freeze monitor)</p>
+<p>Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, health check, optional freeze monitor)</p>
 <p>Installs a small standard-library-only Python toolset (vpsmon-*) that sends Discord embeds to up to four channels (uptime, system, security, digest), with deduplication, cooldowns, recovery messages and consistent formatting. No host name, address or identifier is ever included in a message.</p>
+<p>Discord and the heartbeat are optional and can be set up later. Without a webhook the tools stay quiet (no crash, no repeated warning, nothing recorded as announced), and a problem that is still there is announced once the webhook exists.</p>
 <p>The security watcher reports SSH logins, failed attempts, sudo and su use, bans, listener and service changes and changes to watched files, with the files listed as created, modified or deleted. It never forwards command lines.</p>
 <p>The daily digest summarises resources, tunnel handshakes, updates, logins, failures and changes, and flags only meaningful findings.</p>
-<p>The heartbeat pings an external dead-man's-switch URL so the whole host going silent is noticed without opening any port.</p>
+<p>The heartbeat pings an external dead-man's-switch URL so the whole host going silent is noticed without opening any port. It does not depend on any other monitor.</p>
+<p>The health check (its own timer) reports on the system channel when a monitoring service that should be running is not. It is independent of the security watcher and of the heartbeat, because a stopped watcher does not mean the host is offline.</p>
 <p>The optional freeze monitor records periodic filesystem freezes of a QEMU/KVM guest agent and the journal delivery delays, and alerts only on abnormal behaviour.</p>
 <p>Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files and installed root-only; they are never logged or put on a command line.</p>
+<p>Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run as root. It can post to the system channel only, with Netdata-specific problem keys.</p>
 <table>
 <thead>
 <tr>
@@ -2531,8 +2808,8 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 </tr>
 <tr>
 <td><code>monitoring_agent_components</code></td>
-<td>list (security, boot, digest, heartbeat, freeze)</td>
-<td><code>["security", "boot", "digest", "heartbeat"]</code></td>
+<td>list (security, boot, digest, heartbeat, health, freeze)</td>
+<td><code>["security", "boot", "digest", "heartbeat", "health"]</code></td>
 <td>Which components run. freeze needs a QEMU/KVM guest agent and is off by default.</td>
 </tr>
 <tr>
@@ -2662,6 +2939,18 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>CIDR of the administrator network, used to recognise tunnel traffic.</td>
 </tr>
 <tr>
+<td><code>secure_vps_tunnel_iface</code></td>
+<td>str</td>
+<td><code>wg0</code></td>
+<td>Name of the WireGuard tunnel interface (the digest reads the peers' last handshakes from it).</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_manage</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only.</td>
+</tr>
+<tr>
 <td><code>secure_vps_wireguard_port</code></td>
 <td>int</td>
 <td><code>51820</code></td>
@@ -2708,7 +2997,8 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <h2 id="monitoring_netdata">monitoring_netdata<a class="headerlink" href="#monitoring_netdata" title="Permanent link">&para;</a></h2>
 <p>Local-only Netdata, reachable through the tunnel</p>
 <p>Adds the vendor repository with a pinned signing-key fingerprint, installs Netdata without letting it start unconfigured, and configures it to listen only on loopback and the tunnel address, with no Cloud connection, minimal collectors and bounded retention.</p>
-<p>Forwards its warnings and criticals to the notification pipeline of the monitoring_agent role through one narrow sudo rule.</p>
+<p>Forwards its warnings and criticals to the notification pipeline of the monitoring_agent role through one dedicated command (vpsmon-netdata-notify) behind one narrow sudo rule. The command can post to the system channel only, with Netdata-specific problem keys, so a compromised Netdata cannot post to another channel or silence another monitor's alert.</p>
+<p>The repository key must be exactly the pinned one. A key file with a second primary key fails the check, and the key and the repository entry are then removed so nothing from that repository can be installed or upgraded.</p>
 <p>The firewall rule for the dashboard port is created by the ufw_baseline role (secure_vps_netdata_enabled).</p>
 <table>
 <thead>
@@ -2759,8 +3049,20 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <tr>
 <td><code>secure_vps_tunnel_subnet</code></td>
 <td>str</td>
-<td>required</td>
-<td>CIDR of the private administrator network, for example 10.0.0.0/24.</td>
+<td><code>""</code></td>
+<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_iface</code></td>
+<td>str</td>
+<td><code>wg0</code></td>
+<td>Name of the WireGuard tunnel interface (Netdata waits for it before it binds to the tunnel address).</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_manage</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. Netdata then listens on loopback only.</td>
 </tr>
 <tr>
 <td><code>secure_vps_tunnel_server_ip</code></td>
@@ -2800,9 +3102,135 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 </tr>
 </tbody>
 </table>
+<h2 id="preflight">preflight<a class="headerlink" href="#preflight" title="Permanent link">&para;</a></h2>
+<p>Check the inputs and the host before anything is changed</p>
+<p>Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an unsupported system, an sshd that does not listen on port 22, invalid account names, an unusable tunnel network or peer, a port clash, a key restriction with an unsafe character, or a missing network interface for encrypted DNS.</p>
+<p>Failure messages name the variable and never print its value.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secure_vps_no_log</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.</td>
+</tr>
+<tr>
+<td><code>secure_vps_admin_user</code></td>
+<td>str</td>
+<td><code>admin</code></td>
+<td>Name of the administrator account.</td>
+</tr>
+<tr>
+<td><code>accounts_agent_user</code></td>
+<td>str</td>
+<td><code>agent</code></td>
+<td>Name of the automation account (login only; sudo is a separate rule).</td>
+</tr>
+<tr>
+<td><code>accounts_agent_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them.</td>
+</tr>
+<tr>
+<td><code>secure_vps_ssh_group</code></td>
+<td>str</td>
+<td><code>ssh-users</code></td>
+<td>Group whose members may log in over SSH (also used by the ssh_hardening role).</td>
+</tr>
+<tr>
+<td><code>secure_vps_su_group</code></td>
+<td>str</td>
+<td><code>su-allowed</code></td>
+<td>Group whose members may use su to become root (also used by the su_restriction role).</td>
+</tr>
+<tr>
+<td><code>accounts_key_from</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_manage</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_iface</code></td>
+<td>str</td>
+<td><code>wg0</code></td>
+<td>Name of the WireGuard tunnel interface.</td>
+</tr>
+<tr>
+<td><code>secure_vps_tunnel_subnet</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_port</code></td>
+<td>int</td>
+<td><code>51820</code></td>
+<td>Public UDP port of the WireGuard server (1-65535, not 22).</td>
+</tr>
+<tr>
+<td><code>wireguard_bootstrap_peers</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>name</code></td>
+<td>str</td>
+<td>required</td>
+<td>Friendly name used in a comment.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>public_key</code></td>
+<td>str</td>
+<td>required</td>
+<td>The peer's public key.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>address</code></td>
+<td>str</td>
+<td>required</td>
+<td>The peer's address inside the tunnel, a /32.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>psk_file</code></td>
+<td>path</td>
+<td>derived</td>
+<td>Optional path on the controller of the file that holds the preshared key. The content is never logged.</td>
+</tr>
+<tr>
+<td><code>secure_vps_dns_dot_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Use strict encrypted DNS (DNS-over-TLS with DNSSEC) through systemd-resolved. Turn on only when outbound TCP 853 works and you have console access.</td>
+</tr>
+<tr>
+<td><code>secure_vps_primary_iface</code></td>
+<td>str</td>
+<td><code>eth0</code></td>
+<td>Name of the primary network interface as netplan names it. Only used for encrypted DNS.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="ssh_hardening">ssh_hardening<a class="headerlink" href="#ssh_hardening" title="Permanent link">&para;</a></h2>
 <p>Key-only SSH with a group allow-list, no root login and no password login</p>
 <p>Installs an sshd drop-in that is read before distribution and provider drop-ins (sshd keeps the first value it reads), validates it with sshd -t and reloads the service.</p>
+<p>Refuses to run when the administrator has no managed key file, because the hardening makes sshd read keys only from there.</p>
+<p>Records the previous SSH configuration as a rollback point and, when the drop-in changes, arms the automatic rollback of the access_cutover role.</p>
 <p>On hosts that use cloud-init, stops it from re-enabling SSH password login.</p>
 <table>
 <thead>
@@ -2831,6 +3259,18 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>str</td>
 <td><code>ssh-users</code></td>
 <td>Only members of this group may log in over SSH.</td>
+</tr>
+<tr>
+<td><code>secure_vps_admin_user</code></td>
+<td>str</td>
+<td><code>admin</code></td>
+<td>Name of the administrator account.</td>
+</tr>
+<tr>
+<td><code>secure_vps_access_state_dir</code></td>
+<td>path</td>
+<td><code>/var/lib/secure-vps</code></td>
+<td>Root-only directory that holds the cutover state (the confirmation marker and the rollback point).</td>
 </tr>
 </tbody>
 </table>
@@ -2881,10 +3321,14 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 </tbody>
 </table>
 <h2 id="ufw_baseline">ufw_baseline<a class="headerlink" href="#ufw_baseline" title="Permanent link">&para;</a></h2>
-<p>Default-deny firewall with administrator access only through the tunnel</p>
-<p>Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface.</p>
+<p>Default-deny firewall that owns its rules, with administrator access only through the tunnel</p>
+<p>Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface. Without the WireGuard tunnel (secure_vps_wireguard_manage off), SSH is allowed from anywhere but rate limited ("ufw limit"); key-only login and fail2ban do the rest.</p>
 <p>Optionally opens the local-only Netdata dashboard port on the tunnel interface, and adds rules for the services declared in secure_vps_services (public ports, or tunnel-only ports; local services need no rule).</p>
-<p>It only adds rules. It never removes rules it does not know about, and each rule is added only when its exact command is absent (idempotent).</p>
+<p>While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, or a rule for it), a temporary public SSH rule is kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.</p>
+<p>Every rule it adds has a comment that starts with "secure-vps:". It removes only such rules, and only when they are no longer wanted (a changed port, a removed service, the closed temporary rule). Rules it does not own are kept; those that allow access from anywhere are reported.</p>
+<p>Turns on UFW's IPv6 handling (IPV6=yes in /etc/default/ufw), because UFW otherwise leaves IPv6 unfiltered.</p>
+<p>Each rule is added only when its exact command is absent (idempotent).</p>
+<p>A rule from an earlier build that is identical to a wanted one (same action, port, protocol and interface) but has no ownership comment takes the comment the next time the baseline runs, because UFW updates the comment of an identical rule (checked on UFW 0.36.2). It is managed from then on.</p>
 <table>
 <thead>
 <tr>
@@ -2912,6 +3356,18 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>int</td>
 <td><code>51820</code></td>
 <td>Public UDP port of the WireGuard server.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_manage</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only.</td>
+</tr>
+<tr>
+<td><code>secure_vps_access_state_dir</code></td>
+<td>path</td>
+<td><code>/var/lib/secure-vps</code></td>
+<td>Root-only directory that holds the cutover state (the confirmation marker and the rollback point).</td>
 </tr>
 <tr>
 <td><code>secure_vps_netdata_enabled</code></td>
@@ -2953,7 +3409,8 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 </table>
 <h2 id="verify_baseline">verify_baseline<a class="headerlink" href="#verify_baseline" title="Permanent link">&para;</a></h2>
 <p>Read-only verification of the host against the secured baseline</p>
-<p>Copies the verification script to the host, runs it as root and fails when a check fails. About 55 checks cover the effective SSH configuration, accounts and su restriction, sudoers, the firewall, listening sockets, the tunnel, kernel settings, encrypted DNS, services, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.</p>
+<p>Copies the verification script to the host, runs it as root and fails when a check fails. About 60 checks cover the effective SSH configuration, accounts and su restriction, the administrator's key and sudo password, the access cutover, the firewall (including IPv6, stale tunnel rules and unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, sysstat, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.</p>
+<p>Expectations follow the selected features. The agent account, the tunnel, the base packages, encrypted DNS, Netdata and each monitoring component are only checked when they are enabled, a declared public service is expected rather than reported, and Discord webhooks and the heartbeat URL that are not configured yet are skipped, not failed.</p>
 <p>It changes nothing on the host apart from placing the script.</p>
 <table>
 <thead>
@@ -2987,7 +3444,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>verify_baseline_fail_on_failure</code></td>
 <td>bool</td>
 <td><code>true</code></td>
-<td>Fail the play when a check fails. Set to false to only report.</td>
+<td>Fail the play when a check fails. Set to false only to collect a report on a host you are still setting up; a valid configuration, including declared public services, does not need it.</td>
 </tr>
 <tr>
 <td><code>verify_baseline_dir</code></td>
@@ -3008,6 +3465,18 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>The automation account the checks expect.</td>
 </tr>
 <tr>
+<td><code>accounts_agent_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them.</td>
+</tr>
+<tr>
+<td><code>accounts_key_from</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction.</td>
+</tr>
+<tr>
 <td><code>secure_vps_ssh_group</code></td>
 <td>str</td>
 <td><code>ssh-users</code></td>
@@ -3018,6 +3487,12 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>str</td>
 <td><code>su-allowed</code></td>
 <td>The su group the checks expect.</td>
+</tr>
+<tr>
+<td><code>secure_vps_wireguard_manage</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only.</td>
 </tr>
 <tr>
 <td><code>secure_vps_tunnel_iface</code></td>
@@ -3038,6 +3513,48 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>The public WireGuard port the checks expect.</td>
 </tr>
 <tr>
+<td><code>secure_vps_services</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Services this host runs, normally generated from a service registry. A public service is expected by the verification; a tunnel-only one must stay on the tunnel.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>id</code></td>
+<td>str</td>
+<td>required</td>
+<td>Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>protocol</code></td>
+<td>str (tcp, udp)</td>
+<td><code>tcp</code></td>
+<td>Transport protocol.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>port</code></td>
+<td>int</td>
+<td>required</td>
+<td>Listening port (1-65535).</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>exposure</code></td>
+<td>str (public, tunnel-only, local)</td>
+<td><code>tunnel-only</code></td>
+<td>public opens the port to everyone, tunnel-only opens it on the tunnel interface only, local needs no firewall rule.</td>
+</tr>
+<tr>
+<td><code>secure_vps_access_state_dir</code></td>
+<td>path</td>
+<td><code>/var/lib/secure-vps</code></td>
+<td>Root-only directory that holds the cutover state (the confirmation marker and the rollback point).</td>
+</tr>
+<tr>
+<td><code>base_packages_install</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Whether the baseline installs fail2ban, chrony and unattended-upgrades; when off, the checks for them are skipped.</td>
+</tr>
+<tr>
 <td><code>secure_vps_dns_dot_enabled</code></td>
 <td>bool</td>
 <td><code>false</code></td>
@@ -3052,7 +3569,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <tr>
 <td><code>monitoring_agent_components</code></td>
 <td>list</td>
-<td><code>["security", "boot", "digest", "heartbeat"]</code></td>
+<td><code>["security", "boot", "digest", "heartbeat", "health"]</code></td>
 <td>The monitoring components expected to run when verify_baseline_expect_monitoring is set.</td>
 </tr>
 </tbody>

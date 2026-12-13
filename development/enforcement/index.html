@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1672,6 +1674,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1990,6 +2046,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#contributors-and-the-maintainers-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Contributors and the maintainer's rules
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#windows-permissions" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2272,6 +2339,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#contributors-and-the-maintainers-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Contributors and the maintainer's rules
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#windows-permissions" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2400,7 +2478,7 @@
 </tr>
 <tr>
 <td>CI</td>
-<td>Repeats the privacy scan, history scan, tests and commit-format checks without private values</td>
+<td>Repeats the privacy scan, history scan, tests and the commit identity and push-shape checks without private values (the commit message rule is local only)</td>
 <td><code>.github/workflows/</code></td>
 </tr>
 <tr>
@@ -2411,7 +2489,8 @@
 </tbody>
 </table>
 <h2 id="what-the-scanner-looks-for">What the scanner looks for<a class="headerlink" href="#what-the-scanner-looks-for" title="Permanent link">&para;</a></h2>
-<p><code>scripts/privacy_scan.py</code> applies generic rules (addresses, non-allowed domains, ports in context, tokens, webhook URLs, key material, personal paths and file types) and a tracked policy (<code>.privacy-policy.json</code>: approved public names, forbidden terms, allowed domains and standard ports). It then runs Gitleaks on a temporary copy of exactly the files that would be published.</p>
+<p><code>scripts/privacy_scan.py</code> applies generic rules (addresses, non-allowed domains, ports in context, tokens, webhook URLs, key material, personal paths and file types) and a tracked policy (<code>.privacy-policy.json</code>: approved public names, forbidden terms that are generic enough to name, allowed domains and standard ports). It then runs Gitleaks on a temporary copy of exactly the files that would be published.</p>
+<p>A term that is itself private (a hosting provider, the name of a private repository) does not belong in the tracked policy, because listing it there publishes it. Such terms go in the untracked <code>local/forbidden-terms.txt</code> (one per line); the scanner judges them by exactly the same rule as the tracked <code>forbidden_terms</code>. A pattern that needs a regular expression goes in <code>local/private-patterns.txt</code> instead.</p>
 <p>Private values are never written into the tracked configuration. At run time the scanner derives them from the untracked <code>local/environment</code>, <code>local/inventory</code>, <code>local/secrets</code> and <code>local/generated</code> folders, from <code>local/private-patterns.txt</code>, from the same folders of related repositories listed in the untracked <code>local/related-repos.txt</code> (so a value that belongs to one repository cannot be published from another), and from the operating system account and host name (skipped on CI runners). Output names the rule and the file and line, never the matched text; <code>--explain</code> also names the private source (file and key, never the value).</p>
 <h3 id="what-the-scanner-does-not-treat-as-private">What the scanner does not treat as private<a class="headerlink" href="#what-the-scanner-does-not-treat-as-private" title="Permanent link">&para;</a></h3>
 <p>A few generic settings would otherwise match everywhere (a label such as "Disk Write Latency", a component name such as "heartbeat", a CSV column name, a public key fingerprint, a version number). Values under the keys that hold them are exempt only when they have the generic shape for that key: ordinary words, a lower-case column name, a hexadecimal fingerprint. A value that looks like an identifier (a run of four digits, a dot, a colon, an at sign, a URL) is still private wherever it appears, so a real value cannot be hidden by writing it under an exempt key. Phrases also yield their identifying words on their own, inline lists are split into elements, and path segments that identify something are derived. Well-known public resolver addresses, public key algorithm names and standard system paths are generic. Regression tests cover sensitive values under exempt keys, inside otherwise generic text, in inline lists and in paths.</p>
@@ -2439,7 +2518,9 @@
 <li><strong>Two generic rules are relaxed, narrowly:</strong> a few standard addresses are allowed in the generated pages (<code>generated_site_allowed_domains</code>: the XML namespace and licence-comment addresses the generator writes), and the generic domain and IP-address rules are not applied to the minified <code>.js</code> and <code>.css</code> vendor bundles. The private-value rules and Gitleaks apply to those files like any other.</li>
 <li><strong>The commit and push hooks run unchanged.</strong> The orphan tree has no <code>.githooks</code> folder, so a commit there must run the real hooks of the main checkout (<code>git -c core.hooksPath=&lt;absolute path of the main checkout's .githooks&gt; commit …</code>); the push is made from the main checkout. Neither step skips a check.</li>
 </ul>
-<p>The docs workflow's publish job commits to <code>pages</code> as the workflow's own identity, unsigned, after the same scan. That is the one deliberate exception to the personal identity, signing and approval rules, and it applies to the <code>pages</code> branch only: the workflow token is read-only everywhere else, <code>main</code> is protected and never touched by it, and its pushes are fast-forwards. GitHub does not start a Pages build for a push made with the workflow token, so the job also asks for a build through the Pages API; that request is best effort (see the workflow).</p>
+<p>The docs workflow publishes to <code>pages</code> in two separated stages (see <a href="../documentation/#the-site-generator">Documentation</a>): an <code>archive</code> job with a read-only token installs the hash-pinned generator, builds and checks the site, and uploads one archive with its digest; the <code>publish</code> job, which is the only one that can write, installs no package and runs no generator. It verifies the digest, unpacks the archive refusing anything that is not plain static content, runs the scan above, and commits to <code>pages</code> as the workflow's own identity, unsigned. That is the one deliberate exception to the personal identity, signing and approval rules, and it applies to the <code>pages</code> branch only: the workflow token is read-only everywhere else, <code>main</code> is protected and never touched by it, its pushes are fast-forwards, and the token is handed to only the two steps that talk to GitHub. GitHub does not start a Pages build for a push made with the workflow token, so the job also asks for a build through the Pages API; that request is best effort (see the workflow).</p>
+<h2 id="contributors-and-the-maintainers-rules">Contributors and the maintainer's rules<a class="headerlink" href="#contributors-and-the-maintainers-rules" title="Permanent link">&para;</a></h2>
+<p>The commit identity, UTC, signing, message and one-commit-per-push rules are the maintainer's own. The git hooks enforce them on the maintainer's machine. In CI the commit-format workflow runs only for pushes to <code>main</code>, not for pull requests, so a contributor follows none of them. The commit message rule is enforced only by the local hooks: CI does not check messages, so a message can never make <code>main</code> fail. Only the maintainer can merge into <code>main</code>, through the API with a UTC time zone (see <a href="../releases/">Releases</a>), and writes the squash commit's title. A commit that GitHub itself created for a merged pull request (its committer is GitHub, its author is the contributor) is not judged on identity in that report (<code>repo_policy.py commits --allow-github-web-commits</code>), but its timestamps must still be UTC: GitHub stamps a merge made in the web interface with the merging person's last known time zone, which would publish the maintainer's. The local hooks never use that allowance. Privacy still applies to everyone: the privacy scan and Gitleaks run on every pull request.</p>
 <h2 id="windows-permissions">Windows permissions<a class="headerlink" href="#windows-permissions" title="Permanent link">&para;</a></h2>
 <p>On Windows the Unix permission bits mean nothing, so <code>scripts/windows_acl.py</code> inspects the real access control lists of <code>local/</code> with <code>icacls</code> (read-only; it never changes a permission). It <strong>fails</strong> when an allow entry gives access to Everyone, Users, Authenticated Users, Interactive, Network, Guests, Anonymous or an account other than the current user, SYSTEM and Administrators. It reports two inherited conditions as <strong>warnings</strong>, because they are normal for a user profile and grant no real access to another user: the sandboxed "application packages" principals, and an orphaned entry, a security identifier that no account on this computer maps to any more (typically left over from a migrated or reinstalled profile). An orphaned entry cannot be used to log in here, so it is not an insecure grant; removing it means disabling inheritance on the folder, which changes otherwise working permissions, so it is left alone unless you decide otherwise. An inspector that cannot run, or output that cannot be parsed, fails the check.</p>
 <h2 id="repository-settings-on-github">Repository settings on GitHub<a class="headerlink" href="#repository-settings-on-github" title="Permanent link">&para;</a></h2>
@@ -2448,8 +2529,9 @@
 <li><strong>Merging:</strong> squash merging only (merge commits and rebase merging are off, auto-merge is off, so a Dependabot pull request is never merged automatically).</li>
 <li><strong>Dependencies:</strong> the dependency graph, Dependabot alerts and Dependabot security updates are on (free features). Security updates can open pull requests; nothing merges them automatically.</li>
 <li><strong>Workflows:</strong> the default token is read-only and Actions cannot approve pull requests. For private repositories, workflows from fork pull requests do not run at all.</li>
-<li><strong>Branch <code>main</code>:</strong> no force pushes, no deletion, signed commits required, linear history required, and enforced for administrators. It does <strong>not</strong> require pull requests, status checks or push restrictions, so the direct-push workflow works: CI runs after an authorized push. Because administrators are bound too, an approved history rewrite means removing the protection first, then restoring it.</li>
-<li><strong>Not enabled:</strong> secret scanning and code scanning (paid for private repositories), GitHub Pages, private vulnerability reporting (public repositories only).</li>
+<li><strong>Branch <code>main</code>:</strong> no force pushes, no deletion, signed commits required, linear history required, and enforced for administrators. A ruleset also requires a pull request (squash only, no approval needed) and these checks: Privacy Scan, Tests, Shell Lint, Lint Workflows, YAML Lint and Collection Clean Install. Administrators may bypass it only through a pull request, never with a direct push. Only people with write access can merge, and the maintainer is the only one; the maintainer merges through the API with a UTC time zone and writes the squash commit's title, and CI does not check the message (it does check that the merge commit is in UTC). Because administrators are bound by the protection too, an approved history rewrite means removing the protection first, then restoring it.</li>
+<li><strong>GitHub Pages:</strong> on, serving the <code>pages</code> branch (see above).</li>
+<li><strong>Not enabled:</strong> secret scanning and code scanning (paid for private repositories), private vulnerability reporting (public repositories only).</li>
 </ul>
 <h2 id="fail-closed-behaviour">Fail-closed behaviour<a class="headerlink" href="#fail-closed-behaviour" title="Permanent link">&para;</a></h2>
 <p>A missing scanner, an invalid private pattern, an unreadable policy or a failed check stops the operation with a non-zero exit code. Nothing is treated as passed because a check could not run.</p>
@@ -2534,8 +2616,8 @@
 </tbody>
 </table>
 <p>Run them with:</p>
-<p><code>sh
-python3 -I -m unittest discover -s scripts/tests -p "test_*.py"</code></p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-I<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>scripts/tests<span class="w"> </span>-p<span class="w"> </span><span class="s2">"test_*.py"</span>
+</code></pre></div>
 <h2 id="local-configuration">Local configuration<a class="headerlink" href="#local-configuration" title="Permanent link">&para;</a></h2>
 <p>Only values belong in <code>local/environment</code>, <code>local/inventory</code>, <code>local/secrets</code> and <code>local/generated</code>: the scanner treats every scalar and every line of a file there as a private value. Free-form notes, measurement results and logs go in <code>local/notes</code> or <code>local/diagnostics</code>, which are not mined for values. A prose file in a value folder turns ordinary words and numbers into "private patterns" and produces hundreds of false findings.</p>
 <p>The untracked <code>local/</code> folder holds anything environment-specific. <code>scripts/init-local.sh</code> creates it from the templates in <code>templates/local/</code> (never overwriting), <code>scripts/check-local.sh</code> verifies its structure by name only and reports permissions that are too open. Directories are <code>0700</code> and files <code>0600</code> on Linux and macOS.</p>

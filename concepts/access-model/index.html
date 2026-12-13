@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1787,6 +1789,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2202,10 +2258,10 @@
 
 <h1 id="access-model">Access Model<a class="headerlink" href="#access-model" title="Permanent link">&para;</a></h1>
 <p>Administration happens only through a private WireGuard tunnel. The one public service of the baseline is the WireGuard UDP port. Everything else, including SSH and the optional Netdata dashboard, is invisible from the internet.</p>
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../assets/diagrams/access-and-network-dark.png">
-  <img src="../../assets/diagrams/access-and-network-light.png" alt="Your admin laptop sends encrypted UDP traffic through the provider firewall and the server firewall to the WireGuard tunnel on your server. Through the tunnel it reaches key-only SSH and the Netdata dashboard. Other internet users can reach only declared public ports. You can also log in to the provider console, which gives recovery access to the server.">
-</picture></p>
+<div class="diagram">
+<p><a class="diagram-light" href="../../assets/diagrams/access-and-network-light.png"><img alt="Your admin laptop sends encrypted UDP traffic through the provider firewall and the server firewall to the WireGuard tunnel on your server. Through the tunnel it reaches key-only SSH and the Netdata dashboard. Other internet users can reach only declared public ports. You can also log in to the provider console, which gives recovery access to the server." src="../../assets/diagrams/access-and-network-light.png" /></a>
+<a aria-hidden="true" class="diagram-dark" href="../../assets/diagrams/access-and-network-dark.png" tabindex="-1"><img alt="" src="../../assets/diagrams/access-and-network-dark.png" /></a></p>
+</div>
 <h2 id="the-tunnel">The tunnel<a class="headerlink" href="#the-tunnel" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The tunnel network is a private range. Examples in this documentation use <code>10.0.0.0/24</code>, with the server at <code>10.0.0.1</code> and the admin laptop at <code>10.0.0.2</code>.</li>
@@ -2325,9 +2381,10 @@
 </tr>
 </tbody>
 </table>
-<blockquote>
-<p><strong>Note:</strong> The kill switch is a lever, not a boundary against root. If the automation account was already used to gain persistent root access (a backdoor, a root-owned service, changed files), <code>off</code> does not undo that. Restore a snapshot or rebuild instead.</p>
-</blockquote>
+<div class="admonition warning">
+<p class="admonition-title">The kill switch is a lever, not a boundary against root</p>
+<p>If the automation account was already used to gain persistent root access (a backdoor, a root-owned service, changed files), <code>off</code> does not undo that. Restore a snapshot or rebuild instead.</p>
+</div>
 <h2 id="recovery">Recovery<a class="headerlink" href="#recovery" title="Permanent link">&para;</a></h2>
 <p>The tunnel is a single point of access, so plan for it failing:</p>
 <ol>

@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -741,6 +743,50 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Diagnose
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#temporary-relief" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Temporary relief
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restore-strict-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Restore strict mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turn-encrypted-dns-off-for-good" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turn encrypted DNS off for good
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nothing-helps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Nothing helps
       </span>
     </span>
   </a>
@@ -1743,6 +1789,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2093,6 +2193,50 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#temporary-relief" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Temporary relief
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restore-strict-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Restore strict mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turn-encrypted-dns-off-for-good" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turn encrypted DNS off for good
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nothing-helps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Nothing helps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2122,14 +2266,72 @@
 <ol>
 <li><strong>What is resolved using?</strong> The servers should be the encrypted ones, with DNS-over-TLS on:</li>
 </ol>
-<p><code>bash
-   resolvectl status</code></p>
+<div class="highlight"><pre><span></span><code>resolvectl<span class="w"> </span>status
+</code></pre></div>
 <ol>
 <li><strong>Is TCP 853 reachable?</strong> The resolver addresses are in the managed drop-in. Test the first one:</li>
 </ol>
-<p>```bash
-   resolver=$(awk -F'[= #]' '/^DNS=/{print $2}' /etc/systemd/resolved.conf.d/10-secure-vps-dot.conf)
-   timeout 5 bash -c "</p>
+<div class="highlight"><pre><span></span><code><span class="nv">resolver</span><span class="o">=</span><span class="k">$(</span>awk<span class="w"> </span>-F<span class="s1">'[= #]'</span><span class="w"> </span><span class="s1">'/^DNS=/{print $2}'</span><span class="w"> </span>/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf<span class="k">)</span>
+timeout<span class="w"> </span><span class="m">5</span><span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s2">"&lt;/dev/tcp/</span><span class="nv">$resolver</span><span class="s2">/853"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span>open
+</code></pre></div>
+<p>If it does not print <code>open</code>, your network or provider blocks port 853, or the resolver is down.
+3. <strong>What does the resolver log say?</strong></p>
+<div class="highlight"><pre><span></span><code>journalctl<span class="w"> </span>-u<span class="w"> </span>systemd-resolved<span class="w"> </span>--since<span class="w"> </span>-15min
+</code></pre></div>
+<ol>
+<li><strong>Is it one name or everything?</strong> A DNSSEC validation failure affects only the one failing domain (that is DNSSEC working). If every name fails, look at the connection (step 2).</li>
+</ol>
+<h2 id="temporary-relief">Temporary relief<a class="headerlink" href="#temporary-relief" title="Permanent link">&para;</a></h2>
+<p>Relax the setting with a <strong>separate</strong> drop-in that sorts after the managed one, instead of editing the managed file. Later drop-ins win, and removing yours is the whole restore.</p>
+<p>Pick one level, the mildest that works.</p>
+<p><strong>Opportunistic DNS-over-TLS.</strong> Still tries TLS but falls back to plaintext when it cannot connect:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/systemd/resolved.conf.d/90-temporary-relief.conf<span class="w"> </span>&gt;/dev/null<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
+<span class="s">[Resolve]</span>
+<span class="s">DNSOverTLS=opportunistic</span>
+<span class="s">EOF</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>systemd-resolved
+</code></pre></div>
+<p><strong>Plaintext, as a last resort.</strong> No encryption and no DNSSEC; use only until the cause is fixed:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/systemd/resolved.conf.d/90-temporary-relief.conf<span class="w"> </span>&gt;/dev/null<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
+<span class="s">[Resolve]</span>
+<span class="s">DNSOverTLS=no</span>
+<span class="s">DNSSEC=no</span>
+<span class="s">EOF</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>systemd-resolved
+</code></pre></div>
+<p>If the configured resolvers themselves are unreachable, also point to one you trust. An empty <code>DNS=</code> first resets the list:</p>
+<div class="highlight"><pre><span></span><code><span class="na">DNS</span><span class="o">=</span>
+<span class="na">DNS</span><span class="o">=</span><span class="s">&lt;address of a resolver you trust&gt;</span>
+</code></pre></div>
+<p>Check:</p>
+<div class="highlight"><pre><span></span><code>resolvectl<span class="w"> </span>query<span class="w"> </span>example.com
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Write down that you relaxed the setting, and when</p>
+<p>A relaxed resolver is a weaker host, and the verification will report it (<code>DNS-over-TLS on</code>, <code>DNSSEC validation on</code>) until you restore.</p>
+</div>
+<h2 id="restore-strict-mode">Restore strict mode<a class="headerlink" href="#restore-strict-mode" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Remove the relief file and restart the resolver:</li>
+</ol>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>rm<span class="w"> </span>/etc/systemd/resolved.conf.d/90-temporary-relief.conf
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>systemd-resolved
+</code></pre></div>
+<ol>
+<li>If you changed the managed files by hand instead, run the baseline again. The <code>dns_dot</code> role puts them back, and the play reloads the network configuration and restarts the resolver:</li>
+</ol>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
+<ol>
+<li>Confirm with <code>resolvectl status</code> and run the <a href="../../getting-started/verify-and-reboot/">verification</a>.</li>
+</ol>
+<h2 id="turn-encrypted-dns-off-for-good">Turn encrypted DNS off for good<a class="headerlink" href="#turn-encrypted-dns-off-for-good" title="Permanent link">&para;</a></h2>
+<p>Set <code>secure_vps_dns_dot_enabled: false</code> and run the baseline. Note that the role stops managing the files rather than removing them: delete <code>/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf</code> and the link drop-in under <code>/etc/systemd/network/10-netplan-eth0.network.d/</code> yourself (use your interface name), then restart <code>systemd-resolved</code> and run <code>networkctl reload</code>.</p>
+<h2 id="nothing-helps">Nothing helps<a class="headerlink" href="#nothing-helps" title="Permanent link">&para;</a></h2>
+<p>Use the provider console, which needs no DNS, and, as the last step, restore a snapshot. See <a href="../recover-from-a-lockout/">Recover from a lockout</a>.</p>
 
 
 

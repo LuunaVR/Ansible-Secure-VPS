@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1798,6 +1800,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2223,12 +2279,16 @@
 
 
 <h1 id="use-the-agent-kill-switch">Use the agent kill switch<a class="headerlink" href="#use-the-agent-kill-switch" title="Permanent link">&para;</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Only when you use the automation account</p>
+<p>The <code>agent</code> account and this tool exist only if you turned the account on (<code>accounts_agent_enabled: true</code>). It is off by default, and nothing agent-specific is installed when it is off. Turning it off again revokes its key and sudo rule but keeps the account and its files.</p>
+</div>
 <p>The <code>agent</code> account exists for automation, for example a coding agent or a deployment tool. If you ever doubt it, one command cuts its access without touching anything else.</p>
 <p>Run it from your own administrator account:</p>
-<p><code>bash
-sudo agent-access status
-sudo agent-access off
-sudo agent-access on</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>agent-access<span class="w"> </span>status
+sudo<span class="w"> </span>agent-access<span class="w"> </span>off
+sudo<span class="w"> </span>agent-access<span class="w"> </span>on
+</code></pre></div>
 <h2 id="what-off-does">What <code>off</code> does<a class="headerlink" href="#what-off-does" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Moves the agent's SSH key file (<code>/etc/ssh/authorized_keys/agent</code>) and its sudo rule (<code>/etc/sudoers.d/agent</code>, if you enabled passwordless sudo) into a root-only stash, <code>/etc/agent-access/</code>.</li>
@@ -2240,8 +2300,8 @@ sudo agent-access on</code></p>
 <p>Puts the key file and sudo rule back exactly as they were, checks the sudoers syntax with <code>visudo -c</code>, clears the account expiry and logs the restore (an <strong>Agent Access Restored</strong> message). If the sudoers check fails, the sudo rule is removed again and <code>on</code> stops with an error.</p>
 <h2 id="what-status-shows">What <code>status</code> shows<a class="headerlink" href="#what-status-shows" title="Permanent link">&para;</a></h2>
 <p>One line, for example:</p>
-<p><code>text
-ssh key: present | sudo rule: present | account: active | live sessions: 0 | processes: 0</code></p>
+<div class="highlight"><pre><span></span><code>ssh key: present | sudo rule: present | account: active | live sessions: 0 | processes: 0
+</code></pre></div>
 <p>After <code>off</code>, the key and the sudo rule read <code>missing</code> and the account reads <code>expired</code>.</p>
 <h2 id="why-it-works-this-way">Why it works this way<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
 <p>The switch deliberately does not lock or unlock the account's password. Unlocking an account that never had a password could leave it with an empty one. Expiring the account is reversible and cannot do that.</p>

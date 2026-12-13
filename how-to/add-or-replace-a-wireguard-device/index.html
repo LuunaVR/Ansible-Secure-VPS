@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -682,6 +684,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Replace the server's own key
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-a-device-does-not-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        If a device does not connect
       </span>
     </span>
   </a>
@@ -1765,6 +1778,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2137,6 +2204,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#if-a-device-does-not-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        If a device does not connect
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2164,49 +2242,50 @@
 <li><strong>Pick the next free tunnel address</strong>, for example <code>10.0.0.3</code> for the second device (the first used <code>10.0.0.2</code>).</li>
 <li><strong>Create a preshared key</strong> for this device on a trusted machine, and deliver it to the device securely:</li>
 </ol>
-<p><code>bash
-   wg genpsk</code></p>
+<div class="highlight"><pre><span></span><code>wg<span class="w"> </span>genpsk
+</code></pre></div>
 <ol>
 <li><strong>Add a peer block on the server</strong> at the end of <code>/etc/wireguard/wg0.conf</code> (edit it as root):</li>
 </ol>
-<p><code>ini
-   # peer: second device
-   [Peer]
-   PublicKey = &lt;public key of the new device&gt;
-   PresharedKey = &lt;preshared key&gt;
-   AllowedIPs = 10.0.0.3/32</code></p>
+<div class="highlight"><pre><span></span><code><span class="c1"># peer: second device</span>
+<span class="k">[Peer]</span>
+<span class="na">PublicKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&lt;public key of the new device&gt;</span>
+<span class="na">PresharedKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&lt;preshared key&gt;</span>
+<span class="na">AllowedIPs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">10.0.0.3/32</span>
+</code></pre></div>
 <ol>
 <li><strong>Apply it without dropping the other peers:</strong></li>
 </ol>
-<p><code>bash
-   sudo bash -c 'wg syncconf wg0 &lt;(wg-quick strip wg0)'</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'wg syncconf wg0 &lt;(wg-quick strip wg0)'</span>
+</code></pre></div>
 <ol>
 <li><strong>Configure the device</strong> as described in <a href="../connect-through-the-tunnel/">Connect through the tunnel</a>, with its own address (<code>10.0.0.3/32</code>).</li>
 <li><strong>Check the handshake</strong> on the server:</li>
 </ol>
-<p><code>bash
-   sudo wg show</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>wg<span class="w"> </span>show
+</code></pre></div>
 <ol>
 <li><strong>Allow its SSH key.</strong> If your keys are restricted with <code>accounts_key_from</code>, the administrator key only works from the addresses listed there. For a second device, make it a pattern list in your variables, for example <code>accounts_key_from: "10.0.0.2,10.0.0.3"</code>, and run the baseline again. Or use a separate key per device.</li>
 <li><strong>Record it in your variables.</strong> Add the device to <code>wireguard_bootstrap_peers</code> (public key only, plus the <code>psk_file</code> path of the preshared key). The list only matters when the configuration does not exist yet, but it is what a rebuild uses:</li>
 </ol>
-<p><code>yaml
-   wireguard_bootstrap_peers:
-     - name: admin laptop
-       public_key: "&lt;public key of the laptop&gt;"
-       address: 10.0.0.2/32
-     - name: second device
-       public_key: "&lt;public key of the new device&gt;"
-       address: 10.0.0.3/32
-       psk_file: /opt/secure-vps/secrets/second-device.psk</code></p>
+<div class="highlight"><pre><span></span><code><span class="nt">wireguard_bootstrap_peers</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin laptop</span>
+<span class="w">    </span><span class="nt">public_key</span><span class="p">:</span><span class="w"> </span><span class="s">"&lt;public</span><span class="nv"> </span><span class="s">key</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">laptop&gt;"</span>
+<span class="w">    </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10.0.0.2/32</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">second device</span>
+<span class="w">    </span><span class="nt">public_key</span><span class="p">:</span><span class="w"> </span><span class="s">"&lt;public</span><span class="nv"> </span><span class="s">key</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">new</span><span class="nv"> </span><span class="s">device&gt;"</span>
+<span class="w">    </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10.0.0.3/32</span>
+<span class="w">    </span><span class="nt">psk_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/opt/secure-vps/secrets/second-device.psk</span>
+</code></pre></div>
 <p>To show the device by name in the daily digest, add it to <code>monitoring_agent_peer_names</code>, keyed by the last octet of its address, and run the monitoring playbook:</p>
-<p><code>yaml
-   monitoring_agent_peer_names:
-     "2": admin laptop
-     "3": second device</code></p>
-<blockquote>
-<p><strong>Note:</strong> Editing <code>/etc/wireguard/</code> is audited. Expect a <strong>WireGuard Config Changed</strong> message in the security channel. That is the watcher working. To keep planned maintenance quiet, see <a href="../operate-notifications/#pause-the-watchers-for-maintenance">Operate notifications</a>.</p>
-</blockquote>
+<div class="highlight"><pre><span></span><code><span class="nt">monitoring_agent_peer_names</span><span class="p">:</span>
+<span class="w">  </span><span class="s">"2"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin laptop</span>
+<span class="w">  </span><span class="s">"3"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">second device</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Editing <code>/etc/wireguard/</code> is audited. Expect a <strong>WireGuard Config Changed</strong> message in the security channel. That is the watcher working. To keep planned maintenance quiet, see <a href="../operate-notifications/#pause-the-watchers-for-maintenance">Operate notifications</a>.</p>
+</div>
 <h2 id="remove-a-device">Remove a device<a class="headerlink" href="#remove-a-device" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Delete its <code>[Peer]</code> block from <code>/etc/wireguard/wg0.conf</code>.</li>
@@ -2217,13 +2296,12 @@
 <p>Remove the old peer and add a new one with new keys (a new preshared key too). A lost or stolen device should be removed at once, before you set up its replacement.</p>
 <h2 id="replace-the-servers-own-key">Replace the server's own key<a class="headerlink" href="#replace-the-servers-own-key" title="Permanent link">&para;</a></h2>
 <p>The server key is created once and kept in <code>/etc/wireguard/wg0.conf</code>; its public half is in <code>/etc/wireguard/wg0.pub</code>. To rotate it, move the configuration aside and run the baseline again with <code>wireguard_bootstrap_peers</code> filled in (all your devices, with their <code>psk_file</code> paths): the role creates a fresh key and configuration. Then restart the interface so it uses the new key, and update the server public key on <strong>every</strong> device. Do this from the console or an existing session, because the tunnel is down until the devices are updated.</p>
-<p>```bash
-sudo mv /etc/wireguard/wg0.conf /etc/wireguard/wg0.conf.old
-sudo mv /etc/wireguard/wg0.pub /etc/wireguard/wg0.pub.old</p>
-<h1 id="run-the-baseline-playbook-here">run the baseline playbook here<a class="headerlink" href="#run-the-baseline-playbook-here" title="Permanent link">&para;</a></h1>
-<p>sudo systemctl restart wg-quick@wg0
-sudo cat /etc/wireguard/wg0.pub
-```</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>mv<span class="w"> </span>/etc/wireguard/wg0.conf<span class="w"> </span>/etc/wireguard/wg0.conf.old
+sudo<span class="w"> </span>mv<span class="w"> </span>/etc/wireguard/wg0.pub<span class="w"> </span>/etc/wireguard/wg0.pub.old
+<span class="c1"># run the baseline playbook here</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>wg-quick@wg0
+sudo<span class="w"> </span>cat<span class="w"> </span>/etc/wireguard/wg0.pub
+</code></pre></div>
 <p>Delete the old files once everything works.</p>
 <h2 id="if-a-device-does-not-connect">If a device does not connect<a class="headerlink" href="#if-a-device-does-not-connect" title="Permanent link">&para;</a></h2>
 <p>See the table in <a href="../connect-through-the-tunnel/">Connect through the tunnel</a>. On the server, <code>sudo wg show</code> is the first place to look: a peer without a <code>latest handshake</code> never reached the server (key, endpoint, UDP blocked), while a peer with a handshake but no SSH is a firewall, key or <code>from=</code> problem.</p>

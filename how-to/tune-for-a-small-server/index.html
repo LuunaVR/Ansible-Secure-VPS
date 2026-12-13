@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1787,6 +1789,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2253,15 +2309,19 @@
 </tbody>
 </table>
 <p>Example in your host variables:</p>
-<p><code>yaml
-monitoring_netdata_update_every: 2
-monitoring_netdata_tier0_retention_size: 256MiB
-monitoring_netdata_memory_high: 150M
-monitoring_netdata_memory_max: 250M
-monitoring_netdata_go_d_modules: [wireguard]</code></p>
+<div class="highlight"><pre><span></span><code><span class="nt">monitoring_netdata_update_every</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="nt">monitoring_netdata_tier0_retention_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">256MiB</span>
+<span class="nt">monitoring_netdata_memory_high</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">150M</span>
+<span class="nt">monitoring_netdata_memory_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">250M</span>
+<span class="nt">monitoring_netdata_go_d_modules</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">wireguard</span><span class="p p-Indicator">]</span>
+</code></pre></div>
 <p>Apply with the monitoring playbook, then run the verification:</p>
-<p><code>bash
-ansible-playbook -i localhost, -c local luunavr.secure_vps.monitoring -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <h2 id="what-it-bought-one-test-one-machine">What it bought (one test, one machine)<a class="headerlink" href="#what-it-bought-one-test-one-machine" title="Permanent link">&para;</a></h2>
 <p>Measured on a 1 vCPU, 950 MB server, 120 seconds per sample, after the service had run for a few minutes. The CPU, write and available-memory rows come from one pair of runs made before the script-runner plugin was switched off; the anonymous-memory row comes from a second pair of runs with it off in both:</p>
 <table>

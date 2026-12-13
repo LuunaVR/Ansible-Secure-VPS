@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -710,6 +712,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#add-discord-or-the-heartbeat-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add Discord or the heartbeat later
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#test-the-pipeline" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -758,6 +771,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Pause the watchers for maintenance
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#send-a-message-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Send a message by hand
       </span>
     </span>
   </a>
@@ -1787,6 +1811,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2127,6 +2205,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#add-discord-or-the-heartbeat-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add Discord or the heartbeat later
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#test-the-pipeline" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2181,6 +2270,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#send-a-message-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Send a message by hand
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2221,7 +2321,7 @@
 <tr>
 <td>system</td>
 <td><code>VPS_SYSTEM</code></td>
-<td>Server health: boot and unexpected reboots, filesystem freeze alerts (QEMU/KVM only), Netdata alarms.</td>
+<td>Server health: boot and unexpected reboots, a stopped monitoring service, filesystem freeze alerts (QEMU/KVM only), Netdata alarms.</td>
 </tr>
 <tr>
 <td>security</td>
@@ -2236,31 +2336,33 @@
 </tbody>
 </table>
 <p>A quiet channel is normal. A noisy channel gets muted and then fails silently, so the agent is built to send little: repeated events are held back by cooldowns and one message is sent per event.</p>
+<h2 id="add-discord-or-the-heartbeat-later">Add Discord or the heartbeat later<a class="headerlink" href="#add-discord-or-the-heartbeat-later" title="Permanent link">&para;</a></h2>
+<p>Neither is required. To add them after the first run, create the files as described in <a href="../../getting-started/configure/#5-monitoring-and-secret-files">Configure</a>, point <code>monitoring_agent_webhooks_file</code> and <code>monitoring_agent_heartbeat_url_file</code> at them, and run the monitoring playbook again. Until then the monitors stay quiet (no crash, no repeated warning) and the verification shows <code>SKIP</code>. Run <code>sudo vpsmon-notify test</code> afterwards to check each channel.</p>
 <h2 id="test-the-pipeline">Test the pipeline<a class="headerlink" href="#test-the-pipeline" title="Permanent link">&para;</a></h2>
-<p><code>bash
-sudo vpsmon-notify test</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>vpsmon-notify<span class="w"> </span><span class="nb">test</span>
+</code></pre></div>
 <p>This sends a clearly labelled purple <strong>Test Message</strong> ("Pipeline check, no action needed.") to every channel. The command exits with an error if any channel could not be reached, and prints which one and the HTTP status.</p>
 <p>To send the daily digest right now instead of waiting for 14:00 UTC:</p>
-<p><code>bash
-sudo vpsmon-digest</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>vpsmon-digest
+</code></pre></div>
 <h2 id="a-channel-stopped-receiving-messages">A channel stopped receiving messages<a class="headerlink" href="#a-channel-stopped-receiving-messages" title="Permanent link">&para;</a></h2>
 <p>Work through these in order:</p>
 <ol>
 <li><strong>Are the units running?</strong></li>
 </ol>
-<p><code>bash
-   systemctl status vpsmon-security
-   systemctl list-timers 'vpsmon-*'</code></p>
+<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>status<span class="w"> </span>vpsmon-security
+systemctl<span class="w"> </span>list-timers<span class="w"> </span><span class="s1">'vpsmon-*'</span>
+</code></pre></div>
 <p>The security watcher and, if enabled, the freeze monitor are services; the digest and the heartbeat are timers; the boot notice runs once per boot.
 2. <strong>What do the logs say?</strong></p>
-<p><code>bash
-   journalctl -u vpsmon-security --since -1h
-   journalctl -u vpsmon-digest -u vpsmon-heartbeat --since -1d</code></p>
+<div class="highlight"><pre><span></span><code>journalctl<span class="w"> </span>-u<span class="w"> </span>vpsmon-security<span class="w"> </span>--since<span class="w"> </span>-1h
+journalctl<span class="w"> </span>-u<span class="w"> </span>vpsmon-digest<span class="w"> </span>-u<span class="w"> </span>vpsmon-heartbeat<span class="w"> </span>--since<span class="w"> </span>-1d
+</code></pre></div>
 <ol>
 <li><strong>Can it deliver?</strong></li>
 </ol>
-<p><code>bash
-   sudo vpsmon-notify test</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>vpsmon-notify<span class="w"> </span><span class="nb">test</span>
+</code></pre></div>
 <ul>
 <li><code>delivery to &lt;channel&gt; failed (status 401)</code> or <code>404</code> means the webhook was deleted or regenerated in Discord. Replace it (next section).</li>
 <li><code>no webhook configured for channel &lt;channel&gt;</code> means the line is missing from <code>/etc/vpsmon/webhooks.env</code>.</li>
@@ -2276,32 +2378,33 @@ sudo vpsmon-digest</code></p>
 <li>Replace the line in the controller-side file named by <code>monitoring_agent_webhooks_file</code>, and keep the file mode <code>0600</code>.</li>
 <li>Apply the monitoring playbook; it copies the file to <code>/etc/vpsmon/webhooks.env</code> (root, <code>0600</code>) without logging the content:</li>
 </ol>
-<p><code>bash
-   cd /opt/secure-vps
-   export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-   ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <ol>
 <li>Test: <code>sudo vpsmon-notify test</code>. No service restart is needed; the file is read every time a message is sent.</li>
 <li>Only after the test works, delete the <strong>old</strong> webhook in Discord.</li>
 </ol>
-<blockquote>
-<p><strong>Note:</strong> Never put a webhook URL on a command line or in a tracked file. The audit log records command lines, and a URL is a secret. The tools read it from files only.</p>
-</blockquote>
+<div class="admonition warning">
+<p class="admonition-title">Never put a webhook URL on a command line</p>
+<p>Or in a tracked file. The audit log records command lines, and a URL is a secret. The tools read it from files only.</p>
+</div>
 <h2 id="rotate-the-heartbeat-url">Rotate the heartbeat URL<a class="headerlink" href="#rotate-the-heartbeat-url" title="Permanent link">&para;</a></h2>
 <p>Create a new check (or regenerate the URL) at your heartbeat service, put the new URL in the file named by <code>monitoring_agent_heartbeat_url_file</code>, and apply the monitoring playbook. The timer picks it up on the next minute. Delete the old check afterwards.</p>
 <h2 id="pause-the-watchers-for-maintenance">Pause the watchers for maintenance<a class="headerlink" href="#pause-the-watchers-for-maintenance" title="Permanent link">&para;</a></h2>
 <p>File changes made by your own maintenance are reported by the security watcher. To keep a maintenance window quiet, stop the watcher, do the work, and start it again:</p>
-<p>```bash
-sudo systemctl stop vpsmon-security</p>
-<h1 id="maintenance">... maintenance ...<a class="headerlink" href="#maintenance" title="Permanent link">&para;</a></h1>
-<p>sudo systemctl start vpsmon-security
-```</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>vpsmon-security
+<span class="c1"># ... maintenance ...</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>vpsmon-security
+</code></pre></div>
 <p>Events that happen while it is stopped are not reported afterwards: the watcher starts reading the audit log from its end. The same applies to <code>vpsmon-freeze</code> if you use it.</p>
 <p><code>monitoring_agent_start_watchers: false</code> is the variable-level counterpart: the monitoring role then neither starts nor restarts the two watchers when you apply it, so applying a change does not generate a burst of reports. It does not stop a watcher that is already running. Set it back to <code>true</code> and apply the monitoring playbook again afterwards, otherwise a stopped watcher stays stopped. The digest, the boot notice and the heartbeat are not affected.</p>
 <h2 id="send-a-message-by-hand">Send a message by hand<a class="headerlink" href="#send-a-message-by-hand" title="Permanent link">&para;</a></h2>
 <p>The same command is used by Netdata's alarm bridge. It is useful for tests, and it accepts values as arguments, so never use it for anything secret:</p>
-<p><code>bash
-sudo vpsmon-notify send --channel system --severity info --title "Maintenance Started" --desc "Planned work"</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>vpsmon-notify<span class="w"> </span>send<span class="w"> </span>--channel<span class="w"> </span>system<span class="w"> </span>--severity<span class="w"> </span>info<span class="w"> </span>--title<span class="w"> </span><span class="s2">"Maintenance Started"</span><span class="w"> </span>--desc<span class="w"> </span><span class="s2">"Planned work"</span>
+</code></pre></div>
 <p>Channels are <code>uptime</code>, <code>system</code>, <code>security</code>, <code>digest</code>; severities are <code>test</code>, <code>info</code>, <code>ok</code>, <code>warning</code>, <code>critical</code>.</p>
 
 

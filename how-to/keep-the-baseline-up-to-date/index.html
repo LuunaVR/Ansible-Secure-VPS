@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1809,6 +1811,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2255,38 +2311,48 @@
 </ul>
 <h2 id="1-bump-the-pin">1. Bump the pin<a class="headerlink" href="#1-bump-the-pin" title="Permanent link">&para;</a></h2>
 <p>Find the commit id of the new release tag:</p>
-<p><code>bash
-git ls-remote --tags https://github.com/LuunaVR/Ansible-Secure-VPS.git</code></p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>ls-remote<span class="w"> </span>--tags<span class="w"> </span>https://github.com/LuunaVR/Ansible-Secure-VPS.git
+</code></pre></div>
 <p>For an annotated tag, use the id on the line ending in <code>^{}</code>. Put it in <code>requirements.yml</code> and keep the tag name in a comment:</p>
-<p><code>yaml
-collections:
-  - name: https://github.com/LuunaVR/Ansible-Secure-VPS.git
-    type: git
-    version: &lt;full commit id&gt;   # v0.2.0</code></p>
+<div class="highlight"><pre><span></span><code><span class="nt">collections</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/LuunaVR/Ansible-Secure-VPS.git</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">git</span>
+<span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;full commit id&gt;</span><span class="w">   </span><span class="c1"># v0.2.0</span>
+</code></pre></div>
 <p>Reinstall over the old version:</p>
-<p><code>bash
-cd /opt/secure-vps
-ansible-galaxy collection install -r requirements.yml -p collections --force
-export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-ansible-galaxy collection list luunavr.secure_vps</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.yml<span class="w"> </span>-p<span class="w"> </span>collections<span class="w"> </span>--force
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>list<span class="w"> </span>luunavr.secure_vps
+</code></pre></div>
 <p>Check that the listed version is the one you expect. Compare the new <code>examples/host_vars.yml</code> with your variables for new settings; every variable has a default, but a new one may be worth setting.</p>
 <h2 id="2-preview">2. Preview<a class="headerlink" href="#2-preview" title="Permanent link">&para;</a></h2>
-<p><code>bash
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml --check
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml --check</code></p>
+<div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
+</code></pre></div>
 <p>Read what would change and ask whether each change is expected for the release you read. Use <code>--check</code> without <code>--diff</code>, because rendered files may contain values from your environment.</p>
-<blockquote>
-<p><strong>Note:</strong> Check mode is a preview, not proof. The real run and the verification decide.</p>
-</blockquote>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Check mode is a preview, not proof. The real run and the verification decide.</p>
+</div>
 <h2 id="3-apply">3. Apply<a class="headerlink" href="#3-apply" title="Permanent link">&para;</a></h2>
-<p><code>bash
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <p>New monitoring code restarts the watchers on its own. If you want a quiet window, see <a href="../operate-notifications/#pause-the-watchers-for-maintenance">Operate notifications</a>.</p>
 <p>Run the baseline once more: the second run must report <code>changed=0</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Firewall rules from a pre-release build</p>
+<p>Rules that an earlier build added carry no <code>secure-vps:</code> comment. A rule that is identical to one the baseline wants takes the comment on the next run and is managed from then on. Any other such rule is not managed: the baseline keeps it and reports the ones that allow access from anywhere, so delete the ones you do not need by hand. See <a href="../../decisions/0014-firewall-rule-ownership/">firewall rule ownership</a>.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">If the run stops because the automatic rollback could not be armed</p>
+<p>The SSH hardening was changed but the rollback timer could not be started, so the previous SSH configuration was put back and the run stopped. Your access is as it was before the run. Check <code>systemctl status secure-vps-access-rollback.timer</code> on the server, fix the cause, and run the baseline again.</p>
+</div>
 <h2 id="4-verify">4. Verify<a class="headerlink" href="#4-verify" title="Permanent link">&para;</a></h2>
-<p><code>bash
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <p>If the update changed something that needs a reboot (a kernel setting, a unit), reboot and verify again, as in <a href="../../getting-started/verify-and-reboot/">Verify and reboot</a>. Send a test notification with <code>sudo vpsmon-notify test</code>.</p>
 <h2 id="5-snapshot-again">5. Snapshot again<a class="headerlink" href="#5-snapshot-again" title="Permanent link">&para;</a></h2>
 <p>Once everything is green, replace the provider snapshot with a fresh one so your rollback point matches the new state. Keep the old pin in your notes until then.</p>

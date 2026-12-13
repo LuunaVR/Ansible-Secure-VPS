@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1684,6 +1686,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2030,12 +2086,20 @@
 </thead>
 <tbody>
 <tr>
+<td><a href="../variables/#access_cutover"><code>access_cutover</code></a></td>
+<td>Staged access cutover with an automatic rollback</td>
+</tr>
+<tr>
 <td><a href="../variables/#accounts"><code>accounts</code></a></td>
-<td>Administrator and automation accounts, SSH key files and the agent kill switch</td>
+<td>Administrator account, optional automation account, SSH key files and the agent kill switch</td>
 </tr>
 <tr>
 <td><a href="../variables/#auditd"><code>auditd</code></a></td>
 <td>Focused local audit logging with auditd</td>
+</tr>
+<tr>
+<td><a href="../variables/#base_packages"><code>base_packages</code></a></td>
+<td>Install and start the packages the core protections rely on</td>
 </tr>
 <tr>
 <td><a href="../variables/#dns_dot"><code>dns_dot</code></a></td>
@@ -2047,11 +2111,15 @@
 </tr>
 <tr>
 <td><a href="../variables/#monitoring_agent"><code>monitoring_agent</code></a></td>
-<td>Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, optional freeze monitor)</td>
+<td>Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, health check, optional freeze monitor)</td>
 </tr>
 <tr>
 <td><a href="../variables/#monitoring_netdata"><code>monitoring_netdata</code></a></td>
 <td>Local-only Netdata, reachable through the tunnel</td>
+</tr>
+<tr>
+<td><a href="../variables/#preflight"><code>preflight</code></a></td>
+<td>Check the inputs and the host before anything is changed</td>
 </tr>
 <tr>
 <td><a href="../variables/#ssh_hardening"><code>ssh_hardening</code></a></td>
@@ -2071,7 +2139,7 @@
 </tr>
 <tr>
 <td><a href="../variables/#ufw_baseline"><code>ufw_baseline</code></a></td>
-<td>Default-deny firewall with administrator access only through the tunnel</td>
+<td>Default-deny firewall that owns its rules, with administrator access only through the tunnel</td>
 </tr>
 <tr>
 <td><a href="../variables/#verify_baseline"><code>verify_baseline</code></a></td>

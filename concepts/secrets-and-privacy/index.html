@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1826,6 +1828,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2348,9 +2404,10 @@
 <li>a footer or other fixed text that identifies the server.</li>
 </ul>
 <p>They do contain what you need to act on: a user name, a source address of a login, a file path that changed, a listener port. Treat your Discord channels and the heartbeat account as sensitive for that reason.</p>
-<blockquote>
-<p><strong>Note:</strong> Any external service receiving a request, whether Discord or the heartbeat service, can see the server's public address, because that is how network connections work. Choose services you are comfortable with, and keep the webhook and ping URLs secret: anyone holding one can post to your channel or fake a heartbeat.</p>
-</blockquote>
+<div class="admonition warning">
+<p class="admonition-title">Webhook and ping URLs are secrets</p>
+<p>Any external service receiving a request, whether Discord or the heartbeat service, can see the server's public address, because that is how network connections work. Choose services you are comfortable with, and keep the webhook and ping URLs secret: anyone holding one can post to your channel or fake a heartbeat.</p>
+</div>
 <h2 id="keeping-a-public-repository-clean">Keeping a public repository clean<a class="headerlink" href="#keeping-a-public-repository-clean" title="Permanent link">&para;</a></h2>
 <p>If you publish your own configuration repository, the same discipline applies:</p>
 <ul>

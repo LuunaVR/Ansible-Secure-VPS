@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -382,10 +384,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#packages-the-collection-expects-but-does-not-install" class="md-nav__link">
+  <a href="#packages-what-you-install-and-what-the-collection-installs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Packages the collection expects but does not install
+        Packages: what you install and what the collection installs
       </span>
     </span>
   </a>
@@ -1793,6 +1795,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2134,10 +2190,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#packages-the-collection-expects-but-does-not-install" class="md-nav__link">
+  <a href="#packages-what-you-install-and-what-the-collection-installs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Packages the collection expects but does not install
+        Packages: what you install and what the collection installs
       </span>
     </span>
   </a>
@@ -2224,45 +2280,46 @@
 <li>A provider <strong>snapshot</strong> if your provider offers one. Take it before the first run; it is the quickest rollback.</li>
 <li>A public IPv4 address (documentation examples use <code>203.0.113.10</code>) and, if your provider has a network firewall in front of the server, the ability to allow UDP 51820 there for WireGuard.</li>
 </ul>
-<h3 id="packages-the-collection-expects-but-does-not-install">Packages the collection expects but does not install<a class="headerlink" href="#packages-the-collection-expects-but-does-not-install" title="Permanent link">&para;</a></h3>
-<p>The roles install <code>ufw</code>, <code>auditd</code>, <code>wireguard-tools</code> and <code>sysstat</code> themselves. The verification also expects these to be present and running, so make sure they are on the server (a stock Ubuntu Server image normally has the first two):</p>
+<h3 id="packages-what-you-install-and-what-the-collection-installs">Packages: what you install and what the collection installs<a class="headerlink" href="#packages-what-you-install-and-what-the-collection-installs" title="Permanent link">&para;</a></h3>
+<p>You only need <code>git</code> (to fetch the collection) and Ansible itself (see below) before the first run. The collection installs and starts the rest:</p>
 <table>
 <thead>
 <tr>
 <th>Package or service</th>
+<th>Who installs it</th>
 <th>Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>OpenSSH server</td>
-<td>The baseline hardens it. It may run socket-activated (<code>ssh.socket</code>) or as a plain <code>ssh.service</code>, depending on the image; the verification and the security watcher accept either.</td>
+<td>Already on the image</td>
+<td>The baseline hardens it. It may run socket-activated (<code>ssh.socket</code>) or as a plain <code>ssh.service</code>, depending on the image; the verification and the security watcher accept either. It must listen on port 22; the run checks this first and stops if it does not.</td>
 </tr>
 <tr>
-<td><code>chrony</code></td>
-<td>Time synchronisation (checked by the verification).</td>
+<td><code>ufw</code>, <code>auditd</code>, <code>wireguard-tools</code>, <code>sysstat</code></td>
+<td>The collection</td>
+<td>Firewall, audit logging, the tunnel, resource history.</td>
 </tr>
 <tr>
-<td><code>unattended-upgrades</code></td>
-<td>Automatic security updates (checked by the verification).</td>
-</tr>
-<tr>
-<td><code>fail2ban</code></td>
-<td>Banning. The collection adds the tunnel network to its ignore list and keeps the service enabled and running; it skips both when fail2ban is missing.</td>
+<td><code>fail2ban</code>, <code>chrony</code>, <code>unattended-upgrades</code></td>
+<td>The collection (<code>base_packages</code> role)</td>
+<td>Banning, time synchronisation, automatic security updates. Set <code>base_packages_install: false</code> only if you provide the same protections another way; the verification then skips the checks for them.</td>
 </tr>
 <tr>
 <td><code>git</code></td>
+<td>You</td>
 <td>Needed to install the collection from a git commit.</td>
 </tr>
 </tbody>
 </table>
-<p><code>bash
-sudo apt-get update
-sudo apt-get install -y fail2ban chrony unattended-upgrades git</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt-get<span class="w"> </span>update
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>git
+</code></pre></div>
 <h3 id="if-your-provider-assigns-the-address-by-dhcp">If your provider assigns the address by DHCP<a class="headerlink" href="#if-your-provider-assigns-the-address-by-dhcp" title="Permanent link">&para;</a></h3>
 <p>Many VPS images configure the public address with DHCP, which leaves the DHCP client listening on <code>udp:68</code>. The verification and the security watcher treat any public listener other than SSH and WireGuard as unexpected, so declare it:</p>
-<p><code>yaml
-secure_vps_extra_public_listeners: ["udp:68"]</code></p>
+<div class="highlight"><pre><span></span><code><span class="nt">secure_vps_extra_public_listeners</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"udp:68"</span><span class="p p-Indicator">]</span>
+</code></pre></div>
 <p>Without it, the verification reports "only expected public listeners" and the watcher raises a critical "unexpected public listener" alert. Check what your host listens on with <code>ss -H -ltun</code> before the first run.</p>
 <h2 id="the-controller">The controller<a class="headerlink" href="#the-controller" title="Permanent link">&para;</a></h2>
 <p>In the tested setup the controller is the server itself (local mode), so you need Ansible on the server:</p>
@@ -2271,20 +2328,21 @@ secure_vps_extra_public_listeners: ["udp:68"]</code></p>
 <li>Use your distribution package if it is recent enough, otherwise install <code>ansible-core</code> with <code>pipx</code> or into a virtual environment.</li>
 <li>On Ubuntu or Debian, install it <strong>without recommended packages</strong>: <code>ansible-core</code> recommends the full community <code>ansible</code> bundle, which adds about 216 MB of installed files and many Python libraries that this collection never uses (every task uses <code>ansible.builtin</code> only). On a small server that matters.</li>
 </ul>
-<p><code>bash
-sudo apt-get install -y --no-install-recommends ansible-core</code></p>
-<p><code>bash
-ansible --version</code></p>
-<blockquote>
-<p><strong>Note:</strong> Windows cannot be an Ansible controller. Running from a Linux or macOS machine over SSH (remote-controller mode) is supported by the layout but untested.</p>
-</blockquote>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>--no-install-recommends<span class="w"> </span>ansible-core
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>ansible<span class="w"> </span>--version
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Remote-controller mode</p>
+<p>Windows cannot be an Ansible controller. Running from a Linux or macOS machine over SSH (remote-controller mode) is supported by the layout but untested. It needs an account on the server that already works before the first run: <code>root</code>, or the account your provider created, with an SSH key and the right to use sudo. Put its name in <code>ansible_user</code> (see the example inventory). After the baseline, only the administrator account you configured can log in, and its key may be restricted to your tunnel address, so from then on the controller has to be reachable through the tunnel, <code>ansible_user</code> must be the administrator, and you pass its sudo password with <code>--ask-become-pass</code>.</p>
+</div>
 <h2 id="your-own-device">Your own device<a class="headerlink" href="#your-own-device" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A WireGuard client (the official app on Windows, macOS, Android and iOS, or <code>wireguard-tools</code> on Linux).</li>
 <li>An SSH client and an SSH key pair. Generate the key on your device; only the public half ever goes on the server.</li>
 </ul>
-<p><code>bash
-ssh-keygen -t ed25519</code></p>
+<div class="highlight"><pre><span></span><code>ssh-keygen<span class="w"> </span>-t<span class="w"> </span>ed25519
+</code></pre></div>
 <ul>
 <li>The ability to generate a WireGuard key pair on the device, so the private key never travels.</li>
 </ul>
@@ -2292,7 +2350,9 @@ ssh-keygen -t ed25519</code></p>
 <ul>
 <li>The <strong>tunnel network</strong>. The examples use <code>10.0.0.0/24</code>, the server on <code>10.0.0.1</code> and your first device on <code>10.0.0.2</code>.</li>
 <li>Whether to enable <strong>encrypted DNS</strong> (<code>secure_vps_dns_dot_enabled</code>). It is strict: with no plaintext fallback, a blocked TCP 853 breaks name resolution. Leave it off until you know outbound 853 works. See <a href="../../how-to/recover-dns/">Recover DNS</a>.</li>
-<li>Whether to enable <strong>Netdata</strong> (<code>secure_vps_netdata_enabled</code>) and which <strong>monitoring components</strong> you want.</li>
+<li>Whether to enable <strong>Netdata</strong> (<code>secure_vps_netdata_enabled</code>) and which <strong>monitoring components</strong> you want. Discord notifications and the heartbeat are optional too: leave their files out and add them later; nothing fails or warns repeatedly in the meantime.</li>
+<li>Whether you want the dedicated <strong>automation (<code>agent</code>) account</strong> (<code>accounts_agent_enabled</code>). It is off by default and creates nothing when off.</li>
+<li>Whether to use the private <strong>WireGuard</strong> tunnel (the default). Without it (<code>secure_vps_wireguard_manage: false</code>), SSH stays reachable from the internet with key-only login, a rate-limiting firewall rule and fail2ban.</li>
 <li>Where your <strong>secrets</strong> will live on the controller (webhook URLs, a heartbeat URL, preshared keys). Keep them in a root-only directory outside any repository.</li>
 </ul>
 <p>Next: <a href="../install-the-collection/">Install the collection</a>.</p>

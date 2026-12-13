@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1029,10 +1031,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#wireguard" class="md-nav__link">
+  <a href="#wireguard-only-with-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        WireGuard
+        WireGuard (only with the tunnel)
       </span>
     </span>
   </a>
@@ -1099,6 +1101,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Hygiene
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-pass-does-and-does-not-prove" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a pass does and does not prove
       </span>
     </span>
   </a>
@@ -1875,6 +1888,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2259,10 +2326,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#wireguard" class="md-nav__link">
+  <a href="#wireguard-only-with-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        WireGuard
+        WireGuard (only with the tunnel)
       </span>
     </span>
   </a>
@@ -2336,6 +2403,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-a-pass-does-and-does-not-prove" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a pass does and does not prove
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reading-the-output" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2377,34 +2455,63 @@
 
 
 <h1 id="verification-checks">Verification checks<a class="headerlink" href="#verification-checks" title="Permanent link">&para;</a></h1>
-<p>The <code>luunavr.secure_vps.verify</code> playbook runs <code>verify-baseline.sh</code> on the host as root. It is read-only. Each check prints <code>PASS</code> or <code>FAIL</code> with a short reason, and the script ends with <code>RESULT: N passed, M failed</code> and exits <code>0</code> only when every check passed. About 56 checks run in a full configuration (the exact number depends on which optional features you expect).</p>
+<p>The <code>luunavr.secure_vps.verify</code> playbook runs <code>verify-baseline.sh</code> on the host as root. It is read-only. Each check prints <code>PASS</code> or <code>FAIL</code> with a short reason, a check that does not apply to your configuration prints <code>SKIP</code>, and the script ends with <code>RESULT: N passed, M failed</code> and exits <code>0</code> only when every check passed. About 60 checks run in a full configuration (the exact number depends on which optional features you expect).</p>
 <p>How to run it, and what to do with failures, is in <a href="../../getting-started/verify-and-reboot/">Verify and reboot</a>.</p>
 <h2 id="which-checks-run">Which checks run<a class="headerlink" href="#which-checks-run" title="Permanent link">&para;</a></h2>
-<p>Always: SSH, accounts and privileges, firewall, listeners, WireGuard, kernel settings, services and audit, hygiene.</p>
-<p>Conditional:</p>
+<p>Always: SSH, accounts and privileges, firewall, listeners, kernel settings, services and audit, hygiene.</p>
+<p>Conditional, following the features you selected (pass the same variables file you used for the baseline):</p>
 <table>
 <thead>
 <tr>
 <th>Group</th>
 <th>Runs when</th>
+<th>Otherwise</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>DNS</td>
-<td><code>secure_vps_dns_dot_enabled: true</code> (otherwise one <code>SKIP</code> line)</td>
+<td>Agent account checks</td>
+<td><code>accounts_agent_enabled: true</code></td>
+<td><code>SKIP  agent account not enabled</code></td>
 </tr>
 <tr>
-<td>Monitoring</td>
+<td>WireGuard, tunnel firewall rules, stale tunnel rules, fail2ban tunnel ignore</td>
+<td><code>secure_vps_wireguard_manage: true</code> (the default)</td>
+<td><code>SKIP  WireGuard is not managed on this host</code>; SSH is then checked for the rate-limit rule instead</td>
+</tr>
+<tr>
+<td>fail2ban, chrony, unattended-upgrades</td>
+<td><code>base_packages_install: true</code> (the default)</td>
+<td><code>SKIP</code></td>
+</tr>
+<tr>
+<td>DNS</td>
+<td><code>secure_vps_dns_dot_enabled: true</code></td>
+<td><code>SKIP  encrypted DNS not expected on this host</code></td>
+</tr>
+<tr>
+<td>Monitoring units</td>
 <td><code>verify_baseline_expect_monitoring: true</code></td>
+<td>not run</td>
+</tr>
+<tr>
+<td>Discord webhook file permissions</td>
+<td>The file exists on the host</td>
+<td><code>SKIP  Discord webhooks are not configured yet</code></td>
+</tr>
+<tr>
+<td>Heartbeat URL file permissions</td>
+<td>The <code>heartbeat</code> component is selected and the file exists</td>
+<td><code>SKIP  the heartbeat URL is not configured yet</code></td>
 </tr>
 <tr>
 <td>Netdata</td>
 <td><code>secure_vps_netdata_enabled: true</code></td>
+<td>not run</td>
 </tr>
 </tbody>
 </table>
-<p>The values the checks compare against come from your variables (account names, groups, tunnel interface and prefix, WireGuard port, <code>monitoring_agent_components</code>).</p>
+<p>The values the checks compare against come from your variables: account names, groups, tunnel interface and prefix, WireGuard port, <code>secure_vps_services</code> (a declared public service is expected, a tunnel-only one must stay on the tunnel), <code>secure_vps_extra_public_listeners</code> and <code>monitoring_agent_components</code>.</p>
 <h2 id="ssh-effective-configuration">SSH (effective configuration)<a class="headerlink" href="#ssh-effective-configuration" title="Permanent link">&para;</a></h2>
 <p>Read from <code>sshd -T</code>, so they reflect what sshd really enforces, not just what a file says.</p>
 <table>
@@ -2471,10 +2578,6 @@
 <td>The administrator account exists</td>
 </tr>
 <tr>
-<td>agent account exists</td>
-<td>The automation account exists</td>
-</tr>
-<tr>
 <td>admin in the SSH group</td>
 <td>The administrator belongs to the SSH login group</td>
 </tr>
@@ -2483,8 +2586,24 @@
 <td>The administrator belongs to the <code>su</code> group</td>
 </tr>
 <tr>
+<td>admin in sudo</td>
+<td>The administrator belongs to the <code>sudo</code> group</td>
+</tr>
+<tr>
+<td>admin has a password for sudo</td>
+<td>The administrator's password hash is set (sudo asks for it); fails until the cutover is confirmed (<code>sudo secure-vps-access confirm</code> asks for the password)</td>
+</tr>
+<tr>
+<td>agent account exists</td>
+<td>Only with the agent account enabled: the account exists</td>
+</tr>
+<tr>
 <td>agent not in the <code>su</code> group</td>
-<td>The automation account is not in the <code>su</code> group</td>
+<td>Only with the agent account enabled: it is not in the <code>su</code> group</td>
+</tr>
+<tr>
+<td>agent key file present</td>
+<td>Only with the agent account enabled: <code>/etc/ssh/authorized_keys/&lt;agent&gt;</code> exists (fails while the kill switch has it in the stash)</td>
 </tr>
 <tr>
 <td>su restricted by group</td>
@@ -2495,8 +2614,8 @@
 <td><code>/etc/ssh/authorized_keys/&lt;admin&gt;</code> exists</td>
 </tr>
 <tr>
-<td>agent key file present</td>
-<td><code>/etc/ssh/authorized_keys/&lt;agent&gt;</code> exists (fails while the kill switch has it in the stash)</td>
+<td>admin key is a valid public key</td>
+<td><code>ssh-keygen</code> accepts the key in that file</td>
 </tr>
 <tr>
 <td>key files root-owned</td>
@@ -2509,6 +2628,14 @@
 <tr>
 <td>sudoers syntax valid</td>
 <td><code>visudo -c</code> succeeds</td>
+</tr>
+<tr>
+<td>access cutover confirmed</td>
+<td>The confirmation marker exists. Fails while the cutover is pending (public SSH may still be open): run <code>sudo secure-vps-access confirm</code></td>
+</tr>
+<tr>
+<td>admin key restricted to its source</td>
+<td>Only after confirmation and with <code>accounts_key_from</code> set: the administrator's key line starts with <code>from=</code></td>
 </tr>
 </tbody>
 </table>
@@ -2530,16 +2657,28 @@
 <td>The default incoming policy is deny</td>
 </tr>
 <tr>
-<td>no public allow rules except WireGuard</td>
-<td>No allow-in rule other than the WireGuard port that is not bound to the tunnel interface (a rule without an interface, or one bound to a public interface such as <code>eth0</code>, fails) (a <code>public</code> service you declared fails this check by design)</td>
+<td>ufw filters IPv6</td>
+<td><code>/etc/default/ufw</code> contains <code>IPV6=yes</code> (UFW ignores IPv6 otherwise)</td>
+</tr>
+<tr>
+<td>no unexpected public allow rules</td>
+<td>No allow-in rule other than the WireGuard port and your declared public services is bound to anything but the tunnel interface (a rule without an interface, or one bound to a public interface such as <code>eth0</code>, fails). Rules you added yourself are included: that is the point</td>
 </tr>
 <tr>
 <td>WireGuard port allowed</td>
-<td>The WireGuard UDP port is allowed</td>
+<td>With the tunnel: the WireGuard UDP port is allowed</td>
 </tr>
 <tr>
 <td>SSH allowed on tunnel interface only</td>
-<td>A <code>22/tcp on &lt;tunnel interface&gt;</code> rule exists</td>
+<td>With the tunnel: a <code>22/tcp on &lt;tunnel interface&gt;</code> rule exists</td>
+</tr>
+<tr>
+<td>no stale tunnel rules</td>
+<td>With the tunnel: every allow rule on the tunnel interface is for SSH, the Netdata port (when enabled) or a declared tunnel-only service</td>
+</tr>
+<tr>
+<td>SSH is rate limited (no tunnel)</td>
+<td>Without the tunnel: a <code>22/tcp LIMIT</code> rule exists</td>
 </tr>
 </tbody>
 </table>
@@ -2554,11 +2693,11 @@
 <tbody>
 <tr>
 <td>only expected public listeners</td>
-<td>The only sockets that are neither loopback, link-local nor on the tunnel network are <code>tcp:22</code> and the WireGuard UDP port (a <code>public</code> service you declared fails this check by design)</td>
+<td>The only sockets that are neither loopback, link-local nor on the tunnel network are <code>tcp:22</code>, the WireGuard UDP port (with the tunnel), your declared public services and <code>secure_vps_extra_public_listeners</code></td>
 </tr>
 </tbody>
 </table>
-<h2 id="wireguard">WireGuard<a class="headerlink" href="#wireguard" title="Permanent link">&para;</a></h2>
+<h2 id="wireguard-only-with-the-tunnel">WireGuard (only with the tunnel)<a class="headerlink" href="#wireguard-only-with-the-tunnel" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -2649,24 +2788,20 @@
 <td><code>ssh.socket</code> or <code>ssh.service</code> is active (images differ in which one they use)</td>
 </tr>
 <tr>
-<td><code>ufw</code> active</td>
+<td><code>ufw</code> active, <code>auditd</code> active</td>
 <td>The unit is active</td>
 </tr>
 <tr>
-<td><code>fail2ban</code> active</td>
-<td>The unit is active</td>
+<td><code>fail2ban</code> active, <code>chrony</code> active, <code>unattended-upgrades</code> active</td>
+<td>The unit is active (skipped when <code>base_packages_install</code> is off)</td>
 </tr>
 <tr>
-<td><code>auditd</code> active</td>
-<td>The unit is active</td>
+<td>sysstat-collect.timer active</td>
+<td>The resource-history timer runs</td>
 </tr>
 <tr>
-<td><code>chrony</code> active</td>
-<td>The unit is active</td>
-</tr>
-<tr>
-<td><code>unattended-upgrades</code> active</td>
-<td>The unit is active</td>
+<td>sysstat-collect.service not failed</td>
+<td>The last resource sample did not fail</td>
 </tr>
 <tr>
 <td>audit rules loaded</td>
@@ -2674,12 +2809,12 @@
 </tr>
 <tr>
 <td>fail2ban ignores tunnel network</td>
-<td>The <code>sshd</code> jail's ignore list contains the tunnel network prefix</td>
+<td>With the tunnel: the <code>sshd</code> jail's ignore list contains the tunnel network prefix</td>
 </tr>
 </tbody>
 </table>
 <h2 id="monitoring-only-when-expected">Monitoring (only when expected)<a class="headerlink" href="#monitoring-only-when-expected" title="Permanent link">&para;</a></h2>
-<p>One check per component in <code>monitoring_agent_components</code>, then the secret file:</p>
+<p>One check per component in <code>monitoring_agent_components</code>, then the secret files:</p>
 <table>
 <thead>
 <tr>
@@ -2693,7 +2828,7 @@
 <td>The watcher is running (freeze only if that component is selected)</td>
 </tr>
 <tr>
-<td><code>vpsmon-digest.timer</code> active, <code>vpsmon-heartbeat.timer</code> active</td>
+<td><code>vpsmon-digest.timer</code>, <code>vpsmon-heartbeat.timer</code>, <code>vpsmon-health.timer</code> active</td>
 <td>The timer is active</td>
 </tr>
 <tr>
@@ -2702,7 +2837,11 @@
 </tr>
 <tr>
 <td>webhook file permissions</td>
-<td><code>/etc/vpsmon/webhooks.env</code> is mode <code>600</code>, <code>root:root</code></td>
+<td>If <code>/etc/vpsmon/webhooks.env</code> exists: mode <code>600</code>, <code>root:root</code></td>
+</tr>
+<tr>
+<td>heartbeat URL file permissions</td>
+<td>If the heartbeat component is selected and <code>/etc/vpsmon/heartbeat.url</code> exists: mode <code>600</code>, <code>root:root</code></td>
 </tr>
 </tbody>
 </table>
@@ -2736,7 +2875,7 @@
 <tbody>
 <tr>
 <td>no unexpected setuid binaries</td>
-<td>A scan of the root filesystem finds no setuid file outside a list of standard system tools. A stock image can ship an extra one (for example <code>/usr/bin/ntfs-3g</code>); remove the package if you do not use it (<code>apt-get purge ntfs-3g</code>), then run the verification again</td>
+<td>A scan of the root filesystem finds no setuid file outside a list of standard system tools. The baseline already removes the setuid bit from <code>/usr/bin/ntfs-3g</code>, which some stock images ship (<code>base_packages_setuid_removed</code>). For another file: remove its package if you do not use it, or add it to that list, then run the verification again</td>
 </tr>
 <tr>
 <td>secret directories not group/world readable</td>
@@ -2744,12 +2883,15 @@
 </tr>
 </tbody>
 </table>
+<h2 id="what-a-pass-does-and-does-not-prove">What a pass does and does not prove<a class="headerlink" href="#what-a-pass-does-and-does-not-prove" title="Permanent link">&para;</a></h2>
+<p>A <code>PASS</code> means the configuration and the state the script looks at are what the baseline expects. It does not prove the tunnel carries traffic (only that the interface and a peer exist), that a firewall behaves as intended from outside (test that from another machine), or that the host has not been compromised. The access cutover is the one proof that is not a configuration check: it needs you to connect through the tunnel yourself.</p>
 <h2 id="reading-the-output">Reading the output<a class="headerlink" href="#reading-the-output" title="Permanent link">&para;</a></h2>
-<p><code>text
-== Firewall (UFW)
+<div class="highlight"><pre><span></span><code>== Firewall (UFW)
 PASS  ufw active
-FAIL  no public allow rules except WireGuard  (&lt;what was found&gt;)
-RESULT: 54 passed, 1 failed</code></p>
+FAIL  no unexpected public allow rules  (&lt;what was found&gt;)
+SKIP  agent account not enabled
+RESULT: 57 passed, 1 failed
+</code></pre></div>
 <p>The <code>RESULT</code> line is the last line; the exit code is <code>0</code> for no failures and <code>1</code> otherwise. The playbook shows only the <code>FAIL</code> and <code>RESULT</code> lines; run the script by hand to see everything.</p>
 <h2 id="output-when-run-by-the-playbook">Output when run by the playbook<a class="headerlink" href="#output-when-run-by-the-playbook" title="Permanent link">&para;</a></h2>
 <p>When the <code>verify_baseline</code> role runs the script, failure details are withheld (the line reads "details withheld") so that task output and logs never carry account names, ports or listeners. Run <code>/usr/local/lib/secure-vps/verify-baseline.sh</code> by hand on the server, as root, for the full output. The behaviour follows <code>secure_vps_no_log</code>.</p>

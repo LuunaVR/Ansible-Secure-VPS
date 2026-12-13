@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1754,6 +1756,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2138,15 +2194,17 @@
 <p>After the first run, prove that the host matches the baseline, reboot, and prove it again. A baseline that only holds until the next reboot is not a baseline.</p>
 <h2 id="run-the-verification">Run the verification<a class="headerlink" href="#run-the-verification" title="Permanent link">&para;</a></h2>
 <p>The verification is a playbook that copies one read-only script to the host, runs it as root and fails when a check fails. It changes nothing except placing the script.</p>
-<p><code>bash
-cd /opt/secure-vps
-export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <p>Pass the same variables file you used for the baseline: it tells the checks your account names, tunnel subnet and which optional features (encrypted DNS, Netdata, monitoring) to expect.</p>
-<p>The play prints only the failing checks and a final line such as <code>RESULT: N passed, 0 failed</code>. When a check fails, the play fails and the failed task shows the script output.</p>
+<p>The play prints only the failing checks, the checks that were skipped on purpose (<code>SKIP</code>) and a final line such as <code>RESULT: N passed, 0 failed</code>. When a check fails, the play fails and the failed task shows the script output.</p>
+<p>Expectations follow what you enabled: the <code>agent</code> account, the tunnel, encrypted DNS, Netdata and each monitoring component are only checked when they are on, services you declared in <code>secure_vps_services</code> are expected rather than reported, and Discord webhooks or a heartbeat URL you have not configured yet are skipped, not failed.</p>
 <p>To see every <code>PASS</code> line, run the script by hand with the same values as environment variables. The defaults are the generic ones (<code>admin</code>, <code>agent</code>, tunnel prefix <code>10.0.0.</code>):</p>
-<p><code>bash
-sudo env VERIFY_TUNNEL_PREFIX=10.0.0. bash /usr/local/lib/secure-vps/verify-baseline.sh</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>env<span class="w"> </span><span class="nv">VERIFY_TUNNEL_PREFIX</span><span class="o">=</span><span class="m">10</span>.0.0.<span class="w"> </span>bash<span class="w"> </span>/usr/local/lib/secure-vps/verify-baseline.sh
+</code></pre></div>
 <p>Save the output before and after a change and compare. The meaning of every check is in <a href="../../reference/verification-checks/">Verification checks</a>.</p>
 <h2 id="common-failures-on-a-first-run">Common failures on a first run<a class="headerlink" href="#common-failures-on-a-first-run" title="Permanent link">&para;</a></h2>
 <table>
@@ -2158,12 +2216,24 @@ sudo env VERIFY_TUNNEL_PREFIX=10.0.0. bash /usr/local/lib/secure-vps/verify-base
 </thead>
 <tbody>
 <tr>
-<td><code>no public allow rules except WireGuard</code></td>
-<td>A public SSH rule still exists; delete it (see <a href="../first-run/">First run</a>, step 6).</td>
+<td><code>access cutover confirmed</code></td>
+<td>You have not run <code>sudo secure-vps-access confirm</code> yet; see <a href="../first-run/">First run</a>, step 4.</td>
+</tr>
+<tr>
+<td><code>no unexpected public allow rules</code></td>
+<td>A firewall rule you or your provider's image created still allows a port from anywhere (for example an old <code>ufw allow 22/tcp</code>). Delete it, or declare the port in <code>secure_vps_services</code> if it is a service you run on purpose.</td>
+</tr>
+<tr>
+<td><code>no stale tunnel rules</code></td>
+<td>A rule on the tunnel interface for a port that nothing declares any more. The baseline removes its own obsolete rules; one you added yourself stays until you delete it.</td>
 </tr>
 <tr>
 <td><code>fail2ban active</code>, <code>chrony active</code>, <code>unattended-upgrades active</code></td>
-<td>The package is not installed or not running; see <a href="../prerequisites/">Prerequisites</a>.</td>
+<td>The service stopped, or <code>base_packages_install</code> is off and the package is missing.</td>
+</tr>
+<tr>
+<td><code>admin has a password for sudo</code></td>
+<td>The cutover has not been confirmed yet: <code>sudo secure-vps-access confirm</code> asks you to choose the administrator password.</td>
 </tr>
 <tr>
 <td><code>at least one peer</code></td>
@@ -2171,7 +2241,7 @@ sudo env VERIFY_TUNNEL_PREFIX=10.0.0. bash /usr/local/lib/secure-vps/verify-base
 </tr>
 <tr>
 <td><code>agent key file present</code></td>
-<td>Agent access is switched off, or <code>accounts_agent_pubkey</code> is empty.</td>
+<td>Only checked when <code>accounts_agent_enabled</code> is on: agent access is switched off, or <code>accounts_agent_pubkey</code> is empty.</td>
 </tr>
 <tr>
 <td>Monitoring checks</td>
@@ -2179,19 +2249,20 @@ sudo env VERIFY_TUNNEL_PREFIX=10.0.0. bash /usr/local/lib/secure-vps/verify-base
 </tr>
 </tbody>
 </table>
-<p>To only report failures without failing the play, add <code>-e verify_baseline_fail_on_failure=false</code>.</p>
-<blockquote>
-<p><strong>Note:</strong> The verification knows about the baseline: SSH and WireGuard as the only public listeners. A service you declare as public in <code>secure_vps_services</code> is reported by two checks (<code>no public allow rules except WireGuard</code> and <code>only expected public listeners</code>). That is expected; make sure the only failures are the ports you declared on purpose. See <a href="../../how-to/add-a-service/">Add a service</a>.</p>
-</blockquote>
+<p><code>-e verify_baseline_fail_on_failure=false</code> only collects a report instead of failing the play. It is for a host you are still setting up; it is not a fix for a valid configuration, and a failure you silence this way is still a failure.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Services you declare in <code>secure_vps_services</code> are known to the verification: a <code>public</code> one is expected (its firewall rule and its listener are not reported), a <code>tunnel-only</code> one must stay on the tunnel. Anything else that is public is reported. See <a href="../../how-to/add-a-service/">Add a service</a>.</p>
+</div>
 <h2 id="reboot-and-verify-again">Reboot and verify again<a class="headerlink" href="#reboot-and-verify-again" title="Permanent link">&para;</a></h2>
-<p><code>bash
-sudo reboot</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>reboot
+</code></pre></div>
 <p>Wait for the server, reconnect through the tunnel (it comes back by itself because <code>wg-quick@wg0</code> is enabled at boot), and run the verification again:</p>
-<p><code>bash
-sudo -i
-cd /opt/secure-vps
-export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <p>Both runs should pass. If the reboot breaks something, the check that fails tells you which layer did not come back on its own; fix it in the variables or the roles, never only by hand.</p>
 <p>If you enabled the monitoring boot notice, the system channel shows <strong>Server Started</strong> and the uptime channel shows <strong>Back Online</strong> after the reboot (see <a href="../../reference/notifications/">Notifications</a>).</p>
 <p>Next: <a href="../next-steps/">Next steps</a>.</p>

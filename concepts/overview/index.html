@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1776,6 +1778,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2179,11 +2235,11 @@
 
 
 <h1 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h1>
-<p><code>luunavr.secure_vps</code> is an Ansible collection that turns a fresh Linux VPS into a hardened, monitored and verifiable host. It is a baseline: it knows nothing about what you will run on the server. A game server, a website or a database all sit on top of it and only tell the firewall which ports they need (see <a href="../services-and-ports/">Services and Ports</a>).</p>
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../assets/diagrams/overview-dark.png">
-  <img src="../../assets/diagrams/overview-light.png" alt="Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to SSH access. The Secure VPS Baseline hardens SSH, configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels. Your workload declares its ports to the server firewall. You can also log in to the provider console, which gives recovery access to the server.">
-</picture></p>
+<p><code>luunavr.secure_vps</code> is an Ansible collection that turns a fresh Linux VPS into a hardened, monitored and verifiable host. It is a baseline: it knows nothing about what you will run on the server. A website, a service or a database all sit on top of it and only tell the firewall which ports they need (see <a href="../services-and-ports/">Services and Ports</a>).</p>
+<div class="diagram">
+<p><a class="diagram-light" href="../../assets/diagrams/overview-light.png"><img alt="Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to key-only SSH. On the server, the Secure VPS Baseline configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels." src="../../assets/diagrams/overview-light.png" /></a>
+<a aria-hidden="true" class="diagram-dark" href="../../assets/diagrams/overview-dark.png" tabindex="-1"><img alt="" src="../../assets/diagrams/overview-dark.png" /></a></p>
+</div>
 <h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h2>
 <p>The collection is made of small roles. Each one does one job and can be applied on its own.</p>
 <table>
@@ -2196,14 +2252,19 @@
 </thead>
 <tbody>
 <tr>
+<td>Checks</td>
+<td><code>preflight</code>, <code>base_packages</code></td>
+<td>Inputs and host checked before any change; fail2ban, chrony and unattended-upgrades installed</td>
+</tr>
+<tr>
 <td>Access</td>
-<td><code>accounts</code>, <code>ssh_hardening</code>, <code>su_restriction</code>, <code>wireguard_bootstrap</code></td>
-<td>Key-only SSH, separate administrator and automation accounts, <code>su</code> limited to one group, a private WireGuard administration network</td>
+<td><code>access_cutover</code>, <code>accounts</code>, <code>ssh_hardening</code>, <code>su_restriction</code>, <code>wireguard_bootstrap</code></td>
+<td>Key-only SSH, a staged cutover with automatic rollback, an administrator account (and an optional automation account), <code>su</code> limited to one group, a private WireGuard administration network</td>
 </tr>
 <tr>
 <td>Network</td>
 <td><code>ufw_baseline</code>, <code>fail2ban_ignore</code>, <code>dns_dot</code></td>
-<td>Default-deny firewall, SSH reachable only through the tunnel, encrypted and validated DNS, no ban of the administrator network</td>
+<td>Default-deny firewall that owns its rules, SSH reachable only through the tunnel (rate limited without one), encrypted and validated DNS, no ban of the administrator network</td>
 </tr>
 <tr>
 <td>Host</td>
@@ -2213,27 +2274,27 @@
 <tr>
 <td>Monitoring</td>
 <td><code>monitoring_agent</code>, <code>monitoring_netdata</code></td>
-<td>Discord notifications, security watcher, daily digest, external heartbeat, optional local-only dashboard</td>
+<td>Optional Discord notifications, security watcher, daily digest, external heartbeat, health check, optional local-only dashboard</td>
 </tr>
 <tr>
 <td>Verification</td>
 <td><code>verify_baseline</code></td>
-<td>About 56 read-only checks that report PASS or FAIL</td>
+<td>About 60 read-only checks that report PASS, FAIL or SKIP</td>
 </tr>
 </tbody>
 </table>
 <p>Three playbooks tie the roles together:</p>
 <ul>
-<li><code>luunavr.secure_vps.baseline</code> applies access, network and host hardening. Order matters: accounts first (groups and keys), firewall last.</li>
+<li><code>luunavr.secure_vps.baseline</code> checks the inputs, then applies access, network and host hardening. Order matters: inputs first, the cutover tool before the SSH hardening, accounts (groups and keys) before it, firewall last.</li>
 <li><code>luunavr.secure_vps.monitoring</code> installs the monitoring agent and, optionally, Netdata.</li>
 <li><code>luunavr.secure_vps.verify</code> runs the read-only checks and fails when one check fails.</li>
 </ul>
 <p>Every variable is described in the generated <a href="../../reference/variables/">variables reference</a>; the roles are listed in the <a href="../../reference/roles/">roles reference</a>.</p>
 <h2 id="design-principles">Design principles<a class="headerlink" href="#design-principles" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Administration through a tunnel only.</strong> The single public service is the WireGuard UDP port. See <a href="../access-model/">Access Model</a>.</li>
+<li><strong>Administration through a tunnel only.</strong> The single public service is the WireGuard UDP port (or, without a tunnel, rate-limited key-only SSH). See <a href="../access-model/">Access Model</a>.</li>
 <li><strong>Layers that assume the previous one failed.</strong> See <a href="../security-layers/">Security Layers</a>.</li>
-<li><strong>Idempotent and additive.</strong> Roles converge to the same state on every run and never remove things they do not own. The firewall role only adds rules.</li>
+<li><strong>Idempotent and ownership-aware.</strong> Roles converge to the same state on every run and never remove things they do not own. The firewall role removes only rules it added itself (marked <code>secure-vps:</code>) and only when they are no longer wanted; rules it does not know about are kept and, when they allow access from anywhere, reported.</li>
 <li><strong>Verified, not assumed.</strong> The verification playbook checks the effective configuration of the host (for example the values sshd actually uses), not only the files.</li>
 <li><strong>Quiet, trustworthy alerts.</strong> One message per event, severity shown by colour, cooldowns and recovery messages. See <a href="../monitoring/">Monitoring</a>.</li>
 <li><strong>No secrets in the repository.</strong> See <a href="../secrets-and-privacy/">Secrets and Privacy</a>.</li>

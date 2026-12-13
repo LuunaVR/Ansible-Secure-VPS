@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -668,10 +670,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-undo-the-ssh-drop-in-safely" class="md-nav__link">
+  <a href="#2-undo-the-ssh-hardening-safely" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        2. Undo the SSH drop-in safely
+        2. Undo the SSH hardening safely
       </span>
     </span>
   </a>
@@ -1815,6 +1817,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2194,10 +2250,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-undo-the-ssh-drop-in-safely" class="md-nav__link">
+  <a href="#2-undo-the-ssh-hardening-safely" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        2. Undo the SSH drop-in safely
+        2. Undo the SSH hardening safely
       </span>
     </span>
   </a>
@@ -2262,16 +2318,18 @@
 <ul>
 <li>Is the tunnel active on your device and does it show a recent handshake? See <a href="../connect-through-the-tunnel/">Connect through the tunnel</a>. Many "lockouts" are a tunnel that is not up.</li>
 <li>Did you change <code>accounts_key_from</code>, the keys or the login group recently?</li>
+<li>Are you in the middle of a first run? The access cutover keeps public SSH open until you confirm, and restores the previous SSH configuration by itself if you do not. Run <code>sudo secure-vps-access status</code> from any session that still works, or from the console. See <a href="../../getting-started/first-run/">First run</a>.</li>
 <li>Can you still reach your provider's panel? If not, use the provider's own account recovery first.</li>
 </ul>
 <h2 id="1-use-the-provider-console">1. Use the provider console<a class="headerlink" href="#1-use-the-provider-console" title="Permanent link">&para;</a></h2>
 <p>Open the provider's web console (graphical or text) for the server. Log in as the administrator with the sudo password and become root:</p>
-<p><code>bash
-sudo -i</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+</code></pre></div>
 <p>The console is not affected by the SSH settings. The root account has no usable SSH access (that is intended), and whether root can log in at the console depends on whether a root password exists on your image; the administrator account always works if you set its password.</p>
-<blockquote>
-<p><strong>Note:</strong> Browser consoles can mangle shifted characters when text is pasted or typed by automation. Type by hand, and avoid exotic symbols in the console password.</p>
-</blockquote>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Browser consoles can mangle shifted characters when text is pasted or typed by automation. Type by hand, and avoid exotic symbols in the console password.</p>
+</div>
 <h3 id="find-the-cause-from-the-console">Find the cause from the console<a class="headerlink" href="#find-the-cause-from-the-console" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2319,21 +2377,26 @@ sudo -i</code></p>
 <li><strong>Firewall problem.</strong> <code>ufw status numbered</code>, then add the rule you need (for example <code>ufw allow in on wg0 to any port 22 proto tcp</code>). Only as a last resort <code>ufw disable</code>, fix the rules, then <code>ufw enable</code> straight away; while UFW is off, everything listening is exposed.</li>
 <li><strong>SSH configuration problem.</strong> See the next section.</li>
 </ul>
-<h2 id="2-undo-the-ssh-drop-in-safely">2. Undo the SSH drop-in safely<a class="headerlink" href="#2-undo-the-ssh-drop-in-safely" title="Permanent link">&para;</a></h2>
+<h2 id="2-undo-the-ssh-hardening-safely">2. Undo the SSH hardening safely<a class="headerlink" href="#2-undo-the-ssh-hardening-safely" title="Permanent link">&para;</a></h2>
+<p>The quickest way back, from the console, is the tool the cutover installed. It restores the SSH configuration that was in place before the baseline changed it, checks it with <code>sshd -t</code>, reloads sshd and never touches the firewall:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>rollback
+</code></pre></div>
+<p>It works while the rollback point is recorded (the first run, or the next time the hardening changes). If it says there is no rollback point, or you want to do it by hand, use the steps below.</p>
 <p>The SSH hardening lives in one file, <code>/etc/ssh/sshd_config.d/00-hardening.conf</code>. Prefer fixing the one line that is wrong. If you need to take the whole file out of the picture, move it aside rather than deleting it, so you can put it back.</p>
-<p><code>bash
-cd /etc/ssh/sshd_config.d
-mv 00-hardening.conf 00-hardening.conf.off
-sshd -t &amp;&amp; systemctl reload ssh</code></p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/etc/ssh/sshd_config.d
+mv<span class="w"> </span><span class="m">00</span>-hardening.conf<span class="w"> </span><span class="m">00</span>-hardening.conf.off
+sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>ssh
+</code></pre></div>
 <p>sshd reads only files ending in <code>.conf</code>, so the renamed file is ignored. Always run <code>sshd -t</code> first: a reload with a broken configuration would leave sshd as it was, but a restart could leave it down.</p>
-<blockquote>
-<p><strong>Note:</strong> Without the drop-in, the distribution and provider defaults apply again. Those may allow password login or root login (cloud-init often ships one such file). Keep the window short, use it only to get a key or a group fixed, and restore the drop-in at once.</p>
-</blockquote>
+<div class="admonition warning">
+<p class="admonition-title">Without the drop-in, the provider's defaults apply again</p>
+<p>Those may allow password login or root login (cloud-init often ships one such file). Keep the window short, use it only to get a key or a group fixed, and restore the drop-in at once.</p>
+</div>
 <p>Restore:</p>
-<p><code>bash
-cd /etc/ssh/sshd_config.d
-mv 00-hardening.conf.off 00-hardening.conf
-sshd -t &amp;&amp; systemctl reload ssh</code></p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/etc/ssh/sshd_config.d
+mv<span class="w"> </span><span class="m">00</span>-hardening.conf.off<span class="w"> </span><span class="m">00</span>-hardening.conf
+sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>ssh
+</code></pre></div>
 <p>Then make the repair permanent where it belongs, in your variables, and run the baseline again. The baseline rewrites the drop-in from its template, so a hand edit that is not in the variables is overwritten.</p>
 <h2 id="3-provider-rescue-mode">3. Provider rescue mode<a class="headerlink" href="#3-provider-rescue-mode" title="Permanent link">&para;</a></h2>
 <p>If the console does not work either (for example the root filesystem will not boot or the console is unusable), use the provider's <strong>rescue mode</strong>:</p>
@@ -2342,9 +2405,9 @@ sshd -t &amp;&amp; systemctl reload ssh</code></p>
 <li>Boot the server into rescue mode and log in as the provider describes.</li>
 <li>Find and mount the server's disk. The device name depends on your provider:</li>
 </ol>
-<p><code>bash
-   lsblk
-   mount &lt;root-partition&gt; /mnt</code></p>
+<div class="highlight"><pre><span></span><code>lsblk
+mount<span class="w"> </span>&lt;root-partition&gt;<span class="w"> </span>/mnt
+</code></pre></div>
 <ol>
 <li>Edit files under <code>/mnt</code>, for example <code>/mnt/etc/ssh/sshd_config.d/00-hardening.conf</code> or <code>/mnt/etc/ssh/authorized_keys/admin</code>. Keep ownership and modes as they were (root-owned).</li>
 <li>Unmount, turn rescue mode off in the panel and boot normally.</li>

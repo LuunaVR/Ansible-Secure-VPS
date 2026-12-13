@@ -52,6 +52,8 @@
       
     
     
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1804,6 +1806,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0013-staged-access-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0013 Staged Access Cutover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/0014-firewall-rule-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0014 Firewall Rule Ownership
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2244,15 +2300,16 @@
 <li>For each channel open <strong>Channel settings</strong>, <strong>Integrations</strong>, <strong>Webhooks</strong>, create a webhook, give it a clear name (the message shows the webhook's own name and avatar), and copy its URL.</li>
 <li>Put the four URLs in the controller-side file named by <code>monitoring_agent_webhooks_file</code>:</li>
 </ol>
-<p><code>text
-   VPS_UPTIME=https://example.com/webhook/uptime
-   VPS_SYSTEM=https://example.com/webhook/system
-   VPS_SECURITY=https://example.com/webhook/security
-   VPS_DIGEST=https://example.com/webhook/digest</code></p>
+<div class="highlight"><pre><span></span><code>VPS_UPTIME=https://example.com/webhook/uptime
+VPS_SYSTEM=https://example.com/webhook/system
+VPS_SECURITY=https://example.com/webhook/security
+VPS_DIGEST=https://example.com/webhook/digest
+</code></pre></div>
 <p>Use your real URLs instead of these placeholders. The file must be mode <code>0600</code>, outside any repository.</p>
-<blockquote>
-<p><strong>Note:</strong> A webhook URL is a secret: anyone who has it can post to your channel. Never put it on a command line or in a tracked file.</p>
-</blockquote>
+<div class="admonition warning">
+<p class="admonition-title">A webhook URL is a secret</p>
+<p>Anyone who has it can post to your channel. Never put it on a command line or in a tracked file.</p>
+</div>
 <h3 id="create-a-heartbeat-check">Create a heartbeat check<a class="headerlink" href="#create-a-heartbeat-check" title="Permanent link">&para;</a></h3>
 <p>If the server is completely down, nothing on it can send a message. The heartbeat covers that: the server requests a URL every minute, and an external service alerts you when the requests stop. No port is opened.</p>
 <ol>
@@ -2260,27 +2317,28 @@
 <li>Connect the check to your <strong>uptime</strong> channel through the service's own Discord integration. The silence alert comes from the external service, not from the server.</li>
 <li>Copy the check's ping URL and put it, and nothing else, in the file named by <code>monitoring_agent_heartbeat_url_file</code>. It must start with <code>https://</code>:</li>
 </ol>
-<p><code>text
-   https://example.com/ping/your-check-id</code></p>
+<div class="highlight"><pre><span></span><code>https://example.com/ping/your-check-id
+</code></pre></div>
 <p>The heartbeat timer (<code>vpsmon-heartbeat.timer</code>) does nothing until that file exists on the host.</p>
 <h3 id="apply-the-monitoring-playbook">Apply the monitoring playbook<a class="headerlink" href="#apply-the-monitoring-playbook" title="Permanent link">&para;</a></h3>
 <p>Make sure the monitoring settings from <a href="../configure/">Configure</a> are in your variables, then:</p>
-<p><code>bash
-cd /opt/secure-vps
-export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml --check
-ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+<span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
 <p>Then send a labelled test message to every channel:</p>
-<p><code>bash
-sudo vpsmon-notify test</code></p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>vpsmon-notify<span class="w"> </span><span class="nb">test</span>
+</code></pre></div>
 <p>Each channel should show a purple <strong>Test Message</strong>. A <code>401</code> or <code>404</code> in the error means the webhook is wrong, deleted or regenerated. More in <a href="../../how-to/operate-notifications/">Operate notifications</a>.</p>
 <p>To also run local-only Netdata, set <code>secure_vps_netdata_enabled: true</code> and run the baseline (it opens port 19999 on the tunnel interface only) and then the monitoring playbook. The dashboard is at <code>http://10.0.0.1:19999</code> through the tunnel.</p>
 <p>Finally, verify the monitoring layer with <code>verify_baseline_expect_monitoring: true</code> in your variables (see <a href="../verify-and-reboot/">Verify and reboot</a>).</p>
 <h2 id="2-add-your-workload">2. Add your workload<a class="headerlink" href="#2-add-your-workload" title="Permanent link">&para;</a></h2>
 <p>The baseline is workload-agnostic. You declare what your host runs in <code>secure_vps_services</code>; each entry gets a firewall rule and becomes an expected listener for the security watcher:</p>
-<p><code>yaml
-secure_vps_services:
-  - {id: web, protocol: tcp, port: 443, exposure: public}</code></p>
+<div class="highlight"><pre><span></span><code><span class="nt">secure_vps_services</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">web</span><span class="p p-Indicator">,</span><span class="nt"> protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">tcp</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">,</span><span class="nt"> exposure</span><span class="p">:</span><span class="w"> </span><span class="nv">public</span><span class="p p-Indicator">}</span>
+</code></pre></div>
 <p>Then run the baseline and the monitoring playbook again. The full procedure, including how to bind services so the watcher is not surprised, is in <a href="../../how-to/add-a-service/">Add a service</a>.</p>
 <h2 id="3-plan-your-updates">3. Plan your updates<a class="headerlink" href="#3-plan-your-updates" title="Permanent link">&para;</a></h2>
 <p>You stay on the pinned commit until you decide to move. To update, change the <code>version</code> in <code>requirements.yml</code> to the commit of a newer release, reinstall, preview with <code>--check</code>, apply, and verify. The steps, including taking a snapshot first, are in <a href="../../how-to/keep-the-baseline-up-to-date/">Keep the baseline up to date</a>.</p>
