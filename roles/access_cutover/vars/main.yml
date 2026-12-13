@@ -1,0 +1,4 @@
+---
+# Internal mapping (not a user setting): the access mode a confirmation is valid for, and where the confirmation is recorded.
+access_cutover__mode: "{{ 'tunnel' if secure_vps_wireguard_manage | bool else 'public' }}"
+access_cutover__marker: "{{ secure_vps_access_state_dir }}/access-confirmed"

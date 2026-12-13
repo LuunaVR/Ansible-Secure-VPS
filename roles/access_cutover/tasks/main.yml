@@ -1,0 +1,96 @@
+---
+- name: Directories for the access cutover state (root only)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ secure_vps_access_state_dir }}"
+    - "{{ secure_vps_access_state_dir }}/rollback"
+
+- name: Access cutover tool
+  diff: false  # the rendered file holds environment-specific values (account name, tunnel network, key restriction)
+  ansible.builtin.template:
+    src: secure-vps-access.j2
+    dest: /usr/local/sbin/secure-vps-access
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Rollback units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - secure-vps-access-rollback.service
+    - secure-vps-access-rollback.timer
+  notify: Reload systemd for the access cutover
+
+- name: Is a confirmation recorded?
+  ansible.builtin.stat:
+    path: "{{ access_cutover__marker }}"
+  register: access_cutover__marker_stat
+
+- name: Recorded confirmation
+  ansible.builtin.slurp:
+    src: "{{ access_cutover__marker }}"
+  register: access_cutover__marker_content
+  when: access_cutover__marker_stat.stat.exists
+
+- name: Forget a confirmation that was given for the other access mode (switching between the tunnel and public SSH needs a new check)
+  ansible.builtin.file:
+    path: "{{ access_cutover__marker }}"
+    state: absent
+  when:
+    - access_cutover__marker_stat.stat.exists
+    - ('mode=' ~ access_cutover__mode) not in (access_cutover__marker_content.content | b64decode).split('\n')
+
+- name: Is a rollback armed? (a host that is still waiting for its confirmation is never adopted as confirmed)
+  ansible.builtin.stat:
+    path: "{{ secure_vps_access_state_dir }}/rollback/deadline"
+  register: access_cutover__armed
+
+- name: Was this host set up by an earlier run? (administrator key file and SSH hardening in place)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: access_cutover__earlier
+  loop:
+    - "{{ accounts_key_dir }}/{{ secure_vps_admin_user }}"
+    - /etc/ssh/sshd_config.d/00-hardening.conf
+
+- name: Is the firewall tool installed?
+  ansible.builtin.stat:
+    path: /usr/sbin/ufw
+  register: access_cutover__ufw_binary
+
+- name: Current firewall status
+  ansible.builtin.command: /usr/sbin/ufw status
+  register: access_cutover__ufw
+  changed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
+  when: access_cutover__ufw_binary.stat.exists
+
+- name: Adopt a host that already completed a cutover (an earlier run closed public SSH, or no tunnel is used and the hardening is in place)
+  vars:
+    access_cutover__ssh_public: "{{ (access_cutover__ufw.stdout | default('')) is search('(?m)^(22(/tcp)?|OpenSSH)( +[(]v6[)])? +(ALLOW|LIMIT)') }}"
+    access_cutover__fw_active: "{{ 'Status: active' in (access_cutover__ufw.stdout | default('')) }}"
+  ansible.builtin.copy:
+    dest: "{{ access_cutover__marker }}"
+    content: "mode={{ access_cutover__mode }}\nconfirmed=adopted\n"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - not (access_cutover__marker_stat.stat.exists and ('mode=' ~ access_cutover__mode) in (access_cutover__marker_content.content | default('') | b64decode).split('\n'))
+    - not access_cutover__armed.stat.exists
+    - access_cutover__earlier.results | map(attribute='stat') | map(attribute='exists') | min
+    - not (secure_vps_wireguard_manage | bool) or (access_cutover__fw_active | bool and not (access_cutover__ssh_public | bool))
+
+- name: Flush handlers so the rollback units are known before anything arms them
+  ansible.builtin.meta: flush_handlers

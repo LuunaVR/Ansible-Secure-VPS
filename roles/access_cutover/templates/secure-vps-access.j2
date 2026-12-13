@@ -1,0 +1,253 @@
+#!/bin/bash
+# secure-vps-access: staged access cutover for the secured baseline.
+#   secure-vps-access status     show where the cutover stands, and the server's WireGuard public key for your devices
+#   secure-vps-access confirm    run it with sudo, from your own SSH session through the tunnel. It proves the new access path works, asks you to
+#                                choose the administrator's password if there is none yet, then removes the temporary public SSH rule, applies the
+#                                key source restriction and cancels the automatic rollback
+#   secure-vps-access rollback   put back the SSH configuration that was in place before the baseline changed it (never touches the firewall)
+# Internal (used by the baseline and by the rollback timer): arm, disarm, tick.
+set -u
+
+ADMIN='{{ secure_vps_admin_user }}'
+AGENT='{{ accounts_agent_user }}'
+AGENT_ENABLED='{{ "yes" if accounts_agent_enabled | bool else "no" }}'
+KEYDIR='{{ accounts_key_dir }}'
+KEYFROM='{{ accounts_key_from }}'
+TUNNEL='{{ "yes" if secure_vps_wireguard_manage | bool else "no" }}'
+SUBNET='{{ secure_vps_tunnel_subnet }}'
+SSH_UNIT='{{ ssh_hardening_service }}'
+MINUTES={{ access_cutover_confirm_minutes | int }}
+STATE=${SECURE_VPS_STATE_DIR:-'{{ secure_vps_access_state_dir }}'}
+DROPIN=${SECURE_VPS_DROPIN:-/etc/ssh/sshd_config.d/00-hardening.conf}
+MARK="$STATE/access-confirmed"
+BOOTSTRAP_SUDOERS=${SECURE_VPS_SUDOERS_DIR:-/etc/sudoers.d}/secure-vps-bootstrap
+WG_PUB=${SECURE_VPS_WG_PUB:-/etc/wireguard/{{ secure_vps_tunnel_iface }}.pub}
+ROLL="$STATE/rollback"
+DEADLINE="$ROLL/deadline"
+TRANSITIONAL="secure-vps: transitional ssh"
+MODE=public
+[ "$TUNNEL" = yes ] && MODE=tunnel
+
+die() { echo "secure-vps-access: $*" >&2; exit 1; }
+log() { logger -t secure-vps-access -- "$*" 2>/dev/null || true; }
+need_root() { [ "$(id -u)" -eq 0 ] || die "run it with sudo"; }
+notify() { command -v vpsmon-notify >/dev/null 2>&1 && vpsmon-notify send --channel security --severity "$1" --title "$2" --key access-cutover --cooldown 60 >/dev/null 2>&1 || true; }
+
+ip_in_subnet() {
+  python3 -c 'import ipaddress, sys
+try:
+    sys.exit(0 if ipaddress.ip_address(sys.argv[1]) in ipaddress.ip_network(sys.argv[2], strict=False) else 1)
+except ValueError:
+    sys.exit(2)' "$1" "$2"
+}
+
+# Does an OpenSSH from= address list (patterns, CIDR ranges, !negation) allow this address?
+from_allows() {
+  python3 -c 'import fnmatch, ipaddress, sys
+addr, patterns = sys.argv[1], sys.argv[2]
+allowed = False
+for p in [x for x in patterns.split(",") if x]:
+    negate = p.startswith("!")
+    p = p.lstrip("!")
+    try:
+        hit = ipaddress.ip_address(addr) in ipaddress.ip_network(p, strict=False)
+    except ValueError:
+        hit = fnmatch.fnmatchcase(addr, p)
+    if hit:
+        if negate:
+            sys.exit(1)
+        allowed = True
+sys.exit(0 if allowed else 1)' "$1" "$2"
+}
+
+REMOVED=0
+
+# The administrator account is created without a password, and sudo asks for one. Until the cutover is confirmed, a narrow sudo rule lets the
+# administrator run only this tool's confirm and status without a password, so the password can be chosen here, in the session that proves the access.
+admin_has_password() {
+  [ "$(passwd -S "$ADMIN" 2>/dev/null | awk '{ print $2 }')" = P ]
+}
+
+ensure_admin_password() {
+  admin_has_password && return 0
+  echo "The administrator account $ADMIN has no password yet, and sudo needs one from now on. Choose it now (it is not used for SSH)."
+  passwd "$ADMIN" || die "no password was set, so nothing was changed. Run the command again."
+  admin_has_password || die "the password was not set, so nothing was changed. Run the command again."
+}
+remove_transitional_rule() {
+  REMOVED=0
+  command -v ufw >/dev/null 2>&1 || return 0
+  ufw status 2>/dev/null | grep -q '^Status: active' || return 0
+  local n
+  for n in $(ufw status numbered 2>/dev/null | grep -F "$TRANSITIONAL" | sed -n 's/^\[ *\([0-9][0-9]*\)\].*/\1/p' | sort -rn); do
+    ufw --force delete "$n" >/dev/null 2>&1 && REMOVED=$((REMOVED + 1))
+  done
+}
+
+disarm() {
+  rm -f "$DEADLINE"
+  systemctl disable --now secure-vps-access-rollback.timer >/dev/null 2>&1 || true
+}
+
+arm() {
+  mkdir -p "$ROLL" && chmod 0700 "$ROLL"
+  echo $(( $(date +%s) + MINUTES * 60 )) > "$DEADLINE"
+  if ! systemctl enable --now secure-vps-access-rollback.timer >/dev/null 2>&1; then
+    # Never claim a rollback that nothing will run. Put the previous configuration back now (so that the next run sees a change and arms again)
+    # and fail, instead of leaving a deadline file that no timer honours and that stops every later run from arming.
+    rm -f "$DEADLINE"
+    log "the rollback timer could not be started: reverting the SSH hardening"
+    (rollback) || echo "secure-vps-access: the previous SSH configuration could not be restored automatically; run: sudo secure-vps-access rollback" >&2
+    die "the automatic rollback could not be armed (systemctl enable --now secure-vps-access-rollback.timer failed), so the SSH hardening was not left in place. Fix systemd, then run the baseline again"
+  fi
+  log "rollback armed for $MINUTES minutes"
+  echo "Access cutover pending: the SSH hardening reverts automatically in $MINUTES minutes unless you run: sudo secure-vps-access confirm"
+}
+
+rollback() {
+  if [ -f "$ROLL/00-hardening.conf.prev" ]; then
+    install -m 0644 -o root -g root "$ROLL/00-hardening.conf.prev" "$DROPIN" || die "could not restore the previous SSH configuration"
+  elif [ -f "$ROLL/00-hardening.conf.absent" ]; then
+    rm -f "$DROPIN"
+  else
+    die "no rollback point is recorded, nothing was changed"
+  fi
+  if sshd -t 2>/dev/null; then
+    systemctl reload "$SSH_UNIT" 2>/dev/null || systemctl restart "$SSH_UNIT" || die "the SSH service did not reload"
+  else
+    die "the restored SSH configuration does not validate; it was left as it is, use the provider console"
+  fi
+  disarm
+  log "SSH configuration rolled back to the state before the baseline"
+  notify warning "SSH hardening rolled back"
+  echo "The SSH configuration was rolled back to what it was before the baseline changed it. The firewall was not touched."
+}
+
+tick() {
+  [ -f "$DEADLINE" ] || { disarm; return 0; }
+  local deadline
+  deadline=$(cat "$DEADLINE" 2>/dev/null || echo 0)
+  [ "$(date +%s)" -ge "$deadline" ] || return 0
+  rollback
+}
+
+# sudo does not tell the command which terminal it was started from (it sets no variable for it) and runs the command on a pseudo-terminal of its own.
+# The login session is found by walking up the process tree to the sshd process that serves it: its title reads "sshd: USER@pts/N" ("sshd-session: ..."
+# on newer OpenSSH). A session without a terminal ("@notty") is not accepted.
+PROC=${SECURE_VPS_PROC:-/proc}
+# The SSH session this command runs in: "<pid of its sshd process> <terminal>". sudo sets no variable for the terminal, so the process tree is walked
+# up to the "sshd: user@pts/N" process (the title is "sshd-session: ..." on newer OpenSSH).
+session_find() { # [pid to start from, default this process]
+  local pid=${1:-$$} depth=0 args stat
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null && [ "$depth" -lt 64 ]; do
+    args=$(tr '\0' ' ' < "$PROC/$pid/cmdline" 2>/dev/null)
+    case "$args" in
+      "sshd: "*@pts/*|"sshd-session: "*@pts/*)
+        args=${args##*@}
+        echo "$pid ${args%% *}"
+        return 0 ;;
+    esac
+    pid=$(parent_of "$pid") || return 1
+    depth=$((depth + 1))
+  done
+  return 1
+}
+parent_of() {
+  local stat
+  stat=$(cat "$PROC/$1/stat" 2>/dev/null) || return 1
+  stat=${stat##*) }  # drop "pid (command) ", what is left starts with the state and the parent's pid
+  read -r _ stat _ <<< "$stat"
+  echo "$stat"
+}
+session_tty() { # [pid to start from]
+  local found
+  found=$(session_find "$@") || return 1
+  echo "${found#* }"
+}
+# Where the session comes from. The kernel's socket table is asked first: the session's sshd process (or its privileged parent) holds the
+# connection. The login records (`who`) are only a fallback, because newer systems do not write them for every session.
+session_source() {
+  local found pid parent peer
+  found=$(session_find) || return 1
+  pid=${found%% *}
+  parent=$(parent_of "$pid" 2>/dev/null) || parent=none
+  peer=$(ss -Htnp state established 2>/dev/null | awk -v a="pid=$pid," -v b="pid=$parent," 'index($0, a) || index($0, b) { print $4; exit }')
+  if [ -n "$peer" ]; then
+    peer=${peer%:*}; peer=${peer#[}; peer=${peer%]}; peer=${peer#::ffff:}
+    echo "$peer"
+    return 0
+  fi
+  who 2>/dev/null | awk -v t="${found#* }" '$2 == t { print $NF; exit }' | tr -d '()'
+}
+
+confirm() {
+  need_root
+  [ "${SUDO_USER:-}" = "$ADMIN" ] || die "run it with sudo from your own administrator account, in an SSH session you opened yourself: sudo secure-vps-access confirm"
+  session_tty >/dev/null || die "run it in an interactive SSH session (a terminal), so the origin of the session can be checked"
+  local host
+  host=$(session_source)
+  [ -n "$host" ] || die "could not tell where this session comes from: open a new SSH session and try again"
+  if [ "$TUNNEL" = yes ]; then
+    ip_in_subnet "$host" "$SUBNET" || die "this session does not come through the tunnel network: connect to the server over WireGuard, then run the command there"
+  fi
+  if [ -n "$KEYFROM" ]; then
+    from_allows "$host" "$KEYFROM" || die "this session's address is not allowed by the key restriction (accounts_key_from); applying it now would lock you out, so nothing was changed"
+  fi
+  ensure_admin_password  # last check before the first change, so a refused or failed password changes nothing
+  if [ -n "$KEYFROM" ]; then
+    local users="$ADMIN" u f
+    [ "$AGENT_ENABLED" = yes ] && users="$users $AGENT"
+    for u in $users; do
+      f="$KEYDIR/$u"
+      [ -f "$f" ] || continue
+      case "$(head -n 1 "$f")" in
+        from=*) ;;
+        *) sed -i "1s|^|from=\"$KEYFROM\" |" "$f" ;;
+      esac
+    done
+  fi
+  remove_transitional_rule
+  mkdir -p "$STATE" && chmod 0700 "$STATE"
+  printf 'mode=%s\nconfirmed=%s\nby=%s\n' "$MODE" "$(date +%s)" "$ADMIN" > "$MARK"
+  rm -f "$BOOTSTRAP_SUDOERS"  # from now on sudo asks for the password
+  disarm
+  log "access cutover confirmed by $ADMIN"
+  notify info "Access cutover confirmed"
+  echo "Access confirmed: new session verified, rollback cancelled."
+  [ "$REMOVED" -gt 0 ] && echo "The temporary public SSH rule was removed."
+  [ -n "$KEYFROM" ] && echo "SSH keys are now restricted to the configured source."
+  return 0
+}
+
+status() {
+  need_root
+  if [ -f "$MARK" ]; then echo "access cutover: confirmed"; else echo "access cutover: pending"; fi
+  if [ -f "$DEADLINE" ]; then
+    echo "rollback: armed, the SSH hardening reverts at $(date -d "@$(cat "$DEADLINE")" '+%F %T %Z') unless confirmed"
+  else
+    echo "rollback: not armed"
+  fi
+  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qF "$TRANSITIONAL"; then
+    echo "temporary public SSH rule: present"
+  else
+    echo "temporary public SSH rule: absent"
+  fi
+  # The server's WireGuard public key is what a device needs to connect; it is public, but the file is root-only, so it is shown here.
+  if [ "$TUNNEL" = yes ] && [ -s "$WG_PUB" ]; then
+    echo "server WireGuard public key: $(head -n 1 "$WG_PUB")"
+  fi
+}
+
+main() {
+  case "${1:-status}" in
+    status) status ;;
+    confirm) confirm ;;
+    rollback) need_root; rollback ;;
+    arm) need_root; arm ;;
+    disarm) need_root; disarm ;;
+    tick) need_root; tick ;;
+    *) die "usage: secure-vps-access {status|confirm|rollback}" ;;
+  esac
+}
+
+[ "${SECURE_VPS_ACCESS_SOURCED:-}" = 1 ] || main "$@"

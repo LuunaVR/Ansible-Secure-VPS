@@ -1,0 +1,36 @@
+---
+- name: Core protection packages installed
+  ansible.builtin.apt:
+    name: "{{ base_packages_names }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: base_packages_install | bool
+
+- name: Core protection services enabled and running
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ base_packages_names }}"
+  when: base_packages_install | bool
+  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the packages are not installed yet, so their units do not exist
+
+# A stock image can ship tools with the setuid bit that a server never needs (Ubuntu 26.04 ships ntfs-3g that way, which lets any user mount NTFS
+# disks with root rights). The tool stays installed and keeps working through sudo; only the setuid bit goes. dpkg-statoverride records the change,
+# so a package update does not put the bit back. A path that already has an override is left alone, whatever it says.
+- name: Setuid bit removed from tools that do not need it on a server (they stay installed and work through sudo)
+  ansible.builtin.shell: |
+    set -eu
+    f={{ item | quote }}
+    [ -f "$f" ] || exit 0
+    if dpkg-statoverride --list "$f" >/dev/null 2>&1; then exit 0; fi
+    mode=$(stat -c '%a' "$f")
+    [ $(( 0$mode & 04000 )) -ne 0 ] || exit 0
+    dpkg-statoverride --update --add "$(stat -c '%U' "$f")" "$(stat -c '%G' "$f")" "$(printf '%04o' $(( 0$mode & ~04000 )))" "$f"
+    echo "setuid removed"
+  args:
+    executable: /bin/bash
+  loop: "{{ base_packages_setuid_removed }}"
+  register: base_packages__setuid
+  changed_when: "'setuid removed' in base_packages__setuid.stdout"

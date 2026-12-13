@@ -582,6 +582,39 @@ class GeneratedSiteTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("assets/bundle.js:1: private-identifier", text)
 
+    def test_local_forbidden_terms_are_judged_like_tracked_ones_without_being_tracked(self):
+        repo = os.path.join(self.tmp.name, "with-local-terms")
+        os.makedirs(os.path.join(repo, "local"))
+        self.put(repo, ".privacy-policy.json", json.dumps({"forbidden_terms": ["tracked-term"], "approved_public": ["Acme"]}))
+        self.put(repo, "local/forbidden-terms.txt", "# a comment\n\nlocal-term\nAcme-Private\n")
+        policy = ps.load_policy(repo)
+        self.assertEqual(policy["forbidden_terms"], ["tracked-term", "local-term", "Acme-Private"])
+        saved = ps.POLICY
+        ps.POLICY = policy
+        try:
+            for line in ("a local-term appears here", "x Local-Term y", "see Acme-Private"):  # the last one contains an approved public word and must still be found
+                self.assertIn("forbidden-term", ps.scan_line(line, []), line)
+            self.assertNotIn("forbidden-term", ps.scan_line("nothing special", []))
+            self.assertNotIn("forbidden-term", ps.scan_line("xlocal-termy", []))  # whole words only, like the tracked terms
+        finally:
+            ps.POLICY = saved
+        no_policy_file = os.path.join(self.tmp.name, "only-local")
+        os.makedirs(os.path.join(no_policy_file, "local"))
+        self.put(no_policy_file, "local/forbidden-terms.txt", "local-term\n")
+        self.assertEqual(ps.load_policy(no_policy_file)["forbidden_terms"], ["local-term"])
+
+    def test_a_loaded_policy_never_inherits_the_previous_run(self):
+        # main() replaces the module-level policy for each scan; the next load must start from the built-in defaults, not from that leftover value.
+        ps.POLICY = dict(ps.POLICY, generated_site_branches=["pages"], forbidden_terms=["leftover"], generated_site_extensions=[".html"])
+        plain = self.make_main("plain-defaults", {"allowed_domains": ["example.com"]})
+        loaded = ps.load_policy(plain)
+        self.assertEqual(loaded["generated_site_branches"], [])
+        self.assertEqual(loaded["forbidden_terms"], [])
+        self.assertEqual(loaded["generated_site_extensions"], [])
+        empty = os.path.join(self.tmp.name, "no-policy-file")
+        os.makedirs(empty)
+        self.assertEqual(ps.load_policy(empty)["generated_site_branches"], [])
+
     def test_a_branch_called_pages_enables_nothing_without_the_policy(self):
         plain = self.make_main("plain", {"allowed_domains": ["example.com"]})
         site = os.path.join(self.tmp.name, "plain-site")

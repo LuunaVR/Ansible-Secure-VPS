@@ -12,7 +12,14 @@ secure_vps_tunnel_subnet: ""
 secure_vps_wireguard_port: 51820
 secure_vps_dns_dot_enabled: false
 secure_vps_netdata_enabled: false
-monitoring_agent_components: [security, boot, digest, heartbeat]
+monitoring_agent_components: [security, boot, digest, heartbeat, health]
+# Shared with the access and firewall roles: they decide what the verification expects.
+accounts_agent_enabled: false
+accounts_key_from: ""
+secure_vps_wireguard_manage: true
+secure_vps_services: []
+secure_vps_access_state_dir: /var/lib/secure-vps
+base_packages_install: true
 # Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
 secure_vps_no_log: true
 # Listeners that are expected on a public address besides SSH and the WireGuard port. A provider that assigns the address by DHCP needs "udp:68" (the DHCP client).

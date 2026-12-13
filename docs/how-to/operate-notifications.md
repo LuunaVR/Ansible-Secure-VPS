@@ -9,11 +9,15 @@ All `vpsmon-*` commands live in `/usr/local/sbin` and need root, because they re
 | Channel | Webhook name in the file | What it is for |
 |---|---|---|
 | uptime | `VPS_UPTIME` | "Is the server up?" The boot notice **Back Online**. The external heartbeat service reports its silence alerts here too, through its own Discord integration. |
-| system | `VPS_SYSTEM` | Server health: boot and unexpected reboots, filesystem freeze alerts (QEMU/KVM only), Netdata alarms. |
+| system | `VPS_SYSTEM` | Server health: boot and unexpected reboots, a stopped monitoring service, filesystem freeze alerts (QEMU/KVM only), Netdata alarms. |
 | security | `VPS_SECURITY` | Who got in or tried to, and what changed: SSH logins and failures, `sudo` and `su` use, bans, changes to watched files, listener and service changes, kill switch use. |
 | digest | `VPS_DIGEST` | One summary a day with the key numbers and a short list of what needs attention. |
 
 A quiet channel is normal. A noisy channel gets muted and then fails silently, so the agent is built to send little: repeated events are held back by cooldowns and one message is sent per event.
+
+## Add Discord or the heartbeat later
+
+Neither is required. To add them after the first run, create the files as described in [Configure](../getting-started/configure.md#5-monitoring-and-secret-files), point `monitoring_agent_webhooks_file` and `monitoring_agent_heartbeat_url_file` at them, and run the monitoring playbook again. Until then the monitors stay quiet (no crash, no repeated warning) and the verification shows `SKIP`. Run `sudo vpsmon-notify test` afterwards to check each channel.
 
 ## Test the pipeline
 
@@ -70,6 +74,7 @@ The open problems and cooldowns are kept in `/var/lib/vpsmon/state.json` (root o
 3. Apply the monitoring playbook; it copies the file to `/etc/vpsmon/webhooks.env` (root, `0600`) without logging the content:
 
    ```bash
+   sudo -i
    cd /opt/secure-vps
    export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
    ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml
@@ -78,7 +83,8 @@ The open problems and cooldowns are kept in `/var/lib/vpsmon/state.json` (root o
 4. Test: `sudo vpsmon-notify test`. No service restart is needed; the file is read every time a message is sent.
 5. Only after the test works, delete the **old** webhook in Discord.
 
-> **Note:** Never put a webhook URL on a command line or in a tracked file. The audit log records command lines, and a URL is a secret. The tools read it from files only.
+!!! warning "Never put a webhook URL on a command line"
+    Or in a tracked file. The audit log records command lines, and a URL is a secret. The tools read it from files only.
 
 ## Rotate the heartbeat URL
 

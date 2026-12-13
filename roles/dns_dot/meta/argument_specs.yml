@@ -6,6 +6,9 @@ argument_specs:
       - Applies only where systemd-resolved is active. Two independent non-filtering resolver providers over IPv4 and IPv6, certificate name validation,
         DNSSEC validation and no plaintext fallback.
       - Before enabling on a new host confirm that outbound TCP 853 works and keep console access, because a mistake breaks name resolution.
+      - After a change the role checks that names actually resolve (retrying while the resolver settles). If they do not, the change made by that run is
+        rolled back to the previous resolvers and the run fails with a message. A host that was already configured is never downgraded because of a failed
+        lookup, the run only fails.
     options:
       secure_vps_primary_iface:
         type: str

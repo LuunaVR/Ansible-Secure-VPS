@@ -73,9 +73,18 @@ For QEMU/KVM guests whose host periodically freezes the filesystem. Only abnorma
 | Freezes Stopped | info | No freeze for 30 minutes after a regular pattern was seen |
 | Freezes Resumed | ok | They came back |
 
+### Monitoring health (channel: system)
+
+Sent by the health check, which runs from its own timer and does not depend on the security watcher or the heartbeat.
+
+| Title | Severity | When |
+|---|---|---|
+| Monitoring Service Down: *unit* | critical | A monitoring unit that should be running is not (repeated every six hours while it stays down). Field: Service |
+| *unit* Is Running Again | ok | The unit is back, with Duration |
+
 ### Netdata (channel: system, optional)
 
-Netdata's alarm sender forwards only warnings and criticals, through one narrow sudo rule.
+Netdata's alarm sender forwards only warnings and criticals, through one dedicated command (`vpsmon-netdata-notify`) that can post to this channel only.
 
 | Title | Severity | Fields |
 |---|---|---|

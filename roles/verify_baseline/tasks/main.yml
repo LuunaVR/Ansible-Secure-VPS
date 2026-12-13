@@ -21,17 +21,26 @@
   environment:
     VERIFY_ADMIN_USER: "{{ secure_vps_admin_user }}"
     VERIFY_AGENT_USER: "{{ accounts_agent_user }}"
+    VERIFY_AGENT_ENABLED: "{{ 'yes' if accounts_agent_enabled | bool else 'no' }}"
     VERIFY_SSH_GROUP: "{{ secure_vps_ssh_group }}"
     VERIFY_SU_GROUP: "{{ secure_vps_su_group }}"
+    VERIFY_TUNNEL: "{{ 'yes' if secure_vps_wireguard_manage | bool else 'no' }}"
     VERIFY_TUNNEL_IFACE: "{{ secure_vps_tunnel_iface }}"
     VERIFY_TUNNEL_PREFIX: "{{ (secure_vps_tunnel_subnet.split('.')[:3] | join('.') ~ '.') if secure_vps_tunnel_subnet else '' }}"
     VERIFY_WG_PORT: "{{ secure_vps_wireguard_port }}"
     VERIFY_EXTRA_LISTENERS: "{{ secure_vps_extra_public_listeners | join(' ') }}"
+    VERIFY_SERVICES: "{{ verify_baseline__service_list | trim }}"
+    VERIFY_STATE_DIR: "{{ secure_vps_access_state_dir }}"
+    VERIFY_KEY_FROM: "{{ accounts_key_from }}"
+    VERIFY_BASE_PACKAGES: "{{ 'yes' if base_packages_install | bool else 'no' }}"
     VERIFY_REDACT: "{{ 'yes' if secure_vps_no_log | bool else 'no' }}"
     VERIFY_DNS_DOT: "{{ 'yes' if secure_vps_dns_dot_enabled | bool else 'no' }}"
     VERIFY_EXPECT_NETDATA: "{{ 'yes' if secure_vps_netdata_enabled | bool else 'no' }}"
     VERIFY_EXPECT_MONITORING: "{{ 'yes' if verify_baseline_expect_monitoring | bool else 'no' }}"
     VERIFY_MONITORING_COMPONENTS: "{{ monitoring_agent_components | join(' ') }}"
+  vars:
+    verify_baseline__service_list: >-
+      {% for service in secure_vps_services %}{{ service.protocol | default('tcp') }}:{{ service.port }}:{{ service.exposure | default('tunnel-only') }} {% endfor %}
   register: verify_baseline__result
   changed_when: false
   check_mode: false

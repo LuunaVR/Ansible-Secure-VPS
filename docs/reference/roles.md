@@ -4,16 +4,19 @@
 
 | Role | What it does |
 |---|---|
-| [`accounts`](variables.md#accounts) | Administrator and automation accounts, SSH key files and the agent kill switch |
+| [`access_cutover`](variables.md#access_cutover) | Staged access cutover with an automatic rollback |
+| [`accounts`](variables.md#accounts) | Administrator account, optional automation account, SSH key files and the agent kill switch |
 | [`auditd`](variables.md#auditd) | Focused local audit logging with auditd |
+| [`base_packages`](variables.md#base_packages) | Install and start the packages the core protections rely on |
 | [`dns_dot`](variables.md#dns_dot) | Strict DNS-over-TLS with DNSSEC through systemd-resolved |
 | [`fail2ban_ignore`](variables.md#fail2ban_ignore) | Never let fail2ban ban the administrator tunnel network, and keep it running |
-| [`monitoring_agent`](variables.md#monitoring_agent) | Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, optional freeze monitor) |
+| [`monitoring_agent`](variables.md#monitoring_agent) | Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, health check, optional freeze monitor) |
 | [`monitoring_netdata`](variables.md#monitoring_netdata) | Local-only Netdata, reachable through the tunnel |
+| [`preflight`](variables.md#preflight) | Check the inputs and the host before anything is changed |
 | [`ssh_hardening`](variables.md#ssh_hardening) | Key-only SSH with a group allow-list, no root login and no password login |
 | [`su_restriction`](variables.md#su_restriction) | Restrict su to one group |
 | [`sysctl_hardening`](variables.md#sysctl_hardening) | Small, low-risk kernel hardening additions |
 | [`sysstat_tuning`](variables.md#sysstat_tuning) | One averaged system activity sample per minute, kept for weeks |
-| [`ufw_baseline`](variables.md#ufw_baseline) | Default-deny firewall with administrator access only through the tunnel |
+| [`ufw_baseline`](variables.md#ufw_baseline) | Default-deny firewall that owns its rules, with administrator access only through the tunnel |
 | [`verify_baseline`](variables.md#verify_baseline) | Read-only verification of the host against the secured baseline |
 | [`wireguard_bootstrap`](variables.md#wireguard_bootstrap) | Create the WireGuard tunnel configuration when it is missing |

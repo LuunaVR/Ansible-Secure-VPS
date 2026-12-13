@@ -1,5 +1,5 @@
 # Pinned Python requirements for CI and for working on this repository (a clean virtual environment is enough).
-# ansible-lint has not run yet; see docs/development/testing.md.
+# ansible-lint and the clean-install job pass on GitHub at these versions; see docs/development/testing.md for what has been verified.
 ansible-core==2.20.12
 ansible-lint==26.11.1
 yamllint==1.38.0

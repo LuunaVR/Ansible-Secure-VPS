@@ -16,7 +16,7 @@ tags:
   - monitoring
   - ubuntu
 repository: https://github.com/LuunaVR/Ansible-Secure-VPS
-documentation: https://github.com/LuunaVR/Ansible-Secure-VPS
+documentation: https://luunavr.github.io/Ansible-Secure-VPS/
 homepage: https://github.com/LuunaVR/Ansible-Secure-VPS
 issues: https://github.com/LuunaVR/Ansible-Secure-VPS/issues
 build_ignore:

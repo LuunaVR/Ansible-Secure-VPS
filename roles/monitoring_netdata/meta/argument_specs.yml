@@ -5,7 +5,11 @@ argument_specs:
     description:
       - Adds the vendor repository with a pinned signing-key fingerprint, installs Netdata without letting it start unconfigured, and configures it to
         listen only on loopback and the tunnel address, with no Cloud connection, minimal collectors and bounded retention.
-      - Forwards its warnings and criticals to the notification pipeline of the monitoring_agent role through one narrow sudo rule.
+      - Forwards its warnings and criticals to the notification pipeline of the monitoring_agent role through one dedicated command (vpsmon-netdata-notify)
+        behind one narrow sudo rule. The command can post to the system channel only, with Netdata-specific problem keys, so a compromised Netdata cannot
+        post to another channel or silence another monitor's alert.
+      - The repository key must be exactly the pinned one. A key file with a second primary key fails the check, and the key and the repository entry are then
+        removed so nothing from that repository can be installed or upgraded.
       - The firewall rule for the dashboard port is created by the ufw_baseline role (secure_vps_netdata_enabled).
     options:
       monitoring_netdata_update_every:
@@ -35,8 +39,20 @@ argument_specs:
         description: Go collector modules to run. Measured on a 1 GB server, each module costs only a few megabytes on top of the collector process's fixed cost, so trimming this list saves little; it mainly removes checks you do not need.
       secure_vps_tunnel_subnet:
         type: str
-        required: true
-        description: CIDR of the private administrator network, for example 10.0.0.0/24.
+        default: ""
+        description: >-
+          CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24:
+          the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.
+      secure_vps_tunnel_iface:
+        type: str
+        default: wg0
+        description: Name of the WireGuard tunnel interface (Netdata waits for it before it binds to the tunnel address).
+      secure_vps_wireguard_manage:
+        type: bool
+        default: true
+        description: >-
+          Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and
+          fail2ban) and services cannot be tunnel-only. Netdata then listens on loopback only.
       secure_vps_tunnel_server_ip:
         type: str
         description: The server's address inside the tunnel. Defaults to the .1 address of secure_vps_tunnel_subnet (a /24 is assumed).

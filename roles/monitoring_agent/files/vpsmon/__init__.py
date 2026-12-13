@@ -1,1 +1,1 @@
-"""vpsmon: small monitoring and notification tools for the game-hosting VPS."""
+"""vpsmon: small monitoring and notification tools for a VPS secured with this collection."""

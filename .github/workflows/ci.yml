@@ -55,10 +55,10 @@ jobs:
           git config --global user.email "ci@users.noreply.github.com"
       - name: Compile
         run: python3 -I -m compileall -q roles scripts tools tests
-      - name: Collection and monitoring agent tests
+      - name: Collection, monitoring agent and documentation tool tests
         run: |
           export PATH="$RUNNER_TEMP/venv/bin:$PATH"
-          for suite in tests/collection tests/monitoring; do
+          for suite in tests/collection tests/monitoring tests/docs; do
             python3 -I -m unittest discover -s "$suite" -p "test_*.py"
           done
       - name: Repository tooling tests (scanner, policy checks, hooks end to end)

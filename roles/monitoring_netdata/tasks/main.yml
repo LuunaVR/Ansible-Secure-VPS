@@ -1,25 +1,49 @@
 ---
 # Local-only Netdata (no Cloud). The dashboard listens on loopback and the tunnel address only; the firewall rule is in ufw_baseline.
-- name: Netdata repository key (downloaded once)
-  ansible.builtin.shell: |
-    set -o pipefail
-    curl -fsS "{{ monitoring_netdata_key_url }}" | gpg --dearmor > /etc/apt/keyrings/netdata.gpg
-    chmod 0644 /etc/apt/keyrings/netdata.gpg
-  args:
-    executable: /bin/bash
-    creates: /etc/apt/keyrings/netdata.gpg
+- name: Netdata repository key, verified against the pinned fingerprint
+  block:
+    - name: Netdata repository key (downloaded once)
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -fsS "{{ monitoring_netdata_key_url }}" | gpg --dearmor > /etc/apt/keyrings/netdata.gpg
+        chmod 0644 /etc/apt/keyrings/netdata.gpg
+      args:
+        executable: /bin/bash
+        creates: /etc/apt/keyrings/netdata.gpg
 
-- name: Read the key fingerprint
-  ansible.builtin.command: gpg --show-keys --with-colons /etc/apt/keyrings/netdata.gpg
-  register: monitoring_netdata__netdata_key
-  changed_when: false
-  check_mode: false
+    - name: Read the key records
+      ansible.builtin.command: gpg --show-keys --with-colons /etc/apt/keyrings/netdata.gpg
+      register: monitoring_netdata__netdata_key
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode
 
-- name: Key fingerprint matches the expected one
-  ansible.builtin.assert:
-    that: monitoring_netdata_key_fingerprint in (monitoring_netdata__netdata_key.stdout | regex_findall('(?m)^fpr:::::::::([0-9A-F]+):') | list)
-    fail_msg: "Netdata repository key does not match monitoring_netdata_key_fingerprint"
-  when: monitoring_netdata_key_fingerprint | length > 0
+    # apt trusts every key in a Signed-By file, so the file must hold exactly one primary key and it must be the pinned one: a second, unexpected primary
+    # key next to the pinned one would otherwise pass a check that only looks for the pinned fingerprint.
+    - name: The key file holds exactly one primary key, and it is the pinned one
+      ansible.builtin.assert:
+        that:
+          - monitoring_netdata__netdata_key.stdout | regex_findall('(?m)^pub:') | length == 1
+          - (monitoring_netdata__netdata_key.stdout | regex_findall('(?m)^fpr:::::::::([0-9A-F]+):') | first | default('')) == monitoring_netdata_key_fingerprint
+        fail_msg: "The Netdata repository key does not match monitoring_netdata_key_fingerprint (or the key file holds more than one primary key)"
+        quiet: true
+      when:
+        - monitoring_netdata_key_fingerprint | length > 0
+        - not ansible_check_mode
+  rescue:
+    - name: Remove the untrusted key and repository entry, so nothing from that repository can be installed or upgraded
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/keyrings/netdata.gpg
+        - /etc/apt/sources.list.d/netdata.sources
+
+    - name: Stop, the key could not be verified
+      ansible.builtin.fail:
+        msg: >-
+          The Netdata repository key could not be verified against the pinned fingerprint, so the key and the repository entry were removed and Netdata
+          was not installed. Check monitoring_netdata_key_fingerprint and the key URL, then run again.
 
 - name: Netdata repository
   ansible.builtin.copy:
@@ -44,6 +68,17 @@
   ansible.builtin.stat:
     path: /usr/sbin/netdata
   register: monitoring_netdata__netdata_bin
+
+# A preview cannot go further on a host without Netdata: the repository was not added and the package, its user and its files do not exist yet.
+- name: Netdata would be installed and configured now (preview only)
+  ansible.builtin.debug:
+    msg: Netdata is not installed yet; a real run installs and configures it
+  changed_when: true
+  when: ansible_check_mode and not monitoring_netdata__netdata_bin.stat.exists
+
+- name: End the Netdata preview here
+  ansible.builtin.meta: end_role
+  when: ansible_check_mode and not monitoring_netdata__netdata_bin.stat.exists
 
 - name: Install Netdata without letting it start unconfigured (it would listen on all interfaces)
   when: not monitoring_netdata__netdata_bin.stat.exists
@@ -129,10 +164,10 @@
     mode: "0640"
   notify: Restart netdata
 
-- name: Narrow sudo rule for the alarm bridge
+- name: Narrow sudo rule for the alarm bridge (one dedicated command that can post to the system channel only)
   ansible.builtin.copy:
     content: |
-      netdata ALL=(root) NOPASSWD: /usr/local/sbin/vpsmon-notify alert *, /usr/local/sbin/vpsmon-notify resolve *
+      netdata ALL=(root) NOPASSWD: /usr/local/sbin/vpsmon-netdata-notify alert *, /usr/local/sbin/vpsmon-netdata-notify resolve *
     dest: /etc/sudoers.d/netdata-notify
     owner: root
     group: root

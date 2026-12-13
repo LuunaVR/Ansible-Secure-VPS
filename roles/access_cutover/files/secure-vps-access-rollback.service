@@ -1,0 +1,6 @@
+[Unit]
+Description=Roll back the SSH hardening if the access cutover was not confirmed in time
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/secure-vps-access tick

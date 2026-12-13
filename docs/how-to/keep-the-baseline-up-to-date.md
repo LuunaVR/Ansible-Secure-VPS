@@ -29,6 +29,7 @@ collections:
 Reinstall over the old version:
 
 ```bash
+sudo -i
 cd /opt/secure-vps
 ansible-galaxy collection install -r requirements.yml -p collections --force
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
@@ -46,7 +47,8 @@ ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host
 
 Read what would change and ask whether each change is expected for the release you read. Use `--check` without `--diff`, because rendered files may contain values from your environment.
 
-> **Note:** Check mode is a preview, not proof. The real run and the verification decide.
+!!! note
+    Check mode is a preview, not proof. The real run and the verification decide.
 
 ## 3. Apply
 
@@ -58,6 +60,12 @@ ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host
 New monitoring code restarts the watchers on its own. If you want a quiet window, see [Operate notifications](operate-notifications.md#pause-the-watchers-for-maintenance).
 
 Run the baseline once more: the second run must report `changed=0`.
+
+!!! note "Firewall rules from a pre-release build"
+    Rules that an earlier build added carry no `secure-vps:` comment. A rule that is identical to one the baseline wants takes the comment on the next run and is managed from then on. Any other such rule is not managed: the baseline keeps it and reports the ones that allow access from anywhere, so delete the ones you do not need by hand. See [firewall rule ownership](../decisions/0014-firewall-rule-ownership.md).
+
+!!! warning "If the run stops because the automatic rollback could not be armed"
+    The SSH hardening was changed but the rollback timer could not be started, so the previous SSH configuration was put back and the run stopped. Your access is as it was before the run. Check `systemctl status secure-vps-access-rollback.timer` on the server, fix the cause, and run the baseline again.
 
 ## 4. Verify
 

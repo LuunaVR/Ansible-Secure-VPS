@@ -1,0 +1,72 @@
+---
+argument_specs:
+  main:
+    short_description: Staged access cutover with an automatic rollback
+    description:
+      - Installs the secure-vps-access tool and the units behind its automatic rollback, and records the state of the cutover. It runs before the SSH hardening.
+      - Until the administrator confirms the new access path, the key source restriction is not applied, the temporary public SSH rule stays (when SSH was
+        reachable from the internet before), and a change of the SSH hardening reverts by itself after the confirmation window. The administrator confirms
+        with "sudo secure-vps-access confirm" from a new SSH session through the tunnel; the tool checks the session's origin and that sudo works, then
+        removes the temporary rule, applies the key restriction and cancels the rollback.
+      - The rollback restores only the SSH configuration that was in place before the baseline changed it. It never touches the firewall, so it cannot
+        reopen public SSH by itself.
+      - A host that already completed a cutover with this collection is recognised and treated as confirmed.
+    options:
+      secure_vps_no_log:
+        type: bool
+        default: true
+        description: >-
+          Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log.
+          Leave it on. Turn it off only to debug on a disposable host, never on a real one.
+      access_cutover_confirm_minutes:
+        type: int
+        default: 10
+        description: Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back.
+      secure_vps_access_state_dir:
+        type: path
+        default: /var/lib/secure-vps
+        description: Root-only directory that holds the cutover state (the confirmation marker and the rollback point).
+      secure_vps_admin_user:
+        type: str
+        default: admin
+        description: Name of the administrator account.
+      accounts_agent_user:
+        type: str
+        default: agent
+        description: Name of the automation account (login only; sudo is a separate rule).
+      accounts_agent_enabled:
+        type: bool
+        default: false
+        description: >-
+          Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the
+          verification does not expect them.
+      accounts_key_dir:
+        type: path
+        default: /etc/ssh/authorized_keys
+        description: Root-owned directory of authorized key files, one per account.
+      accounts_key_from:
+        type: str
+        default: ""
+        description: >-
+          Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover
+          has been confirmed (see the access_cutover role). Empty disables the restriction.
+      secure_vps_wireguard_manage:
+        type: bool
+        default: true
+        description: >-
+          Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and
+          fail2ban) and services cannot be tunnel-only.
+      secure_vps_tunnel_iface:
+        type: str
+        default: wg0
+        description: Name of the WireGuard tunnel interface.
+      secure_vps_tunnel_subnet:
+        type: str
+        default: ""
+        description: >-
+          CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24:
+          the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.
+      ssh_hardening_service:
+        type: str
+        default: ssh
+        description: Name of the SSH service unit (Ubuntu uses ssh, other distributions use sshd).

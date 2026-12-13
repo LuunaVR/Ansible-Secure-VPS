@@ -6,5 +6,6 @@ monitoring_agent__component_units:
   boot: [vpsmon-boot.service]
   digest: [vpsmon-digest.timer]
   heartbeat: [vpsmon-heartbeat.timer]
+  health: [vpsmon-health.timer]
 monitoring_agent__watchers: [vpsmon-security.service, vpsmon-freeze.service]
 monitoring_agent__oneshot: [vpsmon-boot.service]

@@ -18,7 +18,7 @@ Example:
 ```yaml
 secure_vps_services:
   - {id: web, protocol: tcp, port: 443, exposure: public}
-  - {id: game-query, protocol: udp, port: 27015, exposure: public}
+  - {id: web-query, protocol: udp, port: 27015, exposure: public}
   - {id: admin-panel, protocol: tcp, port: 8080, exposure: tunnel-only}
   - {id: database, protocol: tcp, port: 5432, exposure: local}
 ```
@@ -39,7 +39,8 @@ The service itself must bind to the right address. A tunnel-only service should 
 
 The `ufw_baseline` role validates every entry first (identifier pattern, protocol, port range, exposure) and fails before changing anything if one is invalid. It then builds one list of rules: the baseline rules, followed by one rule per `public` or `tunnel-only` service. Each rule is added only when its exact command is not already present in `ufw show added`, so repeated runs change nothing.
 
-> **Note:** The role only adds rules. It never removes a rule it does not know about, including the rule for a service you later delete from the list. Remove obsolete rules by hand with `ufw delete`.
+!!! note "Which rules does the role own?"
+    Every rule the role adds carries a comment that starts with `secure-vps:`. The role removes only such rules, and only when they are no longer wanted: a changed WireGuard port, a service you removed from the list, or the temporary SSH rule of the access cutover. It never removes a rule without that comment, for example one you added yourself, and it tells you how many such rules allow access from anywhere. Rules from a pre-release build of the collection have no such comment and are not managed; delete them by hand once with `ufw delete`.
 
 The provider firewall is separate and is not managed by the collection. Keep it in step by hand: open a port in UFW first and then in the provider's panel, and close it in the panel first and then in UFW.
 
@@ -57,7 +58,7 @@ A listener outside these lists is reported: critical when it is reachable from o
 | Kind | Where it comes from | Examples |
 |---|---|---|
 | Baseline services | The roles themselves, from their own variables (`secure_vps_wireguard_port`, `secure_vps_netdata_enabled`, SSH) | WireGuard UDP port (public), SSH (tunnel only), Netdata (tunnel only) |
-| Workload services | `secure_vps_services`, owned by whatever you deploy | A web server, a game server, a database |
+| Workload services | `secure_vps_services`, owned by whatever you deploy | A web server, an application server, a database |
 
 Never list the baseline services in `secure_vps_services`; they already have their rules and expected listeners.
 

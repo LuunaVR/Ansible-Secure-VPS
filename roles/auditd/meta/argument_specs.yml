@@ -5,6 +5,9 @@ argument_specs:
     description:
       - Installs auditd with a focused rule set (identity and authentication files, sudo and PAM, SSH, WireGuard and firewall configuration, local admin
         tools, systemd units, cron, kernel modules, time changes and commands run by logged-in users), local logging only.
+      - On x86_64 and aarch64 hosts the kernel-module, clock and command rules also cover the 32-bit system-call interface.
+      - The command rule records the full command line of every command a logged-in account runs, so a secret typed on a command line is stored in the
+        audit log in clear text. Never put secrets on a command line (the warning is repeated in the rules file).
     options:
       auditd_max_log_file_mb:
         type: int
@@ -14,3 +17,12 @@ argument_specs:
         type: int
         default: 8
         description: Number of rotated log files kept.
+      auditd_extra_watches:
+        type: list
+        elements: str
+        default: []
+        description: Extra absolute paths to watch for writes and attribute changes (key local_admin_tools), for example the folder of your own admin scripts.
+      auditd_cover_32bit:
+        type: bool
+        default: true
+        description: Also record the 32-bit system-call interface on x86_64 and aarch64 hosts.

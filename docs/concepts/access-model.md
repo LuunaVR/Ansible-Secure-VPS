@@ -2,10 +2,10 @@
 
 Administration happens only through a private WireGuard tunnel. The one public service of the baseline is the WireGuard UDP port. Everything else, including SSH and the optional Netdata dashboard, is invisible from the internet.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/access-and-network-dark.png">
-  <img src="../assets/diagrams/access-and-network-light.png" alt="Your admin laptop sends encrypted UDP traffic through the provider firewall and the server firewall to the WireGuard tunnel on your server. Through the tunnel it reaches key-only SSH and the Netdata dashboard. Other internet users can reach only declared public ports. You can also log in to the provider console, which gives recovery access to the server.">
-</picture>
+<div class="diagram" markdown>
+[![Your admin laptop sends encrypted UDP traffic through the provider firewall and the server firewall to the WireGuard tunnel on your server. Through the tunnel it reaches key-only SSH and the Netdata dashboard. Other internet users can reach only declared public ports. You can also log in to the provider console, which gives recovery access to the server.](../assets/diagrams/access-and-network-light.png)](../assets/diagrams/access-and-network-light.png){ .diagram-light }
+[![](../assets/diagrams/access-and-network-dark.png)](../assets/diagrams/access-and-network-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
+</div>
 
 ## The tunnel
 
@@ -71,7 +71,8 @@ Passwordless sudo for an automation account is optional (`accounts_agent_passwor
 | `agent-access on` | Restores the key file and the sudo rule (validated with `visudo`) and un-expires the account |
 | `agent-access status` | Shows whether the key, the sudo rule, the account and any sessions or processes are present |
 
-> **Note:** The kill switch is a lever, not a boundary against root. If the automation account was already used to gain persistent root access (a backdoor, a root-owned service, changed files), `off` does not undo that. Restore a snapshot or rebuild instead.
+!!! warning "The kill switch is a lever, not a boundary against root"
+    If the automation account was already used to gain persistent root access (a backdoor, a root-owned service, changed files), `off` does not undo that. Restore a snapshot or rebuild instead.
 
 ## Recovery
 

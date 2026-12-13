@@ -7,7 +7,7 @@ Administrative access to the server goes through a private WireGuard tunnel. Thi
 You need three things from the server side: its public endpoint, the server's tunnel public key and (if you use one) the preshared key.
 
 - Endpoint: the server's public address and the WireGuard port, for example `203.0.113.10:51820`.
-- Server public key: the content of `/etc/wireguard/wg0.pub` on the server (it is a public key, safe to read out and copy).
+- Server public key: shown by `sudo secure-vps-access status` on the server, or the content of `/etc/wireguard/wg0.pub` (it is a public key, safe to read out and copy).
 - Preshared key: the file you named in `psk_file` for this device.
 
 Create a tunnel in the WireGuard app so the device generates its own private key, or write the configuration by hand:
@@ -79,4 +79,5 @@ ls -l /etc/ssh/authorized_keys/
 
 fail2ban never bans the tunnel network, so repeated failures from your tunnel address will not lock you out by themselves.
 
-> **Note:** Public SSH is closed on purpose. If you ever re-open it for an emergency, open UFW first and then the provider panel, and close both again afterwards.
+!!! warning "Public SSH is closed on purpose"
+    If you ever re-open it for an emergency, open UFW first and then the provider panel, and close both again afterwards.

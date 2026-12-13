@@ -16,6 +16,7 @@ NOREPLY = "@users.noreply.github.com"
 ZERO = "0" * 40
 BLOCKED_REF_PREFIXES = ("refs/agents/", "refs/stash", "refs/original/", "refs/notes/", "refs/replace/", "refs/bundles/")
 GOOD_SIGNATURES = {"G", "U"}  # good signature (U: good, key validity not set locally)
+GITHUB_WEB_COMMITTER = "noreply@github.com"  # the committer of a commit GitHub itself creates when a pull request is merged in the web interface
 UTC_HELP = "commit with the UTC wrapper: scripts/commit.sh -m 'type: subject'  (or: TZ=UTC git commit ...)"
 
 
@@ -51,7 +52,10 @@ def check_identity():
     return problems
 
 
-def check_commits(base, head, signatures=True):
+def check_commits(base, head, signatures=True, allow_github_web=False):
+    """Identity, UTC and signature of every new commit. With `allow_github_web` (used by the CI report only, never by the local hooks), a commit that GitHub
+    created when a contributor's pull request was merged in the web interface is not judged: its author is the contributor, who follows no personal rule,
+    and its message is still checked by the commit message rule."""
     problems = []
     if base and base != ZERO and subprocess.run(["git", "cat-file", "-e", base + "^{commit}"], capture_output=True).returncode == 0:
         rng = [f"{base}..{head}"]
@@ -61,6 +65,8 @@ def check_commits(base, head, signatures=True):
     for line in git(["log", "--no-merges", "--format=" + fmt] + rng).splitlines():
         sha, ae, ce, ai, ci, sig = line.split("\t")
         short = sha[:9]
+        if allow_github_web and ce.lower() == GITHUB_WEB_COMMITTER:
+            continue
         for label, email, date in (("author", ae, ai), ("committer", ce, ci)):
             for p in ident_problems(label, email, date.split(" ")[-1]):
                 problems.append(f"commit {short}: {p.split(':')[0]}")
@@ -93,13 +99,15 @@ def main(argv=None):
     c.add_argument("base")
     c.add_argument("head")
     c.add_argument("--no-signatures", action="store_true", help="CI cannot verify signatures (it has no public keys)")
+    c.add_argument("--allow-github-web-commits", action="store_true",
+                   help="CI report only: do not judge commits that GitHub created when a pull request was merged in the web interface (the author is the contributor)")
     sub.add_parser("refs")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "identity":
             problems = check_identity()
         elif args.cmd == "commits":
-            problems = check_commits(args.base, args.head, signatures=not args.no_signatures)
+            problems = check_commits(args.base, args.head, signatures=not args.no_signatures, allow_github_web=args.allow_github_web_commits)
         else:
             problems = check_refs(sys.stdin)
     except (RuntimeError, OSError, ValueError) as exc:

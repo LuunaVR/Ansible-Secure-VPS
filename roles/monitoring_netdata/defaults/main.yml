@@ -1,5 +1,9 @@
 ---
-# Tunnel addressing. Defaults assume a /24 with the server on .1; override both if different. secure_vps_tunnel_subnet must be supplied.
+# Tunnel addressing. Defaults assume a /24 with the server on .1 (the preflight role checks the shape); override both if different. Without a tunnel
+# (secure_vps_wireguard_manage off) Netdata listens on loopback only and these are not used.
+secure_vps_tunnel_subnet: ""
+secure_vps_tunnel_iface: wg0
+secure_vps_wireguard_manage: true
 secure_vps_tunnel_server_ip: "{{ secure_vps_tunnel_subnet | regex_replace('\\.0/\\d+$', '.1') }}"
 monitoring_netdata_allow_pattern: "{{ secure_vps_tunnel_subnet | regex_replace('\\.0/\\d+$', '.*') }}"
 # Fingerprint of the Netdata repository signing key (no spaces), enforced on every run. It was pinned from the observed key after cross-checking

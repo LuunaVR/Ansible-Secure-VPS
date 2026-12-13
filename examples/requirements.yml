@@ -4,4 +4,4 @@
 collections:
   - name: https://github.com/LuunaVR/Ansible-Secure-VPS.git
     type: git
-    version: 0000000000000000000000000000000000000000   # replace with the commit id of the release tag, for example v0.1.0
+    version: "0000000000000000000000000000000000000000"   # replace with the commit id of the release tag, for example v0.1.0; keep the quotes (an all-digit id is otherwise read as a number)

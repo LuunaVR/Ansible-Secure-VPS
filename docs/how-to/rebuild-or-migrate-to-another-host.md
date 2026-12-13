@@ -32,7 +32,7 @@ Not part of the move: local history that only has value on the old host (the aud
 3. **Install the same pin** from your `requirements.yml` ([Install the collection](../getting-started/install-the-collection.md)). To change versions during a move, do it as a separate step afterwards, not at the same time.
 4. **Bring your variables and secret files** to `/opt/secure-vps` (modes `0600`, directory `0700`). Adjust only what differs on the new host: the primary interface name (`secure_vps_primary_iface`) and, if you use remote mode, the inventory address.
 5. **Provide the tunnel peers.** `wireguard_bootstrap_peers` must list your devices, because the new host has no tunnel configuration yet (unless you copied the old one).
-6. **Run the baseline** as in [First run](../getting-started/first-run.md): preview, apply, set the administrator password, run again until `changed=0`. Test the tunnel before closing public SSH.
+6. **Run the baseline** as in [First run](../getting-started/first-run.md): preview, apply, confirm through the tunnel (it asks for the administrator password), run again until `changed=0`. Test the tunnel before closing public SSH.
 7. **Run the monitoring playbook** and send a test: `sudo vpsmon-notify test`.
 8. **Verify** and reboot, then verify again.
 9. **Restore your data** from your own backups, start your services, and test locally through the tunnel. Declare the services as in [Add a service](add-a-service.md) and rerun both playbooks.

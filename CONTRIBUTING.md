@@ -16,15 +16,14 @@ sh scripts/install-tools.sh     # downloads the pinned scanners into .local/tool
 sh scripts/doctor.sh            # confirms that the enforcement is active
 ```
 
-Run `sh scripts/preflight.sh` before you open a pull request. It runs the privacy and secret scans, the tests and the checks that CI repeats.
+Run `sh scripts/preflight.sh` before you open a pull request. It runs the privacy and secret scans, the tests and the checks that CI repeats. The git hooks and the commit identity checks (`install-hooks.sh`, `doctor.sh`) are the maintainer's own enforcement: as a contributor you can skip the hooks, but keep the privacy rules above.
 
 ## What a change needs
 
 - **Roles.** Variables are defined once, in the role's `meta/argument_specs.yml`. After changing one, run `python tools/generate_reference.py` and include the regenerated reference and schema; CI fails on drift.
 - **Behaviour changes** come with a test or a documented verification step, and an update to the documentation page that describes the behaviour.
 - **Security-relevant changes** (access, firewall, authentication, secrets, monitoring) explain their reasoning in the pull request, and a new decision record is added under `docs/decisions/` when the choice is a lasting one.
-- **One cohesive commit.** A pull request is one cohesive commit (squash fixups before you open it) and is squash-merged.
-- **Commit messages** use Conventional Commits in the form `type: subject`: lowercase, one line, no commas, at most seven words including the type. Commits are signed and use UTC timestamps.
+- **One cohesive commit.** A pull request is one cohesive change and is squash-merged by the maintainer. You do not need to follow the maintainer's personal Git rules: use any commit messages, your own identity (a GitHub noreply address if you prefer to keep your e-mail private) and any time zone. Only the maintainer merges, and writes the squash commit message as `type: subject` (Conventional Commits, lowercase, one line); GitHub adds the pull request number, for example `(#2)`. The maintainer's own commits follow stricter rules (no commas, at most seven words including the type, signed, UTC); none of them apply to your pull request.
 
 ## Things that are refused
 

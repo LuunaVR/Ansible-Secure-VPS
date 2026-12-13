@@ -30,8 +30,17 @@ theme:
 markdown_extensions:
   - tables
   - admonition
+  - attr_list
+  - md_in_html
   - toc:
       permalink: true
+  # Fenced code blocks (``` ... ```): without these the fences are not parsed, and a command block is shown as one wrapped line of inline code.
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+extra_css:
+  - assets/stylesheets/extra.css
 
 nav:
   - Home: index.md
@@ -82,6 +91,8 @@ nav:
       - "0010 Encrypted DNS with Strict Validation": decisions/0010-encrypted-dns.md
       - "0011 Ansible Collection and Local Mode": decisions/0011-ansible-collection-and-local-mode.md
       - "0012 Filesystem Freeze Monitoring": decisions/0012-freeze-monitoring.md
+      - "0013 Staged Access Cutover": decisions/0013-staged-access-cutover.md
+      - "0014 Firewall Rule Ownership": decisions/0014-firewall-rule-ownership.md
   - Providers:
       - Index: providers/README.md
       - Template: providers/template.md

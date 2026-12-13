@@ -6,6 +6,7 @@ You cannot reach the server over SSH any more. Work down this page from the leas
 
 - Is the tunnel active on your device and does it show a recent handshake? See [Connect through the tunnel](connect-through-the-tunnel.md). Many "lockouts" are a tunnel that is not up.
 - Did you change `accounts_key_from`, the keys or the login group recently?
+- Are you in the middle of a first run? The access cutover keeps public SSH open until you confirm, and restores the previous SSH configuration by itself if you do not. Run `sudo secure-vps-access status` from any session that still works, or from the console. See [First run](../getting-started/first-run.md).
 - Can you still reach your provider's panel? If not, use the provider's own account recovery first.
 
 ## 1. Use the provider console
@@ -18,7 +19,8 @@ sudo -i
 
 The console is not affected by the SSH settings. The root account has no usable SSH access (that is intended), and whether root can log in at the console depends on whether a root password exists on your image; the administrator account always works if you set its password.
 
-> **Note:** Browser consoles can mangle shifted characters when text is pasted or typed by automation. Type by hand, and avoid exotic symbols in the console password.
+!!! note
+    Browser consoles can mangle shifted characters when text is pasted or typed by automation. Type by hand, and avoid exotic symbols in the console password.
 
 ### Find the cause from the console
 
@@ -40,7 +42,15 @@ The console is not affected by the SSH settings. The root account has no usable 
 - **Firewall problem.** `ufw status numbered`, then add the rule you need (for example `ufw allow in on wg0 to any port 22 proto tcp`). Only as a last resort `ufw disable`, fix the rules, then `ufw enable` straight away; while UFW is off, everything listening is exposed.
 - **SSH configuration problem.** See the next section.
 
-## 2. Undo the SSH drop-in safely
+## 2. Undo the SSH hardening safely
+
+The quickest way back, from the console, is the tool the cutover installed. It restores the SSH configuration that was in place before the baseline changed it, checks it with `sshd -t`, reloads sshd and never touches the firewall:
+
+```bash
+sudo secure-vps-access rollback
+```
+
+It works while the rollback point is recorded (the first run, or the next time the hardening changes). If it says there is no rollback point, or you want to do it by hand, use the steps below.
 
 The SSH hardening lives in one file, `/etc/ssh/sshd_config.d/00-hardening.conf`. Prefer fixing the one line that is wrong. If you need to take the whole file out of the picture, move it aside rather than deleting it, so you can put it back.
 
@@ -52,7 +62,8 @@ sshd -t && systemctl reload ssh
 
 sshd reads only files ending in `.conf`, so the renamed file is ignored. Always run `sshd -t` first: a reload with a broken configuration would leave sshd as it was, but a restart could leave it down.
 
-> **Note:** Without the drop-in, the distribution and provider defaults apply again. Those may allow password login or root login (cloud-init often ships one such file). Keep the window short, use it only to get a key or a group fixed, and restore the drop-in at once.
+!!! warning "Without the drop-in, the provider's defaults apply again"
+    Those may allow password login or root login (cloud-init often ships one such file). Keep the window short, use it only to get a key or a group fixed, and restore the drop-in at once.
 
 Restore:
 

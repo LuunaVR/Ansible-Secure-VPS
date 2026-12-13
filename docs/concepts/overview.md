@@ -1,11 +1,11 @@
 # Overview
 
-`luunavr.secure_vps` is an Ansible collection that turns a fresh Linux VPS into a hardened, monitored and verifiable host. It is a baseline: it knows nothing about what you will run on the server. A game server, a website or a database all sit on top of it and only tell the firewall which ports they need (see [Services and Ports](services-and-ports.md)).
+`luunavr.secure_vps` is an Ansible collection that turns a fresh Linux VPS into a hardened, monitored and verifiable host. It is a baseline: it knows nothing about what you will run on the server. A website, a service or a database all sit on top of it and only tell the firewall which ports they need (see [Services and Ports](services-and-ports.md)).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/overview-dark.png">
-  <img src="../assets/diagrams/overview-light.png" alt="Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to SSH access. The Secure VPS Baseline hardens SSH, configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels. Your workload declares its ports to the server firewall. You can also log in to the provider console, which gives recovery access to the server.">
-</picture>
+<div class="diagram" markdown>
+[![Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to key-only SSH. On the server, the Secure VPS Baseline configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels.](../assets/diagrams/overview-light.png)](../assets/diagrams/overview-light.png){ .diagram-light }
+[![](../assets/diagrams/overview-dark.png)](../assets/diagrams/overview-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
+</div>
 
 ## What it does
 
@@ -13,15 +13,16 @@ The collection is made of small roles. Each one does one job and can be applied 
 
 | Layer | Roles | Result |
 |---|---|---|
-| Access | `accounts`, `ssh_hardening`, `su_restriction`, `wireguard_bootstrap` | Key-only SSH, separate administrator and automation accounts, `su` limited to one group, a private WireGuard administration network |
-| Network | `ufw_baseline`, `fail2ban_ignore`, `dns_dot` | Default-deny firewall, SSH reachable only through the tunnel, encrypted and validated DNS, no ban of the administrator network |
+| Checks | `preflight`, `base_packages` | Inputs and host checked before any change; fail2ban, chrony and unattended-upgrades installed |
+| Access | `access_cutover`, `accounts`, `ssh_hardening`, `su_restriction`, `wireguard_bootstrap` | Key-only SSH, a staged cutover with automatic rollback, an administrator account (and an optional automation account), `su` limited to one group, a private WireGuard administration network |
+| Network | `ufw_baseline`, `fail2ban_ignore`, `dns_dot` | Default-deny firewall that owns its rules, SSH reachable only through the tunnel (rate limited without one), encrypted and validated DNS, no ban of the administrator network |
 | Host | `sysctl_hardening`, `auditd`, `sysstat_tuning` | A few extra kernel settings, focused local audit logging, one system activity sample per minute |
-| Monitoring | `monitoring_agent`, `monitoring_netdata` | Discord notifications, security watcher, daily digest, external heartbeat, optional local-only dashboard |
-| Verification | `verify_baseline` | About 56 read-only checks that report PASS or FAIL |
+| Monitoring | `monitoring_agent`, `monitoring_netdata` | Optional Discord notifications, security watcher, daily digest, external heartbeat, health check, optional local-only dashboard |
+| Verification | `verify_baseline` | About 60 read-only checks that report PASS, FAIL or SKIP |
 
 Three playbooks tie the roles together:
 
-- `luunavr.secure_vps.baseline` applies access, network and host hardening. Order matters: accounts first (groups and keys), firewall last.
+- `luunavr.secure_vps.baseline` checks the inputs, then applies access, network and host hardening. Order matters: inputs first, the cutover tool before the SSH hardening, accounts (groups and keys) before it, firewall last.
 - `luunavr.secure_vps.monitoring` installs the monitoring agent and, optionally, Netdata.
 - `luunavr.secure_vps.verify` runs the read-only checks and fails when one check fails.
 
@@ -29,9 +30,9 @@ Every variable is described in the generated [variables reference](../reference/
 
 ## Design principles
 
-- **Administration through a tunnel only.** The single public service is the WireGuard UDP port. See [Access Model](access-model.md).
+- **Administration through a tunnel only.** The single public service is the WireGuard UDP port (or, without a tunnel, rate-limited key-only SSH). See [Access Model](access-model.md).
 - **Layers that assume the previous one failed.** See [Security Layers](security-layers.md).
-- **Idempotent and additive.** Roles converge to the same state on every run and never remove things they do not own. The firewall role only adds rules.
+- **Idempotent and ownership-aware.** Roles converge to the same state on every run and never remove things they do not own. The firewall role removes only rules it added itself (marked `secure-vps:`) and only when they are no longer wanted; rules it does not know about are kept and, when they allow access from anywhere, reported.
 - **Verified, not assumed.** The verification playbook checks the effective configuration of the host (for example the values sshd actually uses), not only the files.
 - **Quiet, trustworthy alerts.** One message per event, severity shown by colour, cooldowns and recovery messages. See [Monitoring](monitoring.md).
 - **No secrets in the repository.** See [Secrets and Privacy](secrets-and-privacy.md).

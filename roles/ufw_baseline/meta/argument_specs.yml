@@ -1,12 +1,20 @@
 ---
 argument_specs:
   main:
-    short_description: Default-deny firewall with administrator access only through the tunnel
+    short_description: Default-deny firewall that owns its rules, with administrator access only through the tunnel
     description:
-      - Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface.
+      - Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface. Without the WireGuard
+        tunnel (secure_vps_wireguard_manage off), SSH is allowed from anywhere but rate limited ("ufw limit"); key-only login and fail2ban do the rest.
       - Optionally opens the local-only Netdata dashboard port on the tunnel interface, and adds rules for the services declared in secure_vps_services
         (public ports, or tunnel-only ports; local services need no rule).
-      - It only adds rules. It never removes rules it does not know about, and each rule is added only when its exact command is absent (idempotent).
+      - While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, or a rule for it), a temporary public SSH rule is
+        kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.
+      - Every rule it adds has a comment that starts with "secure-vps:". It removes only such rules, and only when they are no longer wanted (a changed port, a
+        removed service, the closed temporary rule). Rules it does not own are kept; those that allow access from anywhere are reported.
+      - Turns on UFW's IPv6 handling (IPV6=yes in /etc/default/ufw), because UFW otherwise leaves IPv6 unfiltered.
+      - Each rule is added only when its exact command is absent (idempotent).
+      - A rule from an earlier build that is identical to a wanted one (same action, port, protocol and interface) but has no ownership comment takes the comment the
+        next time the baseline runs, because UFW updates the comment of an identical rule (checked on UFW 0.36.2). It is managed from then on.
     options:
       secure_vps_no_log:
         type: bool
@@ -22,6 +30,16 @@ argument_specs:
         type: int
         default: 51820
         description: Public UDP port of the WireGuard server.
+      secure_vps_wireguard_manage:
+        type: bool
+        default: true
+        description: >-
+          Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and
+          fail2ban) and services cannot be tunnel-only.
+      secure_vps_access_state_dir:
+        type: path
+        default: /var/lib/secure-vps
+        description: Root-only directory that holds the cutover state (the confirmation marker and the rollback point).
       secure_vps_netdata_enabled:
         type: bool
         default: false

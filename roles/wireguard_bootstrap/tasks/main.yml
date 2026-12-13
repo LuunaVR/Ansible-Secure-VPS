@@ -25,41 +25,48 @@
         that: wireguard_bootstrap_peers | length > 0
         fail_msg: "wireguard_bootstrap_peers is empty: refusing to create a tunnel nobody can use"
 
-    - name: Generate the server private key (kept in memory only)
-      ansible.builtin.command: wg genkey
-      register: wireguard_bootstrap__wg_key
+    - name: The configuration and its keys would be created now (preview only; wireguard-tools is not installed yet in a preview)
+      ansible.builtin.debug:
+        msg: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.conf would be created with a new server key"
       changed_when: true
-      no_log: true
-      check_mode: false
+      when: ansible_check_mode
 
-    - name: Derive the public key (the private key goes in on stdin, never on a command line)
-      ansible.builtin.command: wg pubkey
-      args:
-        stdin: "{{ wireguard_bootstrap__wg_key.stdout }}"
-      register: wireguard_bootstrap__wg_pub
-      changed_when: false
-      no_log: true
-      check_mode: false
+    - name: Generate the keys and write the configuration
+      when: not ansible_check_mode
+      block:
+        - name: Generate the server private key (kept in memory only)
+          ansible.builtin.command: wg genkey
+          register: wireguard_bootstrap__wg_key
+          changed_when: true
+          no_log: true
 
-    - name: Write the configuration
-      ansible.builtin.template:
-        src: wg.conf.j2
-        dest: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.conf"
-        owner: root
-        group: root
-        mode: "0600"
-      vars:
-        wireguard_bootstrap__wg_private_key: "{{ wireguard_bootstrap__wg_key.stdout }}"
-      no_log: true
+        - name: Derive the public key (the private key goes in on stdin, never on a command line)
+          ansible.builtin.command: wg pubkey
+          args:
+            stdin: "{{ wireguard_bootstrap__wg_key.stdout }}"
+          register: wireguard_bootstrap__wg_pub
+          changed_when: false
+          no_log: true
 
-    - name: Keep the public key for adding to the clients
-      ansible.builtin.copy:
-        content: "{{ wireguard_bootstrap__wg_pub.stdout }}\n"
-        dest: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.pub"
-        owner: root
-        group: root
-        mode: "0600"  # a public key is not secret, but the verifier keeps this whole directory root-only
-      no_log: "{{ secure_vps_no_log | bool }}"
+        - name: Write the configuration
+          ansible.builtin.template:
+            src: wg.conf.j2
+            dest: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.conf"
+            owner: root
+            group: root
+            mode: "0600"
+          vars:
+            wireguard_bootstrap__wg_private_key: "{{ wireguard_bootstrap__wg_key.stdout }}"
+          no_log: true
+
+        - name: Keep the public key for adding to the clients
+          ansible.builtin.copy:
+            content: "{{ wireguard_bootstrap__wg_pub.stdout }}\n"
+            dest: "{{ wireguard_bootstrap_conf_dir }}/{{ secure_vps_tunnel_iface }}.pub"
+            owner: root
+            group: root
+            mode: "0600"  # a public key is not secret, but the verifier keeps this whole directory root-only
+          no_log: "{{ secure_vps_no_log | bool }}"
 
 - name: Configuration is private
   ansible.builtin.file:

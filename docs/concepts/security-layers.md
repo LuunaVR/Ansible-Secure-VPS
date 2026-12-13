@@ -2,10 +2,10 @@
 
 The baseline is a chain of independent protections. Each layer assumes the one before it has failed, so a single mistake or a single stolen secret does not give access to the server.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/security-layers-dark.png">
-  <img src="../assets/diagrams/security-layers-light.png" alt="A chain of protections from the provider to your server: panel account, provider firewall, server firewall, WireGuard tunnel, key-only SSH, separate accounts, then monitoring and audit, with snapshots and backups at the provider as the recovery layer.">
-</picture>
+<div class="diagram" markdown>
+[![A chain of protections from the provider to your server: panel account, provider firewall, server firewall, WireGuard tunnel, key-only SSH, separate accounts, then monitoring and audit, with snapshots and backups at the provider as the recovery layer.](../assets/diagrams/security-layers-light.png)](../assets/diagrams/security-layers-light.png){ .diagram-light }
+[![](../assets/diagrams/security-layers-dark.png)](../assets/diagrams/security-layers-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
+</div>
 
 ## The chain, in order
 
@@ -31,7 +31,8 @@ Supporting measures that do not fit in one layer:
 
 The provider firewall sits outside the virtual machine, so a compromised or misconfigured server cannot change it. It also stays in place when software on the server (a container engine, for example) adds its own rules and bypasses UFW. The firewall inside the server is detailed and under your configuration management. See [decision 0002](../decisions/0002-two-firewall-layers.md).
 
-> **Note:** Check what your provider's firewall does. Whether it is stateful, whether it covers IPv6, and whether a rule for one address family opens the other are provider facts worth testing once. See [Providers](../providers/README.md).
+!!! note "Check what your provider's firewall does"
+    Whether it is stateful, whether it covers IPv6, and whether a rule for one address family opens the other are provider facts worth testing once. See [Providers](../providers/README.md).
 
 ## The recovery layer
 

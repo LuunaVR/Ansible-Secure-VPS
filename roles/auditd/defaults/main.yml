@@ -1,3 +1,7 @@
 ---
 auditd_max_log_file_mb: 50
 auditd_num_logs: 8
+# Extra paths to watch for writes and attribute changes, in addition to the built-in ones (absolute paths only).
+auditd_extra_watches: []
+# Also record the 32-bit system-call interface (on x86_64 and aarch64 hosts).
+auditd_cover_32bit: true

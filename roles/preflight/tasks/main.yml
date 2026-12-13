@@ -1,0 +1,152 @@
+---
+# Makes no change to the system's configuration. Every check names the variable but never prints its value (addresses, ports and names are environment-specific).
+- name: This host runs a supported system (apt and systemd)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.os_family == 'Debian'
+      - ansible_facts.service_mgr == 'systemd'
+    fail_msg: The collection supports apt and systemd based systems (tested on Ubuntu 26.04). Nothing has been changed.
+    quiet: true
+
+- name: Is the OpenSSH server installed?
+  ansible.builtin.stat:
+    path: /usr/sbin/sshd
+  register: preflight__sshd
+
+- name: The OpenSSH server is installed (the baseline hardens it and the firewall rules assume it)
+  ansible.builtin.assert:
+    that: preflight__sshd.stat.exists
+    fail_msg: The OpenSSH server is not installed. Install openssh-server first. Nothing has been changed.
+    quiet: true
+
+- name: The runtime directory that sshd needs for its own configuration test exists (the OpenSSH service creates it when it starts; a socket-activated sshd that has not served a connection yet has not)
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  check_mode: false
+
+- name: Effective SSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: preflight__sshd_config
+  changed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds the host's SSH settings
+
+- name: The sshd service listens on port 22 (the firewall rules and the monitoring assume it)
+  ansible.builtin.assert:
+    that: "'22' in (preflight__sshd_config.stdout | regex_findall('(?m)^port ([0-9]+)$'))"
+    fail_msg: >-
+      sshd is not configured for port 22. The firewall rules and the monitoring assume port 22; a different port would lock you out once the firewall is on.
+      Nothing has been changed.
+    quiet: true
+
+- name: Account and group names are plain lowercase Linux names, and not root
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item) is match('^[a-z_][a-z0-9_-]{0,30}$')
+      - lookup('vars', item) != 'root'
+    fail_msg: >-
+      {{ item }} must be a lowercase Linux account or group name (letters, digits, hyphen and underscore, at most 31 characters, and not root).
+      Nothing has been changed.
+    quiet: true
+  loop: "{{ ['secure_vps_admin_user', 'secure_vps_ssh_group', 'secure_vps_su_group'] + (['accounts_agent_user'] if accounts_agent_enabled | bool else []) }}"
+
+- name: The administrator, the automation account and the groups do not share names
+  ansible.builtin.assert:
+    that:
+      - secure_vps_ssh_group != secure_vps_su_group
+      - not (accounts_agent_enabled | bool) or secure_vps_admin_user != accounts_agent_user
+    fail_msg: The administrator and the automation account must be different accounts, and the SSH group and the su group different groups. Nothing has been changed.
+    quiet: true
+
+- name: The accounts_key_from value holds only address characters (a quote or a space would break the key line)
+  ansible.builtin.assert:
+    that: accounts_key_from | length == 0 or accounts_key_from is match('^[0-9A-Fa-f.:,*?/!-]+$')
+    fail_msg: >-
+      accounts_key_from may contain only digits, hexadecimal letters and the characters . : , * ? / ! - (an OpenSSH address list).
+      Nothing has been changed.
+    quiet: true
+
+- name: Tunnel inputs (only when WireGuard is managed)
+  when: secure_vps_wireguard_manage | bool
+  block:
+    - name: Tunnel interface name and WireGuard port are usable
+      ansible.builtin.assert:
+        that:
+          - secure_vps_tunnel_iface is match('^[a-z][a-z0-9_-]{0,14}$')
+          - secure_vps_wireguard_port | string is match('^[0-9]+$')
+          - (secure_vps_wireguard_port | int) >= 1
+          - (secure_vps_wireguard_port | int) <= 65535
+          - (secure_vps_wireguard_port | int) != 22
+        fail_msg: >-
+          secure_vps_tunnel_iface must be a short lowercase interface name, and secure_vps_wireguard_port a UDP port from 1 to 65535 other than 22.
+          Nothing has been changed.
+        quiet: true
+
+    - name: The tunnel network is a /24 network address
+      ansible.builtin.assert:
+        that: secure_vps_tunnel_subnet is match('^[0-9]{1,3}[.][0-9]{1,3}[.][0-9]{1,3}[.]0/24$')
+        fail_msg: >-
+          secure_vps_tunnel_subnet must be a /24 network address such as 10.0.0.0/24 (the server takes the .1 address; the peers, the key restriction and the
+          monitoring rely on this shape). Nothing has been changed.
+        quiet: true
+
+    - name: Octets of the tunnel network
+      ansible.builtin.set_fact:
+        preflight__octets: "{{ secure_vps_tunnel_subnet.split('/')[0].split('.') | map('int') | list }}"
+
+    - name: The tunnel network is in a private address range
+      ansible.builtin.assert:
+        that:
+          - preflight__octets | max <= 255
+          - preflight__octets[0] == 10 or (preflight__octets[0] == 192 and preflight__octets[1] == 168) or (preflight__octets[0] == 172 and 16 <= preflight__octets[1] <= 31)
+        fail_msg: secure_vps_tunnel_subnet must be in a private address range (RFC 1918). Nothing has been changed.
+        quiet: true
+
+    - name: Prefix of the tunnel network
+      ansible.builtin.set_fact:
+        preflight__prefix: "{{ preflight__octets[:3] | join('.') }}"
+
+    - name: No other interface of this host already uses the tunnel network
+      ansible.builtin.assert:
+        that: >-
+          ansible_facts.all_ipv4_addresses | default([]) | reject('equalto', preflight__prefix ~ '.1')
+          | select('match', (preflight__prefix | regex_escape) ~ '[.]') | list | length == 0
+        fail_msg: >-
+          Another network interface of this host already has an address in secure_vps_tunnel_subnet. Choose a different tunnel network so routes do not clash.
+          Nothing has been changed.
+        quiet: true
+
+    - name: Every tunnel peer is well formed
+      ansible.builtin.assert:
+        that:
+          - item.name is match('^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$')
+          - item.public_key is match('^[A-Za-z0-9+/]{43}=$')
+          - item.address is match('^' ~ (preflight__prefix | regex_escape) ~ '[.][0-9]{1,3}/32$')
+          - (item.address.split('/')[0].split('.')[3] | int) >= 2
+          - (item.address.split('/')[0].split('.')[3] | int) <= 254
+        fail_msg: >-
+          An entry of wireguard_bootstrap_peers is not valid: it needs a plain name, a 44-character public key and a /32 address inside the tunnel network
+          other than the server address (.1). Nothing has been changed.
+        quiet: true
+      loop: "{{ wireguard_bootstrap_peers }}"
+      loop_control:
+        label: peer
+
+    - name: Peer addresses and public keys are unique
+      ansible.builtin.assert:
+        that:
+          - (wireguard_bootstrap_peers | map(attribute='address') | unique | list | length) == (wireguard_bootstrap_peers | length)
+          - (wireguard_bootstrap_peers | map(attribute='public_key') | unique | list | length) == (wireguard_bootstrap_peers | length)
+        fail_msg: Two entries of wireguard_bootstrap_peers share an address or a public key. Nothing has been changed.
+        quiet: true
+
+- name: The primary network interface exists (encrypted DNS is configured on it)
+  ansible.builtin.assert:
+    that: secure_vps_primary_iface in ansible_facts.interfaces | default([])
+    fail_msg: secure_vps_primary_iface does not match an interface of this host (use the name as netplan names it). Nothing has been changed.
+    quiet: true
+  when: secure_vps_dns_dot_enabled | bool

@@ -47,7 +47,8 @@ Messages to Discord and requests to the heartbeat service never contain:
 
 They do contain what you need to act on: a user name, a source address of a login, a file path that changed, a listener port. Treat your Discord channels and the heartbeat account as sensitive for that reason.
 
-> **Note:** Any external service receiving a request, whether Discord or the heartbeat service, can see the server's public address, because that is how network connections work. Choose services you are comfortable with, and keep the webhook and ping URLs secret: anyone holding one can post to your channel or fake a heartbeat.
+!!! warning "Webhook and ping URLs are secrets"
+    Any external service receiving a request, whether Discord or the heartbeat service, can see the server's public address, because that is how network connections work. Choose services you are comfortable with, and keep the webhook and ping URLs secret: anyone holding one can post to your channel or fake a heartbeat.
 
 ## Keeping a public repository clean
 

@@ -50,6 +50,7 @@ def load_config(path=None):
     cfg.setdefault("expected_public_listeners", [])
     cfg.setdefault("expected_tunnel_listeners", [])
     cfg.setdefault("tunnel_prefix", "")
+    cfg.setdefault("tunnel_iface", "wg0")
     cfg.setdefault("services", ["auditd", "fail2ban", "ufw", "ssh.socket"])
     return cfg
 

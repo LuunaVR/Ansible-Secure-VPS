@@ -16,5 +16,7 @@ One short record per significant decision: the decision, the context, the reason
 | [0010](0010-encrypted-dns.md) | Encrypted DNS with strict validation |
 | [0011](0011-ansible-collection-and-local-mode.md) | Ansible collection and local mode |
 | [0012](0012-freeze-monitoring.md) | Filesystem freeze monitoring |
+| [0013](0013-staged-access-cutover.md) | Staged access cutover with rollback |
+| [0014](0014-firewall-rule-ownership.md) | Firewall rules are owned by their comment |
 
 New records are numbered in order and never renumbered. If a decision is replaced, the old record stays and says which record replaced it.

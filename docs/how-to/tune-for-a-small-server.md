@@ -28,7 +28,11 @@ monitoring_netdata_go_d_modules: [wireguard]
 Apply with the monitoring playbook, then run the verification:
 
 ```bash
-ansible-playbook -i localhost, -c local luunavr.secure_vps.monitoring -e @host_vars.yml
+sudo -i
+cd /opt/secure-vps
+export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml
 ```
 
 ## What it bought (one test, one machine)

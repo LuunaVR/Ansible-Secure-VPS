@@ -11,6 +11,8 @@ import unittest
 
 import yaml
 
+from _helpers import find_bash
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ROLES = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "roles", "*")) if os.path.isdir(p))
 
@@ -127,6 +129,13 @@ class ExampleTests(unittest.TestCase):
                 if expected == "integer":
                     self.assertNotIsInstance(value, bool)
 
+    def test_the_pinned_commit_example_is_a_string_not_a_number(self):
+        # An all-digit placeholder written without quotes is read by YAML as an integer (and yamllint rejects it as an implicit octal value).
+        collections = load(os.path.join(ROOT, "examples", "requirements.yml"))["collections"]
+        for entry in collections:
+            self.assertIsInstance(entry["version"], str)
+            self.assertEqual(len(entry["version"]), 40)
+
     def test_examples_contain_only_documentation_values(self):
         text = read(os.path.join(ROOT, "examples", "host_vars.yml")) + read(os.path.join(ROOT, "examples", "inventory.yml"))
         for ip in re.findall(r"\b\d+\.\d+\.\d+\.\d+\b", text):
@@ -181,7 +190,7 @@ class FirewallRuleCheckTests(unittest.TestCase):
     ])
 
     def flagged(self):
-        bash = shutil.which("bash")
+        bash = find_bash()
         if not bash:
             self.skipTest("bash is not available")
         line = next(l for l in read(os.path.join(ROOT, "roles", "verify_baseline", "files", "verify-baseline.sh")).splitlines() if l.startswith("PUB=$("))

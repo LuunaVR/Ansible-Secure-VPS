@@ -261,7 +261,7 @@ def build():
         fields.append(("Journal Delays (24h)", "none over 2 s", True))
     names = cfg.get("peer_names", {})
     peers = []
-    for line in run(["wg", "show", "wg0", "dump"]).splitlines()[1:]:
+    for line in run(["wg", "show", cfg.get("tunnel_iface", "wg0"), "dump"]).splitlines()[1:]:
         p = line.split("\t")
         if len(p) >= 8:
             octet = p[3].split("/")[0].rsplit(".", 1)[-1]
