@@ -153,4 +153,7 @@
       <url>
         <loc>https://luunavr.github.io/Ansible-Secure-VPS/reference/verification-checks/</loc>
       </url>
+      <url>
+        <loc>https://luunavr.github.io/Ansible-Secure-VPS/setup/</loc>
+      </url>
 </urlset>
