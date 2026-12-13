@@ -52,11 +52,8 @@ def check_identity():
     return problems
 
 
-def check_commits(base, head, signatures=True, allow_github_web=False):
-    """Identity, UTC and signature of every new commit. With `allow_github_web` (used by the CI report only, never by the local hooks), the identity and
-    signature of a commit that GitHub created when a pull request was merged are not judged: its author is the contributor, who follows no personal rule.
-    Its time zone still is: GitHub stamps such a commit with the merging person's last known time zone unless the merge request names one, and a local
-    time zone on main identifies the maintainer. Merge with the API and a `Time-Zone: Etc/UTC` header (see docs/development/releases.md)."""
+def check_commits(base, head, signatures=True, allow_github_web=False, owner_login=None):
+    """Identity, UTC and signature of every new commit. `allow_github_web` and `owner_login` apply to commits GitHub created for a merged pull request."""
     problems = []
     if base and base != ZERO and subprocess.run(["git", "cat-file", "-e", base + "^{commit}"], capture_output=True).returncode == 0:
         rng = [f"{base}..{head}"]
@@ -67,9 +64,11 @@ def check_commits(base, head, signatures=True, allow_github_web=False):
         sha, ae, ce, ai, ci, sig = line.split("\t")
         short = sha[:9]
         if allow_github_web and ce.lower() == GITHUB_WEB_COMMITTER:
-            for label, date in (("author", ai), ("committer", ci)):
+            own = (f"+{owner_login.lower()}{NOREPLY}", f"{owner_login.lower()}{NOREPLY}") if owner_login else None
+            authored_by_owner = own is None or ae.lower().endswith(own[0]) or ae.lower() == own[1]
+            for label, date in ((("author", ai),) if authored_by_owner else ()) + (("committer", ci),):
                 if date.split(" ")[-1] != "+0000":
-                    problems.append(f"commit {short}: GitHub merge commit {label} time zone is not UTC (merge through the API with a Time-Zone: Etc/UTC header)")
+                    problems.append(f"commit {short}: GitHub merge commit {label} time zone is not UTC")
             continue
         for label, email, date in (("author", ae, ai), ("committer", ce, ci)):
             for p in ident_problems(label, email, date.split(" ")[-1]):
@@ -104,14 +103,17 @@ def main(argv=None):
     c.add_argument("head")
     c.add_argument("--no-signatures", action="store_true", help="CI cannot verify signatures (it has no public keys)")
     c.add_argument("--allow-github-web-commits", action="store_true",
-                   help="CI report only: do not judge commits that GitHub created when a pull request was merged in the web interface (the author is the contributor)")
+                   help="CI report only: relaxed rules for commits GitHub created for a merged pull request")
+    c.add_argument("--owner-login", default=None,
+                   help="the repository owner's GitHub login")
     sub.add_parser("refs")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "identity":
             problems = check_identity()
         elif args.cmd == "commits":
-            problems = check_commits(args.base, args.head, signatures=not args.no_signatures, allow_github_web=args.allow_github_web_commits)
+            problems = check_commits(args.base, args.head, signatures=not args.no_signatures, allow_github_web=args.allow_github_web_commits,
+                                     owner_login=args.owner_login)
         else:
             problems = check_refs(sys.stdin)
     except (RuntimeError, OSError, ValueError) as exc:

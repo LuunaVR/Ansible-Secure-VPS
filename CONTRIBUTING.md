@@ -11,24 +11,22 @@ Thanks for taking an interest. This project hardens servers, so changes are revi
 ## Setting up
 
 ```sh
-sh scripts/install-hooks.sh     # enables the repository's git hooks
 sh scripts/install-tools.sh     # downloads the pinned scanners into .local/tools
-sh scripts/doctor.sh            # confirms that the enforcement is active
 ```
 
-Run `sh scripts/preflight.sh` before you open a pull request. It runs the privacy and secret scans, the tests and the checks that CI repeats. The git hooks and the commit identity checks (`install-hooks.sh`, `doctor.sh`) are the maintainer's own enforcement: as a contributor you can skip the hooks, but keep the privacy rules above.
+Run `sh scripts/preflight.sh` before you open a pull request. It runs the privacy and secret scans and the tests that CI repeats.
 
 ## What a change needs
 
 - **Roles.** Variables are defined once, in the role's `meta/argument_specs.yml`. After changing one, run `python tools/generate_reference.py` and include the regenerated reference and schema; CI fails on drift.
 - **Behaviour changes** come with a test or a documented verification step, and an update to the documentation page that describes the behaviour.
 - **Security-relevant changes** (access, firewall, authentication, secrets, monitoring) explain their reasoning in the pull request, and a new decision record is added under `docs/decisions/` when the choice is a lasting one.
-- **One cohesive commit.** A pull request is one cohesive change and is squash-merged by the maintainer. You do not need to follow the maintainer's personal Git rules: use any commit messages, your own identity (a GitHub noreply address if you prefer to keep your e-mail private) and any time zone. Only the maintainer merges, and writes the squash commit's title as `type: subject (#N)` (Conventional Commits, lowercase, one line, with the pull request number). The maintainer's own commits follow stricter rules (no commas, at most seven words including the type, signed, UTC); none of them apply to your pull request.
+- **One cohesive change.** A pull request is one cohesive change and is squash-merged.
 
 ## Things that are refused
 
-- Weakening a check, the scanner, the hooks or CI to make something pass.
-- Bypassing the hooks (`--no-verify`) or force-adding ignored files.
+- Weakening a check, the scanner or CI to make something pass.
+- Force-adding ignored files.
 - Third-party code or dependencies added without a licence that is compatible with the AGPL-3.0 and an entry in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Documentation

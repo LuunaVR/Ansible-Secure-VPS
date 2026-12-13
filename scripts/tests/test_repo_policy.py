@@ -76,12 +76,12 @@ class CommitPolicyTests(unittest.TestCase):
                 os.environ[k] = v
         self.tmp.cleanup()
 
-    def commit(self, name, mail=NOREPLY_MAIL, date="2026-01-02T03:04:05+0000", committer_mail=None):
+    def commit(self, name, mail=NOREPLY_MAIL, date="2026-01-02T03:04:05+0000", committer_mail=None, committer_date=None):
         with open(os.path.join(self.repo, name), "w") as fh:
             fh.write(name)
         git(self.repo, "add", name)
         env = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": mail, "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": committer_mail or mail,
-               "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+               "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": committer_date or date}
         git(self.repo, "commit", "-q", "-m", "docs: add file", env=env)
         return git(self.repo, "rev-parse", "HEAD").strip()
 
@@ -98,6 +98,21 @@ class CommitPolicyTests(unittest.TestCase):
         problems = rp.check_commits(rp.ZERO, head, signatures=False, allow_github_web=True)
         self.assertEqual(len(problems), 2)  # author and committer
         self.assertTrue(all("time zone is not UTC" in p for p in problems))
+
+    def test_a_github_merge_commit_author_date_is_judged_only_for_the_owner(self):
+        owner = "1+maintainer@users.noreply.github.com"
+        local, utc = "2026-01-02T03:04:05-0700", "2026-01-02T10:04:05+0000"
+        web = "noreply@github.com"
+        c1 = self.commit("c1.md", mail=OTHER_MAIL, date=local, committer_mail=web, committer_date=utc)
+        self.assertEqual(rp.check_commits(rp.ZERO, c1, signatures=False, allow_github_web=True, owner_login="maintainer"), [])
+        c2 = self.commit("c2.md", mail=OTHER_MAIL, date=utc, committer_mail=web, committer_date=local)
+        self.assertEqual(len(rp.check_commits(c1, c2, signatures=False, allow_github_web=True, owner_login="maintainer")), 1)
+        c3 = self.commit("c3.md", mail=owner, date=local, committer_mail=web, committer_date=utc)
+        problems = rp.check_commits(c2, c3, signatures=False, allow_github_web=True, owner_login="Maintainer")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("author time zone is not UTC", problems[0])
+        c4 = self.commit("c4.md", mail="2+notmaintainer@users.noreply.github.com", date=local, committer_mail=web, committer_date=utc)
+        self.assertEqual(rp.check_commits(c3, c4, signatures=False, allow_github_web=True, owner_login="maintainer"), [])
         self.assertFalse(any("-0700" in p for p in problems))  # the offset itself is never printed
 
     def test_compliant_commit_passes_without_signature_check(self):
