@@ -133,7 +133,10 @@ jobs:
         run: |
           set -eu
           actual=$(sha256sum "$RUNNER_TEMP/artifact/site.tar" | cut -d' ' -f1)
-          [ -n "$EXPECTED" ] && [ "$actual" = "$EXPECTED" ] || { echo "the archive does not match the digest recorded by the build job" >&2; exit 1; }
+          if [ -z "$EXPECTED" ] || [ "$actual" != "$EXPECTED" ]; then
+            echo "the archive does not match the digest recorded by the build job" >&2
+            exit 1
+          fi
       - name: Unpack it, refusing links, special files, escaping paths and unexpected file types
         run: |
           python3 -I tools/unpack_site.py "$RUNNER_TEMP/artifact/site.tar" "$RUNNER_TEMP/site" --policy .privacy-policy.json

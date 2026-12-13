@@ -2,9 +2,9 @@
 
 `luunavr.secure_vps` is an Ansible collection that turns a fresh Linux VPS into a hardened, monitored and verifiable host. It is a baseline: it knows nothing about what you will run on the server. A website, a service or a database all sit on top of it and only tell the firewall which ports they need (see [Services and Ports](services-and-ports.md)).
 
-<div class="diagram">
-<a class="diagram-light" href="../assets/diagrams/overview-light.png"><img src="../assets/diagrams/overview-light.png" alt="Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to SSH access. The Secure VPS Baseline hardens SSH, configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels. Your workload declares its ports to the server firewall. You can also log in to the provider console, which gives recovery access to the server."></a>
-<a class="diagram-dark" href="../assets/diagrams/overview-dark.png" aria-hidden="true" tabindex="-1"><img src="../assets/diagrams/overview-dark.png" alt=""></a>
+<div class="diagram" markdown>
+[![Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to SSH access. The Secure VPS Baseline hardens SSH, configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels. Your workload declares its ports to the server firewall. You can also log in to the provider console, which gives recovery access to the server.](../assets/diagrams/overview-light.png)](../assets/diagrams/overview-light.png){ .diagram-light }
+[![](../assets/diagrams/overview-dark.png)](../assets/diagrams/overview-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
 </div>
 
 ## What it does

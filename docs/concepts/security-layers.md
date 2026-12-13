@@ -2,9 +2,9 @@
 
 The baseline is a chain of independent protections. Each layer assumes the one before it has failed, so a single mistake or a single stolen secret does not give access to the server.
 
-<div class="diagram">
-<a class="diagram-light" href="../assets/diagrams/security-layers-light.png"><img src="../assets/diagrams/security-layers-light.png" alt="A chain of protections from the provider to your server: panel account, provider firewall, server firewall, WireGuard tunnel, key-only SSH, separate accounts, then monitoring and audit, with snapshots and backups at the provider as the recovery layer."></a>
-<a class="diagram-dark" href="../assets/diagrams/security-layers-dark.png" aria-hidden="true" tabindex="-1"><img src="../assets/diagrams/security-layers-dark.png" alt=""></a>
+<div class="diagram" markdown>
+[![A chain of protections from the provider to your server: panel account, provider firewall, server firewall, WireGuard tunnel, key-only SSH, separate accounts, then monitoring and audit, with snapshots and backups at the provider as the recovery layer.](../assets/diagrams/security-layers-light.png)](../assets/diagrams/security-layers-light.png){ .diagram-light }
+[![](../assets/diagrams/security-layers-dark.png)](../assets/diagrams/security-layers-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
 </div>
 
 ## The chain, in order

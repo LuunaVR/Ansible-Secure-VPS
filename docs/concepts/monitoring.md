@@ -2,9 +2,9 @@
 
 The monitoring layer is optional and installed by its own playbook, `luunavr.secure_vps.monitoring`, so it can be applied and verified separately from the baseline. It has two parts: the monitoring agent (a small set of `vpsmon-*` tools, Python standard library only) and an optional local-only Netdata dashboard.
 
-<div class="diagram">
-<a class="diagram-light" href="../assets/diagrams/monitoring-alerts-light.png"><img src="../assets/diagrams/monitoring-alerts-light.png" alt="On your server, login and sudo events, boots and shutdowns and Netdata dashboard alarms feed the monitoring tools. The tools post to four Discord channels: uptime, system, security and digest. The tools also send a heartbeat every minute to a check at an external service, which alerts the uptime channel if the heartbeat stops."></a>
-<a class="diagram-dark" href="../assets/diagrams/monitoring-alerts-dark.png" aria-hidden="true" tabindex="-1"><img src="../assets/diagrams/monitoring-alerts-dark.png" alt=""></a>
+<div class="diagram" markdown>
+[![On your server, login and sudo events, boots and shutdowns and Netdata dashboard alarms feed the monitoring tools. The tools post to four Discord channels: uptime, system, security and digest. The tools also send a heartbeat every minute to a check at an external service, which alerts the uptime channel if the heartbeat stops.](../assets/diagrams/monitoring-alerts-light.png)](../assets/diagrams/monitoring-alerts-light.png){ .diagram-light }
+[![](../assets/diagrams/monitoring-alerts-dark.png)](../assets/diagrams/monitoring-alerts-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
 </div>
 
 ## Goals

@@ -2,9 +2,9 @@
 
 Administration happens only through a private WireGuard tunnel. The one public service of the baseline is the WireGuard UDP port. Everything else, including SSH and the optional Netdata dashboard, is invisible from the internet.
 
-<div class="diagram">
-<a class="diagram-light" href="../assets/diagrams/access-and-network-light.png"><img src="../assets/diagrams/access-and-network-light.png" alt="Your admin laptop sends encrypted UDP traffic through the provider firewall and the server firewall to the WireGuard tunnel on your server. Through the tunnel it reaches key-only SSH and the Netdata dashboard. Other internet users can reach only declared public ports. You can also log in to the provider console, which gives recovery access to the server."></a>
-<a class="diagram-dark" href="../assets/diagrams/access-and-network-dark.png" aria-hidden="true" tabindex="-1"><img src="../assets/diagrams/access-and-network-dark.png" alt=""></a>
+<div class="diagram" markdown>
+[![Your admin laptop sends encrypted UDP traffic through the provider firewall and the server firewall to the WireGuard tunnel on your server. Through the tunnel it reaches key-only SSH and the Netdata dashboard. Other internet users can reach only declared public ports. You can also log in to the provider console, which gives recovery access to the server.](../assets/diagrams/access-and-network-light.png)](../assets/diagrams/access-and-network-light.png){ .diagram-light }
+[![](../assets/diagrams/access-and-network-dark.png)](../assets/diagrams/access-and-network-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
 </div>
 
 ## The tunnel
