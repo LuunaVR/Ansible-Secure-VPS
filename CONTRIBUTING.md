@@ -21,7 +21,7 @@ Run `sh scripts/preflight.sh` before you open a pull request. It runs the privac
 - **Roles.** Variables are defined once, in the role's `meta/argument_specs.yml`. After changing one, run `python tools/generate_reference.py` and include the regenerated reference and schema; CI fails on drift.
 - **Behaviour changes** come with a test or a documented verification step, and an update to the documentation page that describes the behaviour.
 - **Security-relevant changes** (access, firewall, authentication, secrets, monitoring) explain their reasoning in the pull request, and a new decision record is added under `docs/decisions/` when the choice is a lasting one.
-- **One cohesive change.** A pull request is one cohesive change and is squash-merged.
+- **One cohesive change.** A pull request is one cohesive change and is merged as a single commit.
 
 ## Things that are refused
 
