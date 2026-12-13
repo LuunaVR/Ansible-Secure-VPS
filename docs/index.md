@@ -5,8 +5,8 @@
 [Set up your server](setup.md){ .md-button .md-button--primary }
 
 <div class="diagram" markdown>
-[![Your admin laptop connects through a WireGuard tunnel to key-only SSH on your server. On the server, the Secure VPS Baseline hardens SSH and installs the monitoring tools, which send alerts to your Discord channels.](assets/diagrams/readme-overview-light.png){ width="400" }](assets/diagrams/readme-overview-light.png){ .diagram-light }
-[![](assets/diagrams/readme-overview-dark.png){ width="400" }](assets/diagrams/readme-overview-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
+[![Your admin laptop connects through a WireGuard tunnel to the Secure VPS Baseline on your server, which sends alerts to Discord.](assets/diagrams/readme-overview-light.png){ width="281" }](assets/diagrams/readme-overview-light.png){ .diagram-light }
+[![](assets/diagrams/readme-overview-dark.png){ width="281" }](assets/diagrams/readme-overview-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
 </div>
 
 ## What you get

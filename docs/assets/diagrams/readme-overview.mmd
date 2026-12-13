@@ -13,14 +13,10 @@ flowchart TB
   end
   subgraph Server["Your Server"]
     Base(Secure VPS Baseline):::key
-    SSH(Key-Only SSH)
-    Tools(Monitoring Tools)
   end
-  subgraph Discord["Your Discord"]
-    Chan(Alert Channels)
+  subgraph Cloud["Cloud"]
+    Chan(Discord Alerts)
   end
-  Laptop -->|WireGuard Tunnel| SSH
-  Base -->|Hardens| SSH
-  Base -->|Installs| Tools
-  Tools -->|Alerts| Chan
+  Laptop -->|WireGuard Tunnel| Base
+  Base -->|Alerts| Chan
   classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px

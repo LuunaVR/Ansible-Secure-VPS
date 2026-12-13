@@ -2,6 +2,11 @@
 
 An Ansible collection that turns a fresh Ubuntu VPS into a locked-down, monitored server, without locking you out on the way.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/readme-overview-dark.png">
+  <img src="docs/assets/diagrams/readme-overview-light.png" width="281" alt="Your admin laptop connects through a WireGuard tunnel to the Secure VPS Baseline on your server, which sends alerts to Discord.">
+</picture>
+
 ## [Set up your server](https://luunavr.github.io/Ansible-Secure-VPS/setup/)
 
 Step by step, in your browser. It builds your configuration and the commands to run. Nothing you enter leaves the page.
