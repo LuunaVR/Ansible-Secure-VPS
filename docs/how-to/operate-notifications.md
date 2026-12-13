@@ -74,6 +74,7 @@ The open problems and cooldowns are kept in `/var/lib/vpsmon/state.json` (root o
 3. Apply the monitoring playbook; it copies the file to `/etc/vpsmon/webhooks.env` (root, `0600`) without logging the content:
 
    ```bash
+   sudo -i
    cd /opt/secure-vps
    export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
    ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml

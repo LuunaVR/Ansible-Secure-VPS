@@ -31,7 +31,7 @@ Start with the [documentation index](docs/index.md). The [variables](docs/refere
 
 ## Status
 
-Version 0.1.0, not yet released. The core roles were provisioned and verified on a fresh Ubuntu 26.04 server with ansible-core 2.20.1, run on the server itself (CI runs 2.20.12; use 2.20.7 or newer). Other distributions and remote-controller mode are untested. The staged access cutover and its rollback, the input checks, the ownership-aware firewall, the health monitor and the changes to the verification were written after that server test; they are covered by tests that simulate the system commands, and have not yet been run on a real server. The convergence workflow and the VM-level test have never run. [`docs/development/testing.md`](docs/development/testing.md) says exactly what has and has not been verified.
+Version 0.1.0. Tested end to end on a fresh Ubuntu 26.04 server at a provider (1 vCPU, 1 GB), with the distribution's ansible-core 2.20.1 run on the server itself, following the getting-started guide: the preview, the baseline, the confirmation through a real WireGuard tunnel from another machine, the monitoring playbook with Netdata, repeat runs that change nothing, and the verification passing all its checks. The automatic rollback was also seen restoring access on a real server. CI runs ansible-core 2.20.12 and applies the baseline to a GitHub runner for every pull request that touches it; 2.20.7 or newer is recommended. Other distributions, remote-controller mode and encrypted DNS on a real server are untested. [`docs/development/testing.md`](docs/development/testing.md) says exactly what has and has not been verified.
 
 ## Contributing and security
 

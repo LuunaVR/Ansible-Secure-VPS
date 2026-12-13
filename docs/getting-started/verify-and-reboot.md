@@ -7,6 +7,7 @@ After the first run, prove that the host matches the baseline, reboot, and prove
 The verification is a playbook that copies one read-only script to the host, runs it as root and fails when a check fails. It changes nothing except placing the script.
 
 ```bash
+sudo -i
 cd /opt/secure-vps
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml

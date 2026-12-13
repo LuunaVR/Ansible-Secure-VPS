@@ -69,6 +69,17 @@
     path: /usr/sbin/netdata
   register: monitoring_netdata__netdata_bin
 
+# A preview cannot go further on a host without Netdata: the repository was not added and the package, its user and its files do not exist yet.
+- name: Netdata would be installed and configured now (preview only)
+  ansible.builtin.debug:
+    msg: Netdata is not installed yet; a real run installs and configures it
+  changed_when: true
+  when: ansible_check_mode and not monitoring_netdata__netdata_bin.stat.exists
+
+- name: End the Netdata preview here
+  ansible.builtin.meta: end_role
+  when: ansible_check_mode and not monitoring_netdata__netdata_bin.stat.exists
+
 - name: Install Netdata without letting it start unconfigured (it would listen on all interfaces)
   when: not monitoring_netdata__netdata_bin.stat.exists
   block:

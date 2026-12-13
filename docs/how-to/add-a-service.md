@@ -27,6 +27,7 @@ An invalid entry stops the play with a message naming the entry and the allowed 
 The firewall comes from the baseline, and the list of expected listeners comes from the monitoring role, so run both, in this order:
 
 ```bash
+sudo -i
 cd /opt/secure-vps
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml --check

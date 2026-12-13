@@ -43,6 +43,7 @@ The heartbeat timer (`vpsmon-heartbeat.timer`) does nothing until that file exis
 Make sure the monitoring settings from [Configure](configure.md) are in your variables, then:
 
 ```bash
+sudo -i
 cd /opt/secure-vps
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml --check

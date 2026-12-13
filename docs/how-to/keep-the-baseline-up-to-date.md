@@ -29,6 +29,7 @@ collections:
 Reinstall over the old version:
 
 ```bash
+sudo -i
 cd /opt/secure-vps
 ansible-galaxy collection install -r requirements.yml -p collections --force
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"

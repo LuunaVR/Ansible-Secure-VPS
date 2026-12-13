@@ -48,7 +48,7 @@ ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_v
 Use `--check` without `--diff`: rendered files can contain values from your environment, and diff output would print them.
 
 !!! note
-    Check mode is a preview, not proof. On a brand-new host it can stop at a task that needs a tool a preview does not install (for example `ufw` or `wg`). If that happens, skip the preview and rely on your snapshot and console. The changed results of a real run and the verification are what count.
+    Check mode is a preview, not proof. On a brand-new host a few tasks need a package that a preview does not install (for example `auditd`); they show a red `fatal` line followed by `...ignoring`, which is expected. What counts in the preview is `failed=0` in the `PLAY RECAP`; after that, the changed results of a real run and the verification.
 
 ## 2. Apply
 

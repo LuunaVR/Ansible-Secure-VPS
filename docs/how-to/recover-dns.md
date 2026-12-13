@@ -89,6 +89,7 @@ resolvectl query example.com
 2. If you changed the managed files by hand instead, run the baseline again. The `dns_dot` role puts them back, and the play reloads the network configuration and restarts the resolver:
 
    ```bash
+   sudo -i
    cd /opt/secure-vps
    export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
    ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml

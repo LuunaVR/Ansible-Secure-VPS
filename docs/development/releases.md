@@ -13,9 +13,9 @@ The collection follows semantic versioning (`major.minor.patch`). The version li
 ## Preparing a release
 
 1. Update `CHANGELOG.md` and the version in `galaxy.yml`, and run `python3 tools/generate_reference.py` if variables changed.
-2. Run `sh scripts/preflight.sh` and the full test suite, and complete the VM-level test on a disposable machine.
+2. Run `sh scripts/preflight.sh` and the full test suite, check that the `converge` workflow passed on the pull request, and run the first-run flow on a disposable server (see [Testing](testing.md)).
 3. Scan the release notes, the changelog and the build artifacts for secrets and identifying information, including file metadata. The privacy scan covers the repository contents; the release workflow scans the built archive.
-4. The maintainer approves the commit and the tag, and pushes them.
+4. The changes reach `main` through a pull request that only the maintainer merges, writing the squash commit message. The maintainer then tags the merged commit `vX.Y.Z`, approves the tag push (`scripts/approve-push.sh vX.Y.Z`) and pushes the tag alone.
 
 ## What the release workflow does
 
@@ -33,7 +33,7 @@ Each step needs the maintainer's explicit approval; none of it happens automatic
 
 1. Scan every commit ever pushed, all refs, tags, releases, Actions logs, wikis and issues. Include the hidden pull request refs (`refs/pull/*`, which GitHub keeps even for closed pull requests and which cannot be removed) and the `pages` branch, whose bot commits are unsigned by design. Treat anything ever pushed as permanent. Decide which of the wiki, Projects and Issues to leave enabled; an empty one is still a place for content once the repository is public.
 2. Enable private vulnerability reporting (approved): on GitHub open the repository, **Settings**, then **Code security** (labelled **Advanced Security** or **Security** in some layouts), find **Private vulnerability reporting** and choose **Enable**. It needs repository admin rights. It reaches outside reporters only once the repository is public. `SECURITY.md` describes it.
-3. Settings: squash-only merging, Dependabot, workflow permissions and `main` protection are already set (see the enforcement page). When the repository becomes public, re-read them, set **Settings, Actions, General, Fork pull request workflows** to require approval for outside contributors (the private-repository behaviour of not running fork workflows no longer applies), and keep GitHub Pages off until the documentation is approved for publication.
+3. Settings: squash-only merging, Dependabot, workflow permissions and `main` protection are already set (see the enforcement page). When the repository becomes public, re-read them, and set **Settings, Actions, General, Fork pull request workflows** to require approval for outside contributors (the private-repository behaviour of not running fork workflows no longer applies).
 4. Confirm the licence file, `galaxy.yml` and the third-party notices are consistent: AGPL-3.0-only.
 5. Change the visibility only on the maintainer's explicit instruction.
 6. GitHub Pages: the `pages` branch exists and the docs workflow maintains it. Pages is enabled in the repository settings (source: branch `pages`, root folder) and serves its site publicly even while the repository itself is private, so every push to `main` republishes the documentation. Confirm that the first automatic update after a push to `main` reaches the site; the workflow's build request is best effort and unverified until then.
