@@ -1909,33 +1909,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../enforcement/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Enforcement
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../testing/" class="md-nav__link">
         
   
@@ -2044,21 +2017,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#preparing-a-release" class="md-nav__link">
+  <a href="#what-a-release-contains" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Preparing a release
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-the-release-workflow-does" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        What the release workflow does
+        What a release contains
       </span>
     </span>
   </a>
@@ -2070,17 +2032,6 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         After a release
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#before-the-repository-becomes-public" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Before the repository becomes public
       </span>
     </span>
   </a>
@@ -2194,21 +2145,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#preparing-a-release" class="md-nav__link">
+  <a href="#what-a-release-contains" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Preparing a release
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-the-release-workflow-does" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        What the release workflow does
+        What a release contains
       </span>
     </span>
   </a>
@@ -2220,17 +2160,6 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         After a release
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#before-the-repository-becomes-public" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Before the repository becomes public
       </span>
     </span>
   </a>
@@ -2257,39 +2186,14 @@
 
 
 <h1 id="releases">Releases<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h1>
-<p>Nothing is released without the maintainer's review. A release is a draft that the maintainer publishes by hand.</p>
 <h2 id="versioning">Versioning<a class="headerlink" href="#versioning" title="Permanent link">&para;</a></h2>
 <p>The collection follows semantic versioning (<code>major.minor.patch</code>). The version lives in <code>galaxy.yml</code>. Consumers pin a full commit id, not a tag, so a moved or re-created tag cannot change what they install; the tag is kept as a comment next to the commit id.</p>
 <h2 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h2>
 <p><code>CHANGELOG.md</code> lists changes under these headings, in this order, omitting empty ones: Added, Updated, Fixed, Removed.</p>
-<h2 id="preparing-a-release">Preparing a release<a class="headerlink" href="#preparing-a-release" title="Permanent link">&para;</a></h2>
-<ol>
-<li>Update <code>CHANGELOG.md</code> and the version in <code>galaxy.yml</code>, and run <code>python3 tools/generate_reference.py</code> if variables changed.</li>
-<li>Run <code>sh scripts/preflight.sh</code> and the full test suite, check that the <code>converge</code> workflow passed on the pull request, and run the first-run flow on a disposable server (see <a href="../testing/">Testing</a>).</li>
-<li>Scan the release notes, the changelog and the build artifacts for secrets and identifying information, including file metadata. The privacy scan covers the repository contents; the release workflow scans the built archive.</li>
-<li>
-<p>The changes reach <code>main</code> through a pull request that only the maintainer merges, never with the button on the website: GitHub stamps a web merge with the time zone the browser last reported, which would publish the maintainer's. Merge through the API with an explicit UTC time zone instead, naming the reviewed head commit so nothing newer is merged by accident:</p>
-<div class="highlight"><pre><span></span><code>gh<span class="w"> </span>api<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span><span class="s1">'repos/{owner}/{repo}/pulls/N/merge'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Time-Zone: Etc/UTC'</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-f<span class="w"> </span><span class="nv">merge_method</span><span class="o">=</span>squash<span class="w"> </span>-f<span class="w"> </span><span class="nv">sha</span><span class="o">=</span>HEAD_SHA<span class="w"> </span>-f<span class="w"> </span><span class="nv">commit_title</span><span class="o">=</span><span class="s1">'type: subject (#N)'</span>
-</code></pre></div>
-<p>Check the merge commit right away (<code>git fetch</code> and <code>git log -1 --format='%ad %cd' --date=iso-strict origin/main</code> must end in <code>Z</code>); the commit-format workflow also fails on a merge commit that is not in UTC. The maintainer then tags the merged commit <code>vX.Y.Z</code>, approves the tag push (<code>scripts/approve-push.sh vX.Y.Z</code>) and pushes the tag alone.</p>
-</li>
-</ol>
-<h2 id="what-the-release-workflow-does">What the release workflow does<a class="headerlink" href="#what-the-release-workflow-does" title="Permanent link">&para;</a></h2>
-<p>When a tag named <code>v*</code> is pushed, the <code>release</code> workflow builds the collection archive and a <code>SHA256SUMS</code> file, scans the archive contents, and creates a <strong>draft</strong> release with both attached. It never publishes. The maintainer reviews the draft and publishes it.</p>
-<p>Publishing the collection to Ansible Galaxy or any other registry also counts as a release and needs the maintainer's explicit approval; this project does not publish there automatically.</p>
+<h2 id="what-a-release-contains">What a release contains<a class="headerlink" href="#what-a-release-contains" title="Permanent link">&para;</a></h2>
+<p>Each release on GitHub carries the collection archive and a <code>SHA256SUMS</code> file for it.</p>
 <h2 id="after-a-release">After a release<a class="headerlink" href="#after-a-release" title="Permanent link">&para;</a></h2>
 <p>Consumers update their pin to the new commit id and follow <a href="../../how-to/keep-the-baseline-up-to-date/">Keep the baseline up to date</a>.</p>
-<h2 id="before-the-repository-becomes-public">Before the repository becomes public<a class="headerlink" href="#before-the-repository-becomes-public" title="Permanent link">&para;</a></h2>
-<p>Each step needs the maintainer's explicit approval; none of it happens automatically.</p>
-<ol>
-<li>Scan every commit ever pushed, all refs, tags, releases, Actions logs, wikis and issues. Include the hidden pull request refs (<code>refs/pull/*</code>, which GitHub keeps even for closed pull requests and which cannot be removed) and the <code>pages</code> branch, whose bot commits are unsigned by design. Treat anything ever pushed as permanent. Decide which of the wiki, Projects and Issues to leave enabled; an empty one is still a place for content once the repository is public.</li>
-<li>Enable private vulnerability reporting (approved): on GitHub open the repository, <strong>Settings</strong>, then <strong>Code security</strong> (labelled <strong>Advanced Security</strong> or <strong>Security</strong> in some layouts), find <strong>Private vulnerability reporting</strong> and choose <strong>Enable</strong>. It needs repository admin rights. It reaches outside reporters only once the repository is public. <code>SECURITY.md</code> describes it.</li>
-<li>Settings: squash-only merging, Dependabot, workflow permissions and <code>main</code> protection are already set (see the enforcement page). When the repository becomes public, re-read them, and set <strong>Settings, Actions, General, Fork pull request workflows</strong> to require approval for outside contributors (the private-repository behaviour of not running fork workflows no longer applies).</li>
-<li>Confirm the licence file, <code>galaxy.yml</code> and the third-party notices are consistent: AGPL-3.0-only.</li>
-<li>Change the visibility only on the maintainer's explicit instruction.</li>
-<li>GitHub Pages: the <code>pages</code> branch exists and the docs workflow maintains it. Pages is enabled in the repository settings (source: branch <code>pages</code>, root folder) and serves its site publicly even while the repository itself is private, so every push to <code>main</code> republishes the documentation. Confirm that the first automatic update after a push to <code>main</code> reaches the site; the workflow's build request is best effort and unverified until then.</li>
-</ol>
 
 
 

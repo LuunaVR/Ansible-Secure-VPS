@@ -1907,33 +1907,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../enforcement/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Enforcement
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../testing/" class="md-nav__link">
         
   
@@ -2335,7 +2308,7 @@
 <div class="highlight"><pre><span></span><code>.tools/docs-venv/bin/pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements-docs-fallback.txt
 .tools/docs-venv/bin/mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </code></pre></div>
-<p>CI builds the site with both generators on every change and checks the rendered output. After a push to <code>main</code>, publishing happens in two separated stages: the <code>archive</code> job (read-only token, no credentials on disk) installs the hash-pinned generator, builds and checks the site and uploads it as one archive with its digest; the <code>publish</code> job, the only one with write permission, installs no package and runs no generator. It verifies the digest, unpacks the archive with <code>tools/unpack_site.py</code> (regular files and directories only, paths that stay inside the destination, only the file types the privacy policy lists), applies the generated-site privacy scan, and pushes a fast-forward of the <code>pages</code> branch (generated static files only; see <a href="../enforcement/#the-generated-website-the-pages-branch">Enforcement</a>). The token is handed to just the two steps that talk to GitHub. The site loads no web fonts and makes no request to a third party when it is read; a link you click leaves the site. The maintainer enables GitHub Pages in the repository settings (source: the <code>pages</code> branch, root folder); GitHub Pages for a private repository needs a paid plan, so it is normally enabled once the repository is public.</p>
+<p>CI builds the site with both generators on every change and checks the rendered output. After a push to <code>main</code>, publishing happens in two separated stages: the <code>archive</code> job (read-only token, no credentials on disk) installs the hash-pinned generator, builds and checks the site and uploads it as one archive with its digest; the <code>publish</code> job, the only one with write permission, installs no package and runs no generator. It verifies the digest, unpacks the archive with <code>tools/unpack_site.py</code> (regular files and directories only, paths that stay inside the destination, only the file types the privacy policy lists), applies the generated-site privacy scan, and pushes a fast-forward of the <code>pages</code> branch (generated static files only). The token is handed to just the two steps that talk to GitHub. The site loads no web fonts and makes no request to a third party when it is read; a link you click leaves the site.</p>
 <h2 id="planned-configurator">Planned: configurator<a class="headerlink" href="#planned-configurator" title="Permanent link">&para;</a></h2>
 <p>A configurator that generates a variables file from answers is a possible later addition. It will be built on the generated schema (<code>schema/secure_vps.schema.json</code>) once the variables are stable, so it cannot drift from the roles.</p>
 
