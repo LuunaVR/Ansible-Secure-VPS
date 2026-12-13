@@ -43,3 +43,283 @@
   outline: 2px solid var(--md-accent-fg-color, currentColor);
   outline-offset: 2px;
 }
+
+/* The setup page (docs/assets/javascripts/setup.js). It follows the site's own colours, light and dark. */
+.wizard {
+  max-width: 34rem;
+  margin: 1rem 0 2rem;
+}
+
+.wizard button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wizard .wiz-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.wizard .wiz-title {
+  margin: 0;
+  outline: none;
+}
+
+.wizard .wiz-count {
+  font-size: 0.7rem;
+  color: var(--md-default-fg-color--light);
+  white-space: nowrap;
+}
+
+.wizard .wiz-bar {
+  height: 4px;
+  margin: 0.5rem 0 1.2rem;
+  border-radius: 2px;
+  background: var(--md-default-fg-color--lightest);
+}
+
+.wizard .wiz-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--md-accent-fg-color);
+}
+
+.wizard .wiz-body {
+  min-height: 12rem;
+}
+
+.wizard .wiz-line {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+}
+
+.wizard .wiz-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.8rem 0 0.3rem;
+  font-size: 0.7rem;
+  color: var(--md-default-fg-color--light);
+}
+
+.wizard .wiz-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.6rem;
+  font-style: italic;
+  cursor: help;
+}
+
+.wizard input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.wizard input.wiz-mono {
+  font-family: var(--md-code-font-family, monospace);
+  font-size: 0.7rem;
+}
+
+.wizard input[type="text"]:focus {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 1px;
+}
+
+.wizard .wiz-msg {
+  min-height: 1.1rem;
+  margin: 0.2rem 0 0;
+  font-size: 0.65rem;
+}
+
+.wizard .wiz-msg.ok {
+  color: var(--md-typeset-a-color);
+}
+
+.wizard .wiz-msg.bad,
+.wizard .wiz-err {
+  color: var(--md-code-hl-special-color, #d32f2f);
+}
+
+.wizard .wiz-err {
+  min-height: 1.2rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.7rem;
+}
+
+.wizard .wiz-code {
+  position: relative;
+  margin: 0 0 0.6rem;
+  border-radius: 0.2rem;
+  background: var(--md-code-bg-color);
+}
+
+.wizard .wiz-code pre {
+  margin: 0;
+  padding: 0.6rem 4.2rem 0.6rem 0.8rem;
+  overflow-x: auto;
+}
+
+.wizard .wiz-code code {
+  background: none;
+  padding: 0;
+  font-size: 0.68rem;
+  white-space: pre;
+}
+
+.wizard .wiz-copy {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+  font-size: 0.65rem;
+}
+
+.wizard .wiz-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.wizard .wiz-choice button {
+  padding: 1.1rem 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.3rem;
+  background: var(--md-default-bg-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.wizard .wiz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.wizard .wiz-chips button,
+.wizard .wiz-seg button {
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 1rem;
+  background: var(--md-default-bg-color);
+  font-size: 0.7rem;
+}
+
+.wizard .wiz-seg {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 0.7rem;
+}
+
+.wizard [aria-pressed="true"] {
+  border-color: var(--md-accent-fg-color);
+  background: var(--md-accent-fg-color);
+  color: var(--md-accent-bg-color, #fff);
+}
+
+.wizard .wiz-details {
+  margin: 0.4rem 0 0.8rem;
+  font-size: 0.7rem;
+}
+
+.wizard .wiz-details > summary {
+  cursor: pointer;
+  color: var(--md-typeset-a-color);
+}
+
+.wizard .wiz-details-body {
+  margin-top: 0.5rem;
+  padding: 0.7rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.3rem;
+}
+
+.wizard .wiz-warn {
+  margin: 0 0 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.3rem;
+  background: var(--md-code-bg-color);
+  border-left: 4px solid var(--md-accent-fg-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.wizard .wiz-text {
+  margin: 0.4rem 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+  text-decoration: underline;
+}
+
+.wizard .wiz-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.8rem;
+}
+
+.wizard .wiz-nav button {
+  padding: 0.45rem 1.4rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+  font-size: 0.75rem;
+}
+
+.wizard .wiz-nav .wiz-next {
+  border-color: var(--md-accent-fg-color);
+  background: var(--md-accent-fg-color);
+  color: var(--md-accent-bg-color, #fff);
+}
+
+.wizard .wiz-offscreen {
+  position: fixed;
+  top: -100px;
+  opacity: 0;
+}
+
+/* Material styles every details element as an admonition; on the setup page it is a plain, quiet disclosure. */
+.md-typeset .wizard details.wiz-details {
+  margin: 0.4rem 0 0.8rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.md-typeset .wizard details.wiz-details > summary {
+  margin: 0;
+  padding: 0;
+  background: none;
+  font-weight: 400;
+}
+
+.md-typeset .wizard details.wiz-details > summary::before,
+.md-typeset .wizard details.wiz-details > summary::after {
+  display: none;
+}
+
+.md-typeset .wizard details.wiz-details > summary::marker {
+  color: var(--md-typeset-a-color);
+}

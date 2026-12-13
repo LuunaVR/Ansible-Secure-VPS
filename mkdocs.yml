@@ -43,8 +43,13 @@ markdown_extensions:
 extra_css:
   - assets/stylesheets/extra.css
 
+extra_javascript:
+  - assets/javascripts/setup-release.js
+  - assets/javascripts/setup.js
+
 nav:
   - Home: index.md
+  - Set Up Your Server: setup.md
   - Getting Started:
       - Prerequisites: getting-started/prerequisites.md
       - Install the Collection: getting-started/install-the-collection.md

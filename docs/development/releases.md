@@ -14,4 +14,6 @@ Each release on GitHub carries the collection archive and a `SHA256SUMS` file fo
 
 ## After a release
 
+Set `tag` and `commit` in `docs/assets/javascripts/setup-release.js` to the new release, so the setup page installs it.
+
 Consumers update their pin to the new commit id and follow [Keep the baseline up to date](../how-to/keep-the-baseline-up-to-date.md).
