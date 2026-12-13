@@ -30,12 +30,11 @@
   display: block;
 }
 
-/* Narrow screens: keep the labels readable at their natural size and let the reader scroll sideways (or tap the image to open it full size),
-   instead of shrinking the whole diagram until its text is unreadable. Desktop keeps the fit-to-column layout. */
+/* Each image carries its display width (half its pixel width: the images are drawn at 2x). Wider than the column on a desktop, it shrinks to fit;
+   on a narrow screen it keeps that width and the reader scrolls sideways (or taps the image to open it full size), so the labels stay readable. */
 @media (max-width: 760px) {
   .diagram img {
     max-width: none;
-    width: 640px;
     margin: 0;
   }
 }
