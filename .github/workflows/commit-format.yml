@@ -5,7 +5,8 @@ name: Commit format
 # reports an identity, time zone or push-shape violation on GitHub for pushes to main. The message rule is deliberately NOT checked here: only the
 # maintainer can merge into main and writes the squash commit's message, so a message can never make main fail.
 # It does NOT run on pull requests: a contributor follows none of the maintainer's personal Git rules. A commit that GitHub created for a merged pull
-# request (authored by the contributor) is accepted here.
+# request (authored by the contributor) is accepted here, except that its timestamps must be UTC: GitHub stamps a merge with the merging person's
+# last known time zone unless the merge request names one, so merges go through the API with a Time-Zone: Etc/UTC header.
 on:
   push:
     branches: [main]
@@ -23,7 +24,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the commit identity and timestamps (a commit GitHub created for a merged pull request is authored by the contributor and is not judged)
+      - name: Check the commit identity and timestamps (a GitHub merge commit's identity is not judged, its UTC timestamps are)
         env:
           BASE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}

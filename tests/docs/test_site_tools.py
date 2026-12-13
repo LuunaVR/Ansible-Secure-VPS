@@ -154,6 +154,14 @@ class UnpackTests(unittest.TestCase):
         self.refused(self.file("run.py"))
         self.refused(self.file("script.sh"))
         self.refused(self.file("noextension"))
+        self.refused(self.file("LICENSE.sh"))
+        self.refused(self.file("license"))  # names are exact, not case-insensitive
+
+    def test_the_generator_licence_notice_and_nojekyll_are_accepted_by_exact_name(self):
+        count = unpack_site.unpack(self.archive(self.file("assets/javascripts/LICENSE"), self.file(".nojekyll"), self.file("index.html")),
+                                   self.dest, self.extensions)
+        self.assertEqual(count, 3)
+        self.assertTrue(os.path.exists(os.path.join(self.dest, "assets", "javascripts", "LICENSE")))
 
     def test_limits_apply(self):
         original = unpack_site.MAX_BYTES
