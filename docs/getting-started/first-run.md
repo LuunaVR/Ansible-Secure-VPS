@@ -17,8 +17,8 @@ The baseline does not close the way you are using now until you have proven the 
 You finish the cutover yourself in step 4, from a **new** SSH session through the tunnel, with `sudo secure-vps-access confirm`.
 
 <div class="diagram" markdown>
-[![On your server, a baseline run adds a temporary SSH rule, hardens SSH and starts a rollback timer. If the confirmation window expires, the previous SSH configuration is restored. From your admin laptop you open a new session and confirm access, which removes the temporary rule and cancels the rollback.](../assets/diagrams/staged-cutover-light.png)](../assets/diagrams/staged-cutover-light.png){ .diagram-light }
-[![](../assets/diagrams/staged-cutover-dark.png)](../assets/diagrams/staged-cutover-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
+[![On your server, a baseline run adds a temporary SSH rule, hardens SSH and starts a rollback timer. If the confirmation window expires, the previous SSH configuration is restored. From your admin laptop you open a new session and confirm access, which removes the temporary rule and cancels the rollback.](../assets/diagrams/staged-cutover-light.png){ width="542" }](../assets/diagrams/staged-cutover-light.png){ .diagram-light }
+[![](../assets/diagrams/staged-cutover-dark.png){ width="542" }](../assets/diagrams/staged-cutover-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
 </div>
 
 !!! warning "If the run stops because the automatic rollback could not be armed"
