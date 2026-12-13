@@ -3,7 +3,7 @@
 `luunavr.secure_vps` is an Ansible collection that turns a fresh Linux VPS into a hardened, monitored and verifiable host. It is a baseline: it knows nothing about what you will run on the server. A website, a service or a database all sit on top of it and only tell the firewall which ports they need (see [Services and Ports](services-and-ports.md)).
 
 <div class="diagram" markdown>
-[![Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to SSH access. The Secure VPS Baseline hardens SSH, configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels. Your workload declares its ports to the server firewall. You can also log in to the provider console, which gives recovery access to the server.](../assets/diagrams/overview-light.png)](../assets/diagrams/overview-light.png){ .diagram-light }
+[![Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to key-only SSH. On the server, the Secure VPS Baseline configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels.](../assets/diagrams/overview-light.png)](../assets/diagrams/overview-light.png){ .diagram-light }
 [![](../assets/diagrams/overview-dark.png)](../assets/diagrams/overview-dark.png){ .diagram-dark aria-hidden="true" tabindex="-1" }
 </div>
 

@@ -1,19 +1,25 @@
+---
+config:
+  layout: elk
+  elk:
+    nodePlacementStrategy: BRANDES_KOEPF
+    mergeEdges: false
+    lineHops: false
+    nodePlacementAlignment: LEFTDOWN
+---
 flowchart TB
   subgraph Devices["Your Devices"]
     Laptop(Admin Laptop)
   end
   subgraph Provider["Your Provider"]
-    Console(Provider Console)
     PFW(Provider Firewall)
   end
   subgraph Server["Your Server"]
+    Base(Secure VPS Baseline):::key
     UFW(Server Firewall)
     Tunnel(WireGuard Tunnel)
-    SSH(SSH Access)
-    Base(Secure VPS Baseline):::key
+    SSH(Key-Only SSH)
     Tools(Monitoring Tools)
-    Work(Your Workload)
-    Rec(Recovery Login)
   end
   subgraph Discord["Your Discord"]
     Chan(Alert Channels)
@@ -22,11 +28,7 @@ flowchart TB
   PFW --> UFW
   UFW --> Tunnel
   Tunnel --> SSH
-  Base -->|Hardens| SSH
   Base -->|Configures| UFW
   Base -->|Installs| Tools
   Tools -->|Alerts| Chan
-  Laptop -->|Login| Console
-  Console --> Rec
-  Work -.->|Declared Ports| UFW
   classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px

@@ -6,7 +6,7 @@ It ships as the Ansible collection `luunavr.secure_vps` and turns a new server i
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/overview-dark.png">
-  <img src="docs/assets/diagrams/overview-light.png" alt="Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to SSH access. The Secure VPS Baseline hardens SSH, configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels. Your workload declares its ports to the server firewall. You can also log in to the provider console, which gives recovery access to the server.">
+  <img src="docs/assets/diagrams/overview-light.png" alt="Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to key-only SSH. On the server, the Secure VPS Baseline configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels.">
 </picture>
 
 ## What you get

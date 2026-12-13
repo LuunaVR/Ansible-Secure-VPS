@@ -15,7 +15,7 @@ The documentation is plain Markdown under `docs/`. It does not depend on a site 
 
 Render with a headless browser and a locally installed Mermaid in a git-ignored folder (`.tools/`), then delete the tooling. Strip any metadata and inspect each image, because the privacy scan also checks PNG metadata and a diagram is as much a publication as a page.
 
-The house style is Mermaid's `base` theme: white (light) or near-black (dark) rounded nodes with a violet border, the one key component filled violet, containers in a soft neutral, container titles left-aligned on a solid pill so no line runs through the text, and edge labels on a solid background. Re-render all diagrams together when the style changes, so the set stays consistent.
+The house style is Mermaid's `base` theme with the ELK layout (set in each source's front matter): white (light) or near-black (dark) rounded nodes with a violet border, the one key component filled violet, containers in a soft neutral, container titles on a solid pill that sits on the container's border where no line crosses it, and edge labels on a solid rounded background. Lines are straight with sharp right-angle turns, used sparingly: no curves, and no line hops. Keep each diagram small enough that its lines do not need to cross. Re-render all diagrams together when the style changes, so the set stays consistent.
 
 ## The site generator
 

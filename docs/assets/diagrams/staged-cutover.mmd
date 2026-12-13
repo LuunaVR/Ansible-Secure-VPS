@@ -1,20 +1,28 @@
+---
+config:
+  layout: elk
+  elk:
+    nodePlacementStrategy: BRANDES_KOEPF
+    mergeEdges: false
+    lineHops: false
+    nodePlacementAlignment: LEFTDOWN
+---
 flowchart TB
-  subgraph Devices["Your Devices"]
-    Laptop(Admin Laptop)
-  end
   subgraph Server["Your Server"]
     Run(Baseline Run):::key
     Temp(Temporary SSH Rule)
     Hard(Hardened SSH)
     Timer(Rollback Timer)
-    Back(Previous SSH Restored)
-    Confirm(Confirm Access)
     Done(Temporary Rule Removed)
+    Back(Previous SSH Restored)
+  end
+  subgraph Devices["Your Devices"]
+    Laptop(Admin Laptop)
   end
   Run --> Temp
   Temp --> Hard
   Hard --> Timer
+  Laptop -->|Confirm in New Session| Timer
+  Timer -->|Confirmed| Done
   Timer -.->|Window Expires| Back
-  Laptop -->|New Session| Confirm
-  Confirm --> Done
   classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px
