@@ -5,3 +5,6 @@ base_packages_names:
   - fail2ban
   - chrony
   - unattended-upgrades
+# Tools whose setuid bit is removed (they stay installed and work through sudo). Use [] to leave every setuid bit as the image ships it.
+base_packages_setuid_removed:
+  - /usr/bin/ntfs-3g

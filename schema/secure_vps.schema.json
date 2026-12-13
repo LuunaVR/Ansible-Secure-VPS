@@ -7,7 +7,7 @@
     "access_cutover_confirm_minutes": {
       "type": "integer",
       "description": "Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back.",
-      "default": 30,
+      "default": 10,
       "x-used-by-roles": [
         "access_cutover"
       ]
@@ -129,6 +129,19 @@
         "fail2ban",
         "chrony",
         "unattended-upgrades"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "x-used-by-roles": [
+        "base_packages"
+      ]
+    },
+    "base_packages_setuid_removed": {
+      "type": "array",
+      "description": "Files whose setuid bit is removed. The tools stay installed and work for root and through sudo; only running them with root rights as an ordinary user stops. The change is recorded with dpkg-statoverride, so package updates keep it, and a file that already has an override is left alone. Use [] to keep every setuid bit; to give one back later, run sudo dpkg-statoverride --remove FILE and sudo chmod u+s FILE.",
+      "default": [
+        "/usr/bin/ntfs-3g"
       ],
       "items": {
         "type": "string"
@@ -560,9 +573,10 @@
     },
     "secure_vps_tunnel_iface": {
       "type": "string",
-      "description": "Name of the WireGuard tunnel interface (the digest reads the peers' last handshakes from it).",
+      "description": "Name of the WireGuard tunnel interface.",
       "default": "wg0",
       "x-used-by-roles": [
+        "access_cutover",
         "monitoring_agent",
         "monitoring_netdata",
         "preflight",

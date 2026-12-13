@@ -21,6 +21,7 @@ def environment(values=None):
     env.filters["regex_replace"] = lambda v, pattern, repl="": re.sub(pattern, repl, str(v))
     env.filters["regex_escape"] = lambda v: re.escape(str(v))
     env.filters["regex_findall"] = lambda v, pattern: re.findall(pattern, str(v))
+    env.filters["regex_search"] = lambda v, pattern: (lambda m: m.group(0) if m else None)(re.search(pattern, str(v)))
     env.filters["to_nice_json"] = lambda v, indent=1: __import__("json").dumps(v, indent=indent)
     env.tests["match"] = lambda v, pattern: re.match(pattern, str(v)) is not None
     env.tests["search"] = lambda v, pattern: re.search(pattern, str(v)) is not None

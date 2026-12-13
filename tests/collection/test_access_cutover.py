@@ -15,13 +15,14 @@ from _helpers import ROOT, environment, find_bash, posix, render_value
 
 TEMPLATE = os.path.join(ROOT, "roles", "access_cutover", "templates", "secure-vps-access.j2")
 SUBNET = "10.0.0.0/24"
+FAKE_WG_KEY = "A" * 43 + "="  # shaped like a WireGuard public key, but obviously not one
 
 
 def render(**overrides):
     values = {
         "secure_vps_admin_user": "admin", "accounts_agent_user": "agent", "accounts_agent_enabled": False, "accounts_key_dir": "/etc/ssh/authorized_keys",
         "accounts_key_from": "10.0.0.2", "secure_vps_wireguard_manage": True, "secure_vps_tunnel_subnet": SUBNET, "ssh_hardening_service": "ssh",
-        "access_cutover_confirm_minutes": 60, "secure_vps_access_state_dir": "/var/lib/secure-vps",
+        "access_cutover_confirm_minutes": 60, "secure_vps_access_state_dir": "/var/lib/secure-vps", "secure_vps_tunnel_iface": "wg0",
     }
     values.update(overrides)
     with open(TEMPLATE, encoding="utf-8") as fh:
@@ -51,6 +52,17 @@ class AccessToolTests(unittest.TestCase):
         self.fake("install", 'src=${@: -2:1}; dst=${@: -1}; cp "$src" "$dst"')
         self.fake("python3", f'exec "{posix(sys.executable)}" "$@"')
         self.fake("who", f'cat "{posix(self.dir)}/who.txt" 2>/dev/null')
+        self.fake("ss", f'cat "{posix(self.dir)}/ss.txt" 2>/dev/null')
+        # passwd: "-S" reports the password status kept in pwstate (P = usable password, L = none); a plain call chooses a password unless passwd-fails exists
+        self.fake("passwd", (
+            f'if [ "$1" = "-S" ]; then echo "$2 $(cat "{posix(self.dir)}/pwstate") 2026-01-01 0 99999 7 -1"; exit 0; fi\n'
+            f'echo "passwd $*" >> "{posix(self.log)}"\n'
+            f'[ -f "{posix(self.dir)}/passwd-fails" ] && exit 10\n'
+            f'echo P > "{posix(self.dir)}/pwstate"'
+        ))
+        self.write("pwstate", "P\n")
+        self.sudoers = os.path.join(self.dir, "sudoers.d")
+        os.makedirs(self.sudoers)
         self.fake("ufw", (
             f'case "$*" in\n'
             f'  "status") echo "Status: active" ;;\n'
@@ -88,13 +100,13 @@ class AccessToolTests(unittest.TestCase):
         """Runs the tool as sudo would. The terminal of the login session is found by walking up the process tree (see TerminalLookupTests, which
         runs that part for real against a fake process tree); here it is fixed, or absent when `tty` is empty."""
         env = dict(os.environ)
-        env.update({"SECURE_VPS_STATE_DIR": posix(self.state), "SECURE_VPS_DROPIN": posix(self.dropin), "TEST_TTY": tty or ""})
+        env.update({"SECURE_VPS_STATE_DIR": posix(self.state), "SECURE_VPS_DROPIN": posix(self.dropin), "SECURE_VPS_SUDOERS_DIR": posix(self.sudoers), "SECURE_VPS_WG_PUB": posix(os.path.join(self.dir, "wg0.pub")), "TEST_TTY": tty or ""})
         env.pop("SUDO_USER", None)
         if sudo_user:
             env["SUDO_USER"] = sudo_user
         # The fake commands are put first on PATH inside bash: Git's bash puts its own /usr/bin ahead of any inherited PATH.
         program = ('PATH="$1:$PATH"; script=$2; shift 2; SECURE_VPS_ACCESS_SOURCED=1; . "$script"; '
-                   'session_tty() { [ -n "$TEST_TTY" ] && echo "$TEST_TTY"; }; main "$@"')
+                   'session_find() { [ -n "$TEST_TTY" ] && echo "4242 $TEST_TTY"; }; parent_of() { echo 4241; }; main "$@"')
         command = [BASH, "-c", program, "runner", posix(self.bin), posix(script or self.script), *args]
         done = subprocess.run(command, capture_output=True, text=True, env=env, timeout=60)
         return done.returncode, done.stdout + done.stderr
@@ -179,6 +191,92 @@ class AccessToolTests(unittest.TestCase):
         rc, out = self.run_tool("confirm")  # confirming twice is harmless and does not stack the restriction
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.read(os.path.join(self.keys, "admin")), f'from="10.0.0.2" {KEY}\n')
+
+    def bootstrap_rule(self):
+        path = os.path.join(self.sudoers, "secure-vps-bootstrap")
+        self.write(os.path.join("sudoers.d", "secure-vps-bootstrap"), "admin ALL=(root) NOPASSWD: /usr/local/sbin/secure-vps-access confirm\n")
+        return path
+
+    def test_confirm_asks_for_the_administrator_password_when_there_is_none_and_then_removes_the_bootstrap_sudo_rule(self):
+        self.set_session("10.0.0.2")
+        self.write("pwstate", "L\n")
+        rule = self.bootstrap_rule()
+        rc, out = self.run_tool("confirm")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("passwd admin", self.calls())
+        self.assertIn("no password yet", out)
+        self.assertFalse(os.path.exists(rule), "sudo must ask for the password from now on")
+        self.assertTrue(os.path.exists(os.path.join(self.state, "access-confirmed")))
+
+    def test_confirm_changes_nothing_when_no_password_could_be_set(self):
+        self.set_session("10.0.0.2")
+        self.write("pwstate", "L\n")
+        self.write("passwd-fails", "")
+        rule = self.bootstrap_rule()
+        with open(os.path.join(self.state, "rollback", "deadline"), "w", encoding="utf-8") as fh:
+            fh.write("99999999999")
+        rc, out = self.run_tool("confirm")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("nothing was changed", out)
+        self.assertEqual(self.read(os.path.join(self.keys, "admin")), f"{KEY}\n")
+        self.assertFalse(os.path.exists(os.path.join(self.state, "access-confirmed")))
+        self.assertTrue(os.path.exists(os.path.join(self.state, "rollback", "deadline")), "the rollback stays armed")
+        self.assertTrue(os.path.exists(rule), "the administrator must still be able to try again")
+        self.assertNotIn("delete", self.calls())
+
+    def test_confirm_does_not_ask_for_a_password_that_already_exists(self):
+        self.set_session("10.0.0.2")
+        rc, out = self.run_tool("confirm")  # pwstate is P
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("passwd", self.calls())
+
+    def test_status_shows_the_servers_wireguard_public_key_for_the_device(self):
+        self.write("wg0.pub", FAKE_WG_KEY + "\n")
+        rc, out = self.run_tool("status")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("server WireGuard public key: " + FAKE_WG_KEY, out)
+
+    def test_without_a_tunnel_status_shows_no_wireguard_key(self):
+        script = self.render_to("public.sh", render(accounts_key_dir=posix(self.keys), secure_vps_wireguard_manage=False, accounts_key_from="", secure_vps_tunnel_subnet=""))
+        self.write("wg0.pub", FAKE_WG_KEY + "\n")
+        rc, out = self.run_tool("status", script=script)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("WireGuard", out)
+
+    def connection(self, peer, pid=4242):
+        self.write("ss.txt", f'0      0      192.0.2.10:22      198.51.100.7:50000  users:(("sshd-session",pid=777,fd=4))\n'
+                             f'0      0      192.0.2.10:22      {peer}  users:(("sshd-session",pid={pid},fd=4))\n')
+
+    def test_the_origin_comes_from_the_socket_table_when_there_is_no_login_record(self):
+        self.connection("10.0.0.2:51234")
+        rc, out = self.run_tool("confirm")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(os.path.exists(os.path.join(self.state, "access-confirmed")))
+
+    def test_the_privileged_parent_holding_the_connection_is_recognised(self):
+        self.connection("[::ffff:10.0.0.2]:51234", pid=4241)  # privacy:allow the IPv4-mapped form of the private test tunnel address
+        rc, out = self.run_tool("confirm")
+        self.assertEqual(rc, 0, out)
+
+    def test_a_connection_of_another_process_is_not_taken_as_this_sessions_origin(self):
+        self.write("ss.txt", '0      0      192.0.2.10:22      10.0.0.2:50000  users:(("sshd-session",pid=42420,fd=4))\n')
+        rc, out = self.run_tool("confirm")
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("could not tell where this session comes from", out)
+
+    def test_the_socket_table_wins_over_the_login_record(self):
+        self.connection("198.51.100.20:40000")
+        self.set_session("10.0.0.2")
+        rc, out = self.run_tool("confirm")
+        self.assertNotEqual(rc, 0, out)
+        self.assertFalse(os.path.exists(os.path.join(self.state, "access-confirmed")))
+
+    def test_a_session_that_is_refused_is_never_asked_for_a_password(self):
+        self.set_session("203.0.113.50")
+        self.write("pwstate", "L\n")
+        rc, _ = self.run_tool("confirm")
+        self.assertNotEqual(rc, 0)
+        self.assertNotIn("passwd", self.calls())
 
     def test_confirm_refuses_a_session_that_is_not_in_the_tunnel_and_changes_nothing(self):
         self.set_session("203.0.113.50")

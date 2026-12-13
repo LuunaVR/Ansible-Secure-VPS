@@ -50,7 +50,7 @@ has "admin in $SUG"  "$(id -nG "$ADMIN" 2>/dev/null)" "$SUG"
 has "admin in sudo"  "$(id -nG "$ADMIN" 2>/dev/null)" "sudo"
 case "$(awk -F: -v u="$ADMIN" '$1==u{print $2}' /etc/shadow 2>/dev/null)" in
   '$'*) ok "admin has a password for sudo" ;;
-  *) bad "admin has a password for sudo" "none set: run passwd for the administrator" ;;
+  *) bad "admin has a password for sudo" "none set yet: it is chosen when you run sudo secure-vps-access confirm" ;;
 esac
 if [ "$AGENT_ON" = "yes" ]; then
   id "$AGENT" >/dev/null 2>&1 && ok "agent account exists" || bad "agent account exists" "$AGENT missing"

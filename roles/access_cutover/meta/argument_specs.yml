@@ -20,7 +20,7 @@ argument_specs:
           Leave it on. Turn it off only to debug on a disposable host, never on a real one.
       access_cutover_confirm_minutes:
         type: int
-        default: 30
+        default: 10
         description: Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back.
       secure_vps_access_state_dir:
         type: path
@@ -56,6 +56,10 @@ argument_specs:
         description: >-
           Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and
           fail2ban) and services cannot be tunnel-only.
+      secure_vps_tunnel_iface:
+        type: str
+        default: wg0
+        description: Name of the WireGuard tunnel interface.
       secure_vps_tunnel_subnet:
         type: str
         default: ""

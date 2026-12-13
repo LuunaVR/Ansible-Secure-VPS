@@ -34,7 +34,7 @@ Save the output before and after a change and compare. The meaning of every chec
 | `no unexpected public allow rules` | A firewall rule you or your provider's image created still allows a port from anywhere (for example an old `ufw allow 22/tcp`). Delete it, or declare the port in `secure_vps_services` if it is a service you run on purpose. |
 | `no stale tunnel rules` | A rule on the tunnel interface for a port that nothing declares any more. The baseline removes its own obsolete rules; one you added yourself stays until you delete it. |
 | `fail2ban active`, `chrony active`, `unattended-upgrades active` | The service stopped, or `base_packages_install` is off and the package is missing. |
-| `admin has a password for sudo` | You have not set the administrator password yet (`passwd`). |
+| `admin has a password for sudo` | The cutover has not been confirmed yet: `sudo secure-vps-access confirm` asks you to choose the administrator password. |
 | `at least one peer` | The tunnel has no peers; see [Add or replace a WireGuard device](../how-to/add-or-replace-a-wireguard-device.md). |
 | `agent key file present` | Only checked when `accounts_agent_enabled` is on: agent access is switched off, or `accounts_agent_pubkey` is empty. |
 | Monitoring checks | You set `verify_baseline_expect_monitoring: true` before applying the monitoring playbook. |

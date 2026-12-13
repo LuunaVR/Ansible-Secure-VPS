@@ -11,7 +11,8 @@
       - Access cutover pending. Public SSH has not been closed and the key source restriction has not been applied yet.
       - >-
         Next, from a NEW SSH session of your administrator account{{ ' through the WireGuard tunnel' if secure_vps_wireguard_manage | bool else '' }}
-        (set that account's password first with passwd, because sudo needs it), run "sudo secure-vps-access confirm".
+        run "sudo secure-vps-access confirm". It asks you to choose that account's password if it has none yet. "sudo secure-vps-access status" shows the
+        server's WireGuard public key for your device; until you confirm, the administrator can run both without a password.
       - >-
         Until then, a changed SSH hardening reverts by itself after {{ access_cutover_confirm_minutes }} minutes. "sudo secure-vps-access status" shows the
         state and "sudo secure-vps-access rollback" reverts at once.

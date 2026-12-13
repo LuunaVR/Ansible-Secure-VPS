@@ -88,7 +88,7 @@ The roles also create the login group, the `su` group and the administrator acco
 | File | Mode | Role | Notes |
 |---|---|---|---|
 | `/etc/wireguard/<interface>.conf` | `0600` | `wireguard_bootstrap` | Created once on the first run. Contains the server private key and the peers. Never rewritten. |
-| `/etc/wireguard/<interface>.pub` | `0600` | `wireguard_bootstrap` | The server's public key, for your devices (read it with sudo). Written when the configuration is created. |
+| `/etc/wireguard/<interface>.pub` | `0600` | `wireguard_bootstrap` | The server's public key, for your devices (`sudo secure-vps-access status` shows it). Written when the configuration is created. |
 
 ### sysstat
 

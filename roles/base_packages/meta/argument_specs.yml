@@ -5,7 +5,8 @@ argument_specs:
     description:
       - Installs fail2ban (banning), chrony (time synchronisation) and unattended-upgrades (automatic security updates) and makes sure they are enabled and
         running. The verification expects all three, so the baseline installs them instead of asking for a manual step.
-      - Installing a package is the only change to the host; fail2ban's own configuration is handled by the fail2ban_ignore role.
+      - Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed). fail2ban's own
+        configuration is handled by the fail2ban_ignore role.
     options:
       base_packages_install:
         type: bool
@@ -16,3 +17,11 @@ argument_specs:
         elements: str
         default: [fail2ban, chrony, unattended-upgrades]
         description: Packages to install. Each is also the name of the service that is enabled and started.
+      base_packages_setuid_removed:
+        type: list
+        elements: path
+        default: [/usr/bin/ntfs-3g]
+        description: >-
+          Files whose setuid bit is removed. The tools stay installed and work for root and through sudo; only running them with root rights as an
+          ordinary user stops. The change is recorded with dpkg-statoverride, so package updates keep it, and a file that already has an override is left
+          alone. Use [] to keep every setuid bit; to give one back later, run sudo dpkg-statoverride --remove FILE and sudo chmod u+s FILE.

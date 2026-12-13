@@ -31,7 +31,7 @@ accounts_key_from: "10.0.0.2"
 - Only members of the SSH login group (`ssh-users`) can log in. Any other account on the image, for example the default one your provider created, can no longer start new SSH sessions once the baseline has run.
 
 !!! note
-    The collection creates the administrator account without a password. Sudo asks for one, so you set it yourself during the first run, before you confirm the cutover (see [First run](first-run.md)).
+    The collection creates the administrator account without a password. Sudo asks for one, so `sudo secure-vps-access confirm` asks you to choose it when you confirm the cutover (see [First run](first-run.md)); nothing has to be prepared beforehand.
 
 ### The automation (`agent`) account is optional
 
@@ -68,7 +68,7 @@ wireguard_bootstrap_peers:
 - `address` is the device's address inside the tunnel, a `/32` between `.2` and `.254` of that network. Names are plain text, and addresses and public keys must be unique.
 - `psk_file` is optional. It names a file on the controller that holds a preshared key (create one with `wg genpsk`). Its content is never logged. Use an absolute path.
 - **The first run on a fresh host needs at least one peer** so the tunnel configuration can be created; without it the run stops with an explicit message. If `/etc/wireguard/wg0.conf` already exists, it is never rewritten (so keys cannot change by accident) and `wireguard_bootstrap_peers` is not needed. Later changes to this list do not touch an existing configuration; see [Add or replace a WireGuard device](../how-to/add-or-replace-a-wireguard-device.md).
-- The server's own key pair is generated on the server. Its public key is kept in `/etc/wireguard/wg0.pub` for you to put into each device.
+- The server's own key pair is generated on the server. Its public key is kept in `/etc/wireguard/wg0.pub` for you to put into each device; `sudo secure-vps-access status` shows it.
 - **No tunnel:** set `secure_vps_wireguard_manage: false` to keep SSH reachable from the internet instead. It stays key-only, the firewall rate limits it and fail2ban bans repeat offenders. Services cannot then be `tunnel-only`, and Netdata listens on loopback only.
 
 ## 4. Host details and optional features

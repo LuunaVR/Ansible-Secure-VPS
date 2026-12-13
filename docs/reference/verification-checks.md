@@ -48,7 +48,7 @@ Read from `sshd -T`, so they reflect what sshd really enforces, not just what a 
 | admin in the SSH group | The administrator belongs to the SSH login group |
 | admin in the `su` group | The administrator belongs to the `su` group |
 | admin in sudo | The administrator belongs to the `sudo` group |
-| admin has a password for sudo | The administrator's password hash is set (sudo asks for it); fails until you run `passwd` |
+| admin has a password for sudo | The administrator's password hash is set (sudo asks for it); fails until the cutover is confirmed (`sudo secure-vps-access confirm` asks for the password) |
 | agent account exists | Only with the agent account enabled: the account exists |
 | agent not in the `su` group | Only with the agent account enabled: it is not in the `su` group |
 | agent key file present | Only with the agent account enabled: `/etc/ssh/authorized_keys/<agent>` exists (fails while the kill switch has it in the stash) |
@@ -141,7 +141,7 @@ One check per component in `monitoring_agent_components`, then the secret files:
 
 | Check | Passes when |
 |---|---|
-| no unexpected setuid binaries | A scan of the root filesystem finds no setuid file outside a list of standard system tools. A stock image can ship an extra one (for example `/usr/bin/ntfs-3g`); remove the package if you do not use it (`apt-get purge ntfs-3g`), then run the verification again |
+| no unexpected setuid binaries | A scan of the root filesystem finds no setuid file outside a list of standard system tools. The baseline already removes the setuid bit from `/usr/bin/ntfs-3g`, which some stock images ship (`base_packages_setuid_removed`). For another file: remove its package if you do not use it, or add it to that list, then run the verification again |
 | secret directories not group/world readable | No file under `/etc/wireguard` or `/etc/vpsmon` is readable by group or others |
 
 ## What a pass does and does not prove

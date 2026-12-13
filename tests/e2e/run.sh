@@ -101,7 +101,6 @@ ssh_as_admin() { # extra ssh options..., then the remote command
 
 step "First run of $PLAYBOOK"
 expect_ok "the playbook applies" apply first
-echo "$ADMIN:$admin_password" | chpasswd  # only for the sudo prompt of the confirm step below; SSH password login stays off
 
 step "The access cutover is pending and armed"
 st=$(status)
@@ -118,6 +117,14 @@ systemctl start ssh 2>/dev/null || systemctl start sshd 2>/dev/null || true
 sleep 2
 expect_ok "key login works before the confirmation" ssh_as_admin "$ADMIN@127.0.0.1" true
 expect_fail "password login is refused" ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no "$ADMIN@127.0.0.1" true
+
+step "Before the confirmation the administrator has no password and only a narrow sudo rule"
+case "$(passwd -S "$ADMIN" | cut -d' ' -f2)" in P) fail "the administrator has no password yet";; *) pass "the administrator has no password yet";; esac
+expect_ok "the bootstrap sudo rule is in place" test -f /etc/sudoers.d/secure-vps-bootstrap
+expect_fail "other commands still need a password" ssh_as_admin "$ADMIN@127.0.0.1" sudo -n true
+expect_ok "status works without a password" ssh_as_admin "$ADMIN@127.0.0.1" sudo -n "$TOOL" status
+status_shows_wireguard_key() { ssh_as_admin "$ADMIN@127.0.0.1" sudo -n "$TOOL" status | grep -qE '^server WireGuard public key: [A-Za-z0-9+/]{43}=$'; }
+expect_ok "status shows the server's WireGuard public key" status_shows_wireguard_key
 
 step "The firewall"
 expect_ok "ufw is active" sh -c 'ufw status | grep -q "^Status: active"'
@@ -139,6 +146,7 @@ set tool [lindex $argv 4]
 if {$source eq "-"} { set bind "" } else { set bind "-b $source" }
 eval spawn ssh -tt -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes $bind -i $key $admin@127.0.0.1 "sudo $tool confirm"
 expect {
+  -re "(New|Retype new) password:" { send "$password\r"; exp_continue }
   -re "password for $admin" { send "$password\r"; exp_continue }
   eof
 }
@@ -164,6 +172,9 @@ case "$st" in *"access cutover: confirmed"*) pass "confirmed";; *) fail "confirm
 case "$st" in *"rollback: not armed"*) pass "rollback cancelled";; *) fail "rollback cancelled ($st)";; esac
 case "$st" in *"temporary public SSH rule: absent"*) pass "temporary SSH rule removed";; *) fail "temporary SSH rule removed ($st)";; esac
 expect_fail "the timer is no longer active" systemctl is-active --quiet secure-vps-access-rollback.timer
+case "$(passwd -S "$ADMIN" | cut -d' ' -f2)" in P) pass "confirm set the administrator password";; *) fail "confirm set the administrator password";; esac
+expect_fail "the bootstrap sudo rule is gone" test -e /etc/sudoers.d/secure-vps-bootstrap
+expect_fail "sudo without a password no longer works" via_tunnel ssh_as_admin -b "$TUNNEL_SOURCE" "$ADMIN@127.0.0.1" sudo -n "$TOOL" status
 
 step "After the confirmation the key only works from the tunnel address"
 expect_ok "key login from the tunnel address works" via_tunnel ssh_as_admin -b "$TUNNEL_SOURCE" "$ADMIN@127.0.0.1" true

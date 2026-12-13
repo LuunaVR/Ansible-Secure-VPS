@@ -12,7 +12,7 @@ The baseline does not close the way you are using now until you have proven the 
 1. **Public SSH stays reachable** while the cutover is unconfirmed, if it was reachable before (a fresh image with no firewall, or a firewall rule for SSH). The firewall keeps one temporary rule for it, marked `secure-vps: transitional ssh`.
 2. **The key source restriction is not applied yet.** `accounts_key_from` only takes effect after you confirm, so a restriction can never lock out a path that was not proven.
 3. **Your administrator key is checked first.** The run stops before changing anything if the administrator's public key is missing or invalid, because the SSH hardening makes sshd read keys only from the root-owned key files.
-4. **A changed SSH hardening reverts by itself.** If the run changed the SSH configuration and you do not confirm within the confirmation window (30 minutes by default), the previous SSH configuration is restored automatically. Only the SSH configuration is restored: the firewall is never touched, so a rollback cannot reopen public SSH.
+4. **A changed SSH hardening reverts by itself.** If the run changed the SSH configuration and you do not confirm within the confirmation window (10 minutes by default), the previous SSH configuration is restored automatically. Only the SSH configuration is restored: the firewall is never touched, so a rollback cannot reopen public SSH.
 
 You finish the cutover yourself in step 4, from a **new** SSH session through the tunnel, with `sudo secure-vps-access confirm`.
 
@@ -62,21 +62,16 @@ When it ends, look at the `PLAY RECAP`: `failed=0` and `unreachable=0` is what y
 
 If you run as a normal user rather than root, add `--ask-become-pass`; the playbooks use sudo.
 
-## 3. Set the administrator password
+## 3. The administrator password
+There is nothing to do now. The administrator account is created without a password, and `sudo` asks for one, so `sudo secure-vps-access confirm` asks you to choose it in the next step, in your own terminal session on the server. Until the cutover is confirmed, a narrow sudo rule lets the administrator run only `secure-vps-access confirm` and `secure-vps-access status` without a password; `confirm` removes that rule. Nothing has to be prepared on your device, and no root session has to stay open.
 
-The administrator account is created without a password, and sudo asks for one. You need it for the next step:
-
-```bash
-passwd admin
-```
-
-Choose a long passphrase. It is used for sudo and for the console, not for SSH (password login over SSH is off).
+The password is used for `sudo` and for the console, not for SSH (password login over SSH is off). Choose a long passphrase.
 
 ## 4. Prove the tunnel and confirm
 
 Do this from your own device, in a **new** terminal, while your first SSH session is still open:
 
-1. Put the server's public key (`/etc/wireguard/wg0.pub` on the server) and its endpoint into the WireGuard tunnel on your device and activate it. See [Connect through the tunnel](../how-to/connect-through-the-tunnel.md) for the client configuration.
+1. Put the server's public key (shown by `sudo secure-vps-access status` on the server, which the administrator can run without a password until the cutover is confirmed) and its endpoint into the WireGuard tunnel on your device and activate it. See [Connect through the tunnel](../how-to/connect-through-the-tunnel.md) for the client configuration.
 2. Check that a handshake happened:
 
    ```bash
@@ -93,6 +88,7 @@ Do this from your own device, in a **new** terminal, while your first SSH sessio
 
 `confirm` checks that you are the administrator, running through sudo in a real terminal session that came in through the tunnel network (and from an address your key restriction allows). If it refuses, it says why and changes nothing; fix that and run it again. When it succeeds it:
 
+- asks you to choose the administrator's password (twice), if the account has none yet;
 - removes the temporary public SSH rule, so public SSH is closed;
 - applies the key source restriction (`accounts_key_from`), if you set one;
 - cancels the automatic rollback and records that the cutover is done.

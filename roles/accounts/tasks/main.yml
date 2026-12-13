@@ -84,6 +84,45 @@
     groups: "{{ ['sudo', secure_vps_ssh_group, secure_vps_su_group] }}"
     append: true
 
+- name: Has the access cutover been confirmed?
+  ansible.builtin.stat:
+    path: "{{ secure_vps_access_state_dir }}/access-confirmed"
+  register: accounts__cutover_marker
+
+- name: Does the administrator have a password yet?
+  ansible.builtin.command: "passwd -S {{ secure_vps_admin_user }}"
+  register: accounts__admin_password
+  changed_when: false
+  failed_when: false  # in a preview on a fresh host the account does not exist yet
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"
+
+# The administrator is created without a password and sudo asks for one. Until the cutover is confirmed, this narrow rule lets the administrator run only
+# the confirm and status commands without it: `confirm` then asks for the password itself, in the session that proves the new access, and removes the rule.
+- name: Decide whether the bootstrap sudo rule is needed (no confirmation yet and no administrator password yet)
+  ansible.builtin.set_fact:
+    accounts__needs_bootstrap_sudo: >-
+      {{ not accounts__cutover_marker.stat.exists
+      and (accounts__admin_password.stdout | default('') | regex_search('^[^ ]+ P ') | default('', true) | length == 0) }}
+
+- name: Until the access cutover is confirmed and a password exists, the administrator may run confirm and status without a password
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/secure-vps-bootstrap
+    content: |
+      # Managed by the secure-vps baseline. It is removed when the access cutover is confirmed ("sudo secure-vps-access confirm").
+      {{ secure_vps_admin_user }} ALL=(root) NOPASSWD: /usr/local/sbin/secure-vps-access confirm, /usr/local/sbin/secure-vps-access status
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  when: accounts__needs_bootstrap_sudo | bool
+
+- name: No bootstrap sudo rule once the access cutover is confirmed or the administrator has a password
+  ansible.builtin.file:
+    path: /etc/sudoers.d/secure-vps-bootstrap
+    state: absent
+  when: not (accounts__needs_bootstrap_sudo | bool)
+
 - name: Agent account (login only; sudo is a separate rule below)
   ansible.builtin.user:
     name: "{{ accounts_agent_user }}"

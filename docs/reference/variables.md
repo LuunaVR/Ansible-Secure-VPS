@@ -20,7 +20,7 @@ A host that already completed a cutover with this collection is recognised and t
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
-| `access_cutover_confirm_minutes` | int | `30` | Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back. |
+| `access_cutover_confirm_minutes` | int | `10` | Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back. |
 | `secure_vps_access_state_dir` | path | `/var/lib/secure-vps` | Root-only directory that holds the cutover state (the confirmation marker and the rollback point). |
 | `secure_vps_admin_user` | str | `admin` | Name of the administrator account. |
 | `accounts_agent_user` | str | `agent` | Name of the automation account (login only; sudo is a separate rule). |
@@ -28,6 +28,7 @@ A host that already completed a cutover with this collection is recognised and t
 | `accounts_key_dir` | path | `/etc/ssh/authorized_keys` | Root-owned directory of authorized key files, one per account. |
 | `accounts_key_from` | str | `""` | Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction. |
 | `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
+| `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface. |
 | `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
 | `ssh_hardening_service` | str | `ssh` | Name of the SSH service unit (Ubuntu uses ssh, other distributions use sshd). |
 
@@ -79,12 +80,13 @@ Install and start the packages the core protections rely on
 
 Installs fail2ban (banning), chrony (time synchronisation) and unattended-upgrades (automatic security updates) and makes sure they are enabled and running. The verification expects all three, so the baseline installs them instead of asking for a manual step.
 
-Installing a package is the only change to the host; fail2ban's own configuration is handled by the fail2ban_ignore role.
+Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed). fail2ban's own configuration is handled by the fail2ban_ignore role.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `base_packages_install` | bool | `true` | Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing). |
 | `base_packages_names` | list | `["fail2ban", "chrony", "unattended-upgrades"]` | Packages to install. Each is also the name of the service that is enabled and started. |
+| `base_packages_setuid_removed` | list | `["/usr/bin/ntfs-3g"]` | Files whose setuid bit is removed. The tools stay installed and work for root and through sudo; only running them with root rights as an ordinary user stops. The change is recorded with dpkg-statoverride, so package updates keep it, and a file that already has an override is left alone. Use [] to keep every setuid bit; to give one back later, run sudo dpkg-statoverride --remove FILE and sudo chmod u+s FILE. |
 
 ## dns_dot
 
