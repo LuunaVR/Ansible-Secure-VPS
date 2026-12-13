@@ -53,9 +53,10 @@ def check_identity():
 
 
 def check_commits(base, head, signatures=True, allow_github_web=False):
-    """Identity, UTC and signature of every new commit. With `allow_github_web` (used by the CI report only, never by the local hooks), a commit that GitHub
-    created when a contributor's pull request was merged in the web interface is not judged: its author is the contributor, who follows no personal rule,
-    and its message is still checked by the commit message rule."""
+    """Identity, UTC and signature of every new commit. With `allow_github_web` (used by the CI report only, never by the local hooks), the identity and
+    signature of a commit that GitHub created when a pull request was merged are not judged: its author is the contributor, who follows no personal rule.
+    Its time zone still is: GitHub stamps such a commit with the merging person's last known time zone unless the merge request names one, and a local
+    time zone on main identifies the maintainer. Merge with the API and a `Time-Zone: Etc/UTC` header (see docs/development/releases.md)."""
     problems = []
     if base and base != ZERO and subprocess.run(["git", "cat-file", "-e", base + "^{commit}"], capture_output=True).returncode == 0:
         rng = [f"{base}..{head}"]
@@ -66,6 +67,9 @@ def check_commits(base, head, signatures=True, allow_github_web=False):
         sha, ae, ce, ai, ci, sig = line.split("\t")
         short = sha[:9]
         if allow_github_web and ce.lower() == GITHUB_WEB_COMMITTER:
+            for label, date in (("author", ai), ("committer", ci)):
+                if date.split(" ")[-1] != "+0000":
+                    problems.append(f"commit {short}: GitHub merge commit {label} time zone is not UTC (merge through the API with a Time-Zone: Etc/UTC header)")
             continue
         for label, email, date in (("author", ae, ai), ("committer", ce, ci)):
             for p in ident_problems(label, email, date.split(" ")[-1]):

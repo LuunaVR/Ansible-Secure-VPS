@@ -15,7 +15,14 @@ The collection follows semantic versioning (`major.minor.patch`). The version li
 1. Update `CHANGELOG.md` and the version in `galaxy.yml`, and run `python3 tools/generate_reference.py` if variables changed.
 2. Run `sh scripts/preflight.sh` and the full test suite, check that the `converge` workflow passed on the pull request, and run the first-run flow on a disposable server (see [Testing](testing.md)).
 3. Scan the release notes, the changelog and the build artifacts for secrets and identifying information, including file metadata. The privacy scan covers the repository contents; the release workflow scans the built archive.
-4. The changes reach `main` through a pull request that only the maintainer merges, writing the squash commit message. The maintainer then tags the merged commit `vX.Y.Z`, approves the tag push (`scripts/approve-push.sh vX.Y.Z`) and pushes the tag alone.
+4. The changes reach `main` through a pull request that only the maintainer merges, never with the button on the website: GitHub stamps a web merge with the time zone the browser last reported, which would publish the maintainer's. Merge through the API with an explicit UTC time zone instead, naming the reviewed head commit so nothing newer is merged by accident:
+
+    ```sh
+    gh api -X PUT 'repos/{owner}/{repo}/pulls/N/merge' -H 'Time-Zone: Etc/UTC' \
+      -f merge_method=squash -f sha=HEAD_SHA -f commit_title='type: subject (#N)'
+    ```
+
+    Check the merge commit right away (`git fetch` and `git log -1 --format='%ad %cd' --date=iso-strict origin/main` must end in `Z`); the commit-format workflow also fails on a merge commit that is not in UTC. The maintainer then tags the merged commit `vX.Y.Z`, approves the tag push (`scripts/approve-push.sh vX.Y.Z`) and pushes the tag alone.
 
 ## What the release workflow does
 

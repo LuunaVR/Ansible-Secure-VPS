@@ -5,7 +5,8 @@
 
 The archive was built by an unprivileged job and travels between jobs, so it is treated as untrusted input: only regular files and directories are
 accepted, every path must stay inside DEST, links and special files are refused, only the web file types the privacy policy lists for the generated
-site are accepted, and there are limits on the number and the total size of the files. DEST must not exist yet or must be empty.
+site (and the few plain-text names in ALLOWED_NAMES) are accepted, and there are limits on the number and the total size of the files. DEST must not
+exist yet or must be empty.
 """
 import argparse
 import json
@@ -15,6 +16,9 @@ import tarfile
 
 MAX_FILES = 5000
 MAX_BYTES = 200 * 1024 * 1024
+# Plain-text files a generator ships without an extension, accepted by exact name: .nojekyll, and the licence notice of the theme's bundled scripts
+# (assets/javascripts/LICENSE), which has to travel with them. The privacy scan of the published branch still reads their content.
+ALLOWED_NAMES = (".nojekyll", "LICENSE")
 
 
 def allowed_extensions(policy_path):
@@ -54,7 +58,7 @@ def unpack(archive, dest, extensions):
             if not member.isfile():
                 raise SystemExit(f"refused: {member.name!r} is not a regular file or directory (links and special files are not allowed)")
             parts = clean_name(member.name)
-            if os.path.splitext(parts[-1])[1].lower() not in extensions and parts[-1] not in (".nojekyll",):
+            if os.path.splitext(parts[-1])[1].lower() not in extensions and parts[-1] not in ALLOWED_NAMES:
                 raise SystemExit(f"refused: {member.name!r} is not a web file type the policy allows")
             total += member.size
             count += 1

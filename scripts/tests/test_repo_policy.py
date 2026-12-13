@@ -85,13 +85,20 @@ class CommitPolicyTests(unittest.TestCase):
         git(self.repo, "commit", "-q", "-m", "docs: add file", env=env)
         return git(self.repo, "rev-parse", "HEAD").strip()
 
-    def test_a_commit_that_github_created_for_a_merged_pull_request_is_not_judged_in_the_ci_report_only(self):
-        head = self.commit("a.md", mail=OTHER_MAIL, date="2026-01-02T03:04:05-0700", committer_mail="noreply@github.com")
+    def test_a_github_merge_commit_identity_is_not_judged_in_the_ci_report_only(self):
+        head = self.commit("a.md", mail=OTHER_MAIL, committer_mail="noreply@github.com")
         self.assertTrue(rp.check_commits(rp.ZERO, head, signatures=False))  # the local hooks (and the default) still judge it
         self.assertEqual(rp.check_commits(rp.ZERO, head, signatures=False, allow_github_web=True), [])
         # the allowance is only for GitHub's own committer: a contributor's own commit pushed straight to main is still reported
         other = self.commit("b.md", mail=OTHER_MAIL, committer_mail=OTHER_MAIL)
         self.assertTrue(rp.check_commits(head, other, signatures=False, allow_github_web=True))
+
+    def test_a_github_merge_commit_with_a_local_time_zone_is_reported_in_the_ci_report(self):
+        head = self.commit("a.md", mail=OTHER_MAIL, date="2026-01-02T03:04:05-0700", committer_mail="noreply@github.com")
+        problems = rp.check_commits(rp.ZERO, head, signatures=False, allow_github_web=True)
+        self.assertEqual(len(problems), 2)  # author and committer
+        self.assertTrue(all("time zone is not UTC" in p for p in problems))
+        self.assertFalse(any("-0700" in p for p in problems))  # the offset itself is never printed
 
     def test_compliant_commit_passes_without_signature_check(self):
         head = self.commit("a.md")
