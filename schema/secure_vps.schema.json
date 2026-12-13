@@ -4,17 +4,36 @@
   "description": "Every variable the roles accept. Generated from the roles' argument specifications; do not edit by hand.",
   "type": "object",
   "properties": {
+    "access_cutover_confirm_minutes": {
+      "type": "integer",
+      "description": "Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back.",
+      "default": 30,
+      "x-used-by-roles": [
+        "access_cutover"
+      ]
+    },
     "accounts_admin_pubkey": {
       "type": "string",
-      "description": "Public key line for the administrator, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. Never put a private key here.",
+      "description": "Public key line for the administrator, one OpenSSH public key line, checked (also by ssh-keygen) before anything changes. Required on a fresh host: an empty value only keeps an existing, valid managed key file, because without a key nobody could log in over SSH. Never put a private key here.",
       "default": "",
       "x-used-by-roles": [
         "accounts"
       ]
     },
+    "accounts_agent_enabled": {
+      "type": "boolean",
+      "description": "Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them.",
+      "default": false,
+      "x-used-by-roles": [
+        "access_cutover",
+        "accounts",
+        "preflight",
+        "verify_baseline"
+      ]
+    },
     "accounts_agent_passwordless_sudo": {
       "type": "boolean",
-      "description": "Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately.",
+      "description": "Give the automation account permanent passwordless sudo (only with accounts_agent_enabled). A documented, accepted risk; enable only deliberately.",
       "default": false,
       "x-used-by-roles": [
         "accounts"
@@ -22,7 +41,7 @@
     },
     "accounts_agent_pubkey": {
       "type": "string",
-      "description": "Public key line for the automation account, one OpenSSH public key line (checked before anything changes). Empty means no key file is written.",
+      "description": "Public key line for the automation account (used only when accounts_agent_enabled is on), one OpenSSH public key line. Empty means no key file is written.",
       "default": "",
       "x-used-by-roles": [
         "accounts"
@@ -33,7 +52,9 @@
       "description": "Name of the automation account (login only; sudo is a separate rule).",
       "default": "agent",
       "x-used-by-roles": [
+        "access_cutover",
         "accounts",
+        "preflight",
         "verify_baseline"
       ]
     },
@@ -42,15 +63,38 @@
       "description": "Root-owned directory of authorized key files, one per account.",
       "default": "/etc/ssh/authorized_keys",
       "x-used-by-roles": [
+        "access_cutover",
         "accounts"
       ]
     },
     "accounts_key_from": {
       "type": "string",
-      "description": "Source address both keys are restricted to (adds from=\"...\"), usually the administrator's tunnel address. Empty disables the restriction.",
+      "description": "Restrict both SSH keys to this source address (adds from=\"...\"), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction.",
       "default": "",
       "x-used-by-roles": [
-        "accounts"
+        "access_cutover",
+        "accounts",
+        "preflight",
+        "verify_baseline"
+      ]
+    },
+    "auditd_cover_32bit": {
+      "type": "boolean",
+      "description": "Also record the 32-bit system-call interface on x86_64 and aarch64 hosts.",
+      "default": true,
+      "x-used-by-roles": [
+        "auditd"
+      ]
+    },
+    "auditd_extra_watches": {
+      "type": "array",
+      "description": "Extra absolute paths to watch for writes and attribute changes (key local_admin_tools), for example the folder of your own admin scripts.",
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "x-used-by-roles": [
+        "auditd"
       ]
     },
     "auditd_max_log_file_mb": {
@@ -67,6 +111,30 @@
       "default": 8,
       "x-used-by-roles": [
         "auditd"
+      ]
+    },
+    "base_packages_install": {
+      "type": "boolean",
+      "description": "Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing).",
+      "default": true,
+      "x-used-by-roles": [
+        "base_packages",
+        "verify_baseline"
+      ]
+    },
+    "base_packages_names": {
+      "type": "array",
+      "description": "Packages to install. Each is also the name of the service that is enabled and started.",
+      "default": [
+        "fail2ban",
+        "chrony",
+        "unattended-upgrades"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "x-used-by-roles": [
+        "base_packages"
       ]
     },
     "monitoring_agent_agent_users": {
@@ -98,13 +166,15 @@
         "security",
         "boot",
         "digest",
-        "heartbeat"
+        "heartbeat",
+        "health"
       ],
       "enum": [
         "security",
         "boot",
         "digest",
         "heartbeat",
+        "health",
         "freeze"
       ],
       "items": {
@@ -341,21 +411,37 @@
         "monitoring_netdata"
       ]
     },
+    "secure_vps_access_state_dir": {
+      "type": "string",
+      "description": "Root-only directory that holds the cutover state (the confirmation marker and the rollback point).",
+      "default": "/var/lib/secure-vps",
+      "x-used-by-roles": [
+        "access_cutover",
+        "accounts",
+        "ssh_hardening",
+        "ufw_baseline",
+        "verify_baseline"
+      ]
+    },
     "secure_vps_admin_user": {
       "type": "string",
       "description": "Name of the administrator account.",
       "default": "admin",
       "x-used-by-roles": [
+        "access_cutover",
         "accounts",
         "monitoring_agent",
+        "preflight",
+        "ssh_hardening",
         "verify_baseline"
       ]
     },
     "secure_vps_dns_dot_enabled": {
       "type": "boolean",
-      "description": "Also verify encrypted DNS.",
+      "description": "Use strict encrypted DNS (DNS-over-TLS with DNSSEC) through systemd-resolved. Turn on only when outbound TCP 853 works and you have console access.",
       "default": false,
       "x-used-by-roles": [
+        "preflight",
         "verify_baseline"
       ]
     },
@@ -386,7 +472,9 @@
       "description": "Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one.",
       "default": true,
       "x-used-by-roles": [
+        "access_cutover",
         "accounts",
+        "preflight",
         "ufw_baseline",
         "verify_baseline",
         "wireguard_bootstrap"
@@ -397,7 +485,8 @@
       "description": "Name of the primary network interface as named by netplan (its generated unit is given a drop-in that clears the plaintext resolvers).",
       "default": "eth0",
       "x-used-by-roles": [
-        "dns_dot"
+        "dns_dot",
+        "preflight"
       ]
     },
     "secure_vps_services": {
@@ -443,7 +532,8 @@
       },
       "x-used-by-roles": [
         "monitoring_agent",
-        "ufw_baseline"
+        "ufw_baseline",
+        "verify_baseline"
       ]
     },
     "secure_vps_ssh_group": {
@@ -452,6 +542,7 @@
       "default": "ssh-users",
       "x-used-by-roles": [
         "accounts",
+        "preflight",
         "ssh_hardening",
         "verify_baseline"
       ]
@@ -462,15 +553,19 @@
       "default": "su-allowed",
       "x-used-by-roles": [
         "accounts",
+        "preflight",
         "su_restriction",
         "verify_baseline"
       ]
     },
     "secure_vps_tunnel_iface": {
       "type": "string",
-      "description": "Name of the WireGuard tunnel interface.",
+      "description": "Name of the WireGuard tunnel interface (the digest reads the peers' last handshakes from it).",
       "default": "wg0",
       "x-used-by-roles": [
+        "monitoring_agent",
+        "monitoring_netdata",
+        "preflight",
         "ufw_baseline",
         "verify_baseline",
         "wireguard_bootstrap"
@@ -485,19 +580,33 @@
     },
     "secure_vps_tunnel_subnet": {
       "type": "string",
-      "description": "CIDR of the private administrator network (WireGuard), for example 10.0.0.0/24.",
+      "description": "CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.",
       "default": "",
       "x-used-by-roles": [
+        "access_cutover",
         "fail2ban_ignore",
         "monitoring_agent",
         "monitoring_netdata",
+        "preflight",
         "verify_baseline",
         "wireguard_bootstrap"
       ],
       "x-required-by-roles": [
         "fail2ban_ignore",
-        "monitoring_netdata",
         "wireguard_bootstrap"
+      ]
+    },
+    "secure_vps_wireguard_manage": {
+      "type": "boolean",
+      "description": "Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only.",
+      "default": true,
+      "x-used-by-roles": [
+        "access_cutover",
+        "monitoring_agent",
+        "monitoring_netdata",
+        "preflight",
+        "ufw_baseline",
+        "verify_baseline"
       ]
     },
     "secure_vps_wireguard_port": {
@@ -506,6 +615,7 @@
       "default": 51820,
       "x-used-by-roles": [
         "monitoring_agent",
+        "preflight",
         "ufw_baseline",
         "verify_baseline",
         "wireguard_bootstrap"
@@ -521,9 +631,10 @@
     },
     "ssh_hardening_service": {
       "type": "string",
-      "description": "Name of the SSH service unit (ssh on Ubuntu, sshd on many other distributions).",
+      "description": "Name of the SSH service unit (Ubuntu uses ssh, other distributions use sshd).",
       "default": "ssh",
       "x-used-by-roles": [
+        "access_cutover",
         "ssh_hardening"
       ]
     },
@@ -553,7 +664,7 @@
     },
     "verify_baseline_fail_on_failure": {
       "type": "boolean",
-      "description": "Fail the play when a check fails. Set to false to only report.",
+      "description": "Fail the play when a check fails. Set to false only to collect a report on a host you are still setting up; a valid configuration, including declared public services, does not need it.",
       "default": true,
       "x-used-by-roles": [
         "verify_baseline"
@@ -599,6 +710,7 @@
         "additionalProperties": false
       },
       "x-used-by-roles": [
+        "preflight",
         "wireguard_bootstrap"
       ]
     },

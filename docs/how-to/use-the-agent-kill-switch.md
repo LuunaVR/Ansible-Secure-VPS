@@ -1,5 +1,8 @@
 # Use the agent kill switch
 
+!!! note "Only when you use the automation account"
+    The `agent` account and this tool exist only if you turned the account on (`accounts_agent_enabled: true`). It is off by default, and nothing agent-specific is installed when it is off. Turning it off again revokes its key and sudo rule but keeps the account and its files.
+
 The `agent` account exists for automation, for example a coding agent or a deployment tool. If you ever doubt it, one command cuts its access without touching anything else.
 
 Run it from your own administrator account:

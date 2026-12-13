@@ -1,16 +1,23 @@
 ---
 argument_specs:
   main:
-    short_description: Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, optional freeze monitor)
+    short_description: Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, health check, optional freeze monitor)
     description:
       - Installs a small standard-library-only Python toolset (vpsmon-*) that sends Discord embeds to up to four channels (uptime, system, security, digest),
         with deduplication, cooldowns, recovery messages and consistent formatting. No host name, address or identifier is ever included in a message.
+      - Discord and the heartbeat are optional and can be set up later. Without a webhook the tools stay quiet (no crash, no repeated warning, nothing recorded
+        as announced), and a problem that is still there is announced once the webhook exists.
       - The security watcher reports SSH logins, failed attempts, sudo and su use, bans, listener and service changes and changes to watched files,
         with the files listed as created, modified or deleted. It never forwards command lines.
       - The daily digest summarises resources, tunnel handshakes, updates, logins, failures and changes, and flags only meaningful findings.
-      - The heartbeat pings an external dead-man's-switch URL so the whole host going silent is noticed without opening any port.
+      - The heartbeat pings an external dead-man's-switch URL so the whole host going silent is noticed without opening any port. It does not depend on any
+        other monitor.
+      - The health check (its own timer) reports on the system channel when a monitoring service that should be running is not. It is independent of the
+        security watcher and of the heartbeat, because a stopped watcher does not mean the host is offline.
       - The optional freeze monitor records periodic filesystem freezes of a QEMU/KVM guest agent and the journal delivery delays, and alerts only on abnormal behaviour.
       - Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files and installed root-only; they are never logged or put on a command line.
+      - Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run as root. It can post to the system channel only, with Netdata-specific
+        problem keys.
     options:
       secure_vps_extra_public_listeners:
         type: list
@@ -22,8 +29,8 @@ argument_specs:
       monitoring_agent_components:
         type: list
         elements: str
-        default: [security, boot, digest, heartbeat]
-        choices: [security, boot, digest, heartbeat, freeze]
+        default: [security, boot, digest, heartbeat, health]
+        choices: [security, boot, digest, heartbeat, health, freeze]
         description: Which components run. freeze needs a QEMU/KVM guest agent and is off by default.
       monitoring_agent_start_watchers:
         type: bool
@@ -113,6 +120,16 @@ argument_specs:
         type: str
         default: ""
         description: CIDR of the administrator network, used to recognise tunnel traffic.
+      secure_vps_tunnel_iface:
+        type: str
+        default: wg0
+        description: Name of the WireGuard tunnel interface (the digest reads the peers' last handshakes from it).
+      secure_vps_wireguard_manage:
+        type: bool
+        default: true
+        description: >-
+          Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and
+          fail2ban) and services cannot be tunnel-only.
       secure_vps_wireguard_port:
         type: int
         default: 51820

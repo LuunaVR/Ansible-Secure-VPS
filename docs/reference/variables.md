@@ -5,13 +5,41 @@
 Every variable belongs to the role that uses it. Variables shared by several roles are prefixed `secure_vps_`; the rest are prefixed with the role name.
 Set them in your own (untracked) host variables; see `examples/host_vars.yml`.
 
+## access_cutover
+
+Staged access cutover with an automatic rollback
+
+Installs the secure-vps-access tool and the units behind its automatic rollback, and records the state of the cutover. It runs before the SSH hardening.
+
+Until the administrator confirms the new access path, the key source restriction is not applied, the temporary public SSH rule stays (when SSH was reachable from the internet before), and a change of the SSH hardening reverts by itself after the confirmation window. The administrator confirms with "sudo secure-vps-access confirm" from a new SSH session through the tunnel; the tool checks the session's origin and that sudo works, then removes the temporary rule, applies the key restriction and cancels the rollback.
+
+The rollback restores only the SSH configuration that was in place before the baseline changed it. It never touches the firewall, so it cannot reopen public SSH by itself.
+
+A host that already completed a cutover with this collection is recognised and treated as confirmed.
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
+| `access_cutover_confirm_minutes` | int | `30` | Minutes the administrator has to confirm the new access path before a changed SSH hardening is rolled back. |
+| `secure_vps_access_state_dir` | path | `/var/lib/secure-vps` | Root-only directory that holds the cutover state (the confirmation marker and the rollback point). |
+| `secure_vps_admin_user` | str | `admin` | Name of the administrator account. |
+| `accounts_agent_user` | str | `agent` | Name of the automation account (login only; sudo is a separate rule). |
+| `accounts_agent_enabled` | bool | `false` | Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them. |
+| `accounts_key_dir` | path | `/etc/ssh/authorized_keys` | Root-owned directory of authorized key files, one per account. |
+| `accounts_key_from` | str | `""` | Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction. |
+| `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
+| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
+| `ssh_hardening_service` | str | `ssh` | Name of the SSH service unit (Ubuntu uses ssh, other distributions use sshd). |
+
 ## accounts
 
-Administrator and automation accounts, SSH key files and the agent kill switch
+Administrator account, optional automation account, SSH key files and the agent kill switch
 
-Creates the SSH login group and the su group, the administrator account (sudo with a password, may use su) and an automation account.
+Creates the SSH login group and the su group and the administrator account (sudo with a password, may use su). Writes its root-owned authorized key file after checking the key (also with ssh-keygen). A fresh host needs the administrator's key; an empty value only keeps an existing, valid managed key.
 
-Writes root-owned authorized key files (optionally restricted to a source address), an optional passwordless sudo rule for the automation account and the agent-access kill switch.
+The key source restriction (accounts_key_from) is applied only after the access cutover has been confirmed.
+
+Optionally (accounts_agent_enabled, off by default) creates a login-only automation account with its key file, an optional passwordless sudo rule and the agent-access kill switch.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
@@ -19,12 +47,14 @@ Writes root-owned authorized key files (optionally restricted to a source addres
 | `secure_vps_admin_user` | str | `admin` | Name of the administrator account. |
 | `secure_vps_ssh_group` | str | `ssh-users` | Group whose members may log in over SSH (also used by the ssh_hardening role). |
 | `secure_vps_su_group` | str | `su-allowed` | Group whose members may use su to become root (also used by the su_restriction role). |
+| `accounts_agent_enabled` | bool | `false` | Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them. Turning it off after it was on revokes its access (key and sudo rule) but keeps the account and its files. |
 | `accounts_agent_user` | str | `agent` | Name of the automation account (login only; sudo is a separate rule). |
-| `accounts_admin_pubkey` | str | `""` | Public key line for the administrator, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. Never put a private key here. |
-| `accounts_agent_pubkey` | str | `""` | Public key line for the automation account, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. |
-| `accounts_key_from` | str | `""` | Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Empty disables the restriction. |
-| `accounts_agent_passwordless_sudo` | bool | `false` | Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately. |
+| `accounts_admin_pubkey` | str | `""` | Public key line for the administrator, one OpenSSH public key line, checked (also by ssh-keygen) before anything changes. Required on a fresh host: an empty value only keeps an existing, valid managed key file, because without a key nobody could log in over SSH. Never put a private key here. |
+| `accounts_agent_pubkey` | str | `""` | Public key line for the automation account (used only when accounts_agent_enabled is on), one OpenSSH public key line. Empty means no key file is written. |
+| `accounts_key_from` | str | `""` | Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role), so a restriction can never lock out a path that was not yet proven. Empty disables the restriction. |
+| `accounts_agent_passwordless_sudo` | bool | `false` | Give the automation account permanent passwordless sudo (only with accounts_agent_enabled). A documented, accepted risk; enable only deliberately. |
 | `accounts_key_dir` | path | `/etc/ssh/authorized_keys` | Root-owned directory of authorized key files, one per account. |
+| `secure_vps_access_state_dir` | path | `/var/lib/secure-vps` | Root-only directory that holds the cutover state (the confirmation marker and the rollback point). |
 
 ## auditd
 
@@ -32,10 +62,29 @@ Focused local audit logging with auditd
 
 Installs auditd with a focused rule set (identity and authentication files, sudo and PAM, SSH, WireGuard and firewall configuration, local admin tools, systemd units, cron, kernel modules, time changes and commands run by logged-in users), local logging only.
 
+On x86_64 and aarch64 hosts the kernel-module, clock and command rules also cover the 32-bit system-call interface.
+
+The command rule records the full command line of every command a logged-in account runs, so a secret typed on a command line is stored in the audit log in clear text. Never put secrets on a command line (the warning is repeated in the rules file).
+
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `auditd_max_log_file_mb` | int | `50` | Size in megabytes at which a log file is rotated. |
 | `auditd_num_logs` | int | `8` | Number of rotated log files kept. |
+| `auditd_extra_watches` | list | `[]` | Extra absolute paths to watch for writes and attribute changes (key local_admin_tools), for example the folder of your own admin scripts. |
+| `auditd_cover_32bit` | bool | `true` | Also record the 32-bit system-call interface on x86_64 and aarch64 hosts. |
+
+## base_packages
+
+Install and start the packages the core protections rely on
+
+Installs fail2ban (banning), chrony (time synchronisation) and unattended-upgrades (automatic security updates) and makes sure they are enabled and running. The verification expects all three, so the baseline installs them instead of asking for a manual step.
+
+Installing a package is the only change to the host; fail2ban's own configuration is handled by the fail2ban_ignore role.
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `base_packages_install` | bool | `true` | Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing). |
+| `base_packages_names` | list | `["fail2ban", "chrony", "unattended-upgrades"]` | Packages to install. Each is also the name of the service that is enabled and started. |
 
 ## dns_dot
 
@@ -44,6 +93,8 @@ Strict DNS-over-TLS with DNSSEC through systemd-resolved
 Applies only where systemd-resolved is active. Two independent non-filtering resolver providers over IPv4 and IPv6, certificate name validation, DNSSEC validation and no plaintext fallback.
 
 Before enabling on a new host confirm that outbound TCP 853 works and keep console access, because a mistake breaks name resolution.
+
+After a change the role checks that names actually resolve (retrying while the resolver settles). If they do not, the change made by that run is rolled back to the previous resolvers and the run fails with a message. A host that was already configured is never downgraded because of a failed lookup, the run only fails.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
@@ -61,24 +112,30 @@ Adds the tunnel network and loopback to the fail2ban ignore list, and makes sure
 
 ## monitoring_agent
 
-Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, optional freeze monitor)
+Notification and monitoring agent (security watcher, daily digest, heartbeat, boot notice, health check, optional freeze monitor)
 
 Installs a small standard-library-only Python toolset (vpsmon-*) that sends Discord embeds to up to four channels (uptime, system, security, digest), with deduplication, cooldowns, recovery messages and consistent formatting. No host name, address or identifier is ever included in a message.
+
+Discord and the heartbeat are optional and can be set up later. Without a webhook the tools stay quiet (no crash, no repeated warning, nothing recorded as announced), and a problem that is still there is announced once the webhook exists.
 
 The security watcher reports SSH logins, failed attempts, sudo and su use, bans, listener and service changes and changes to watched files, with the files listed as created, modified or deleted. It never forwards command lines.
 
 The daily digest summarises resources, tunnel handshakes, updates, logins, failures and changes, and flags only meaningful findings.
 
-The heartbeat pings an external dead-man's-switch URL so the whole host going silent is noticed without opening any port.
+The heartbeat pings an external dead-man's-switch URL so the whole host going silent is noticed without opening any port. It does not depend on any other monitor.
+
+The health check (its own timer) reports on the system channel when a monitoring service that should be running is not. It is independent of the security watcher and of the heartbeat, because a stopped watcher does not mean the host is offline.
 
 The optional freeze monitor records periodic filesystem freezes of a QEMU/KVM guest agent and the journal delivery delays, and alerts only on abnormal behaviour.
 
 Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files and installed root-only; they are never logged or put on a command line.
 
+Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run as root. It can post to the system channel only, with Netdata-specific problem keys.
+
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert. |
-| `monitoring_agent_components` | list (security, boot, digest, heartbeat, freeze) | `["security", "boot", "digest", "heartbeat"]` | Which components run. freeze needs a QEMU/KVM guest agent and is off by default. |
+| `monitoring_agent_components` | list (security, boot, digest, heartbeat, health, freeze) | `["security", "boot", "digest", "heartbeat", "health"]` | Which components run. freeze needs a QEMU/KVM guest agent and is off by default. |
 | `monitoring_agent_start_watchers` | bool | `true` | Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards. |
 | `monitoring_agent_webhooks_file` | path | `""` | Controller-side file with the notification webhook URLs, one NAME=URL line per channel (VPS_UPTIME, VPS_SYSTEM, VPS_SECURITY, VPS_DIGEST). Empty leaves an installed file alone. |
 | `monitoring_agent_heartbeat_url_file` | path | `""` | Controller-side file holding only the heartbeat ping URL. Empty leaves an installed file alone. |
@@ -100,6 +157,8 @@ Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files 
 | &nbsp;&nbsp;&nbsp;&nbsp;`loss_column` | str | derived | Column with the packet loss percentage. |
 | &nbsp;&nbsp;&nbsp;&nbsp;`target` | str | derived | What was pinged, shown in the field. |
 | `secure_vps_tunnel_subnet` | str | `""` | CIDR of the administrator network, used to recognise tunnel traffic. |
+| `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface (the digest reads the peers' last handshakes from it). |
+| `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
 | `secure_vps_wireguard_port` | int | `51820` | Public WireGuard UDP port (an expected public listener). |
 | `secure_vps_netdata_enabled` | bool | `false` | Whether Netdata listens on the tunnel (an expected tunnel listener). |
 | `secure_vps_services` | list | `[]` | Declared services (see the ufw_baseline role); public and tunnel-only ones become expected listeners. |
@@ -114,7 +173,9 @@ Local-only Netdata, reachable through the tunnel
 
 Adds the vendor repository with a pinned signing-key fingerprint, installs Netdata without letting it start unconfigured, and configures it to listen only on loopback and the tunnel address, with no Cloud connection, minimal collectors and bounded retention.
 
-Forwards its warnings and criticals to the notification pipeline of the monitoring_agent role through one narrow sudo rule.
+Forwards its warnings and criticals to the notification pipeline of the monitoring_agent role through one dedicated command (vpsmon-netdata-notify) behind one narrow sudo rule. The command can post to the system channel only, with Netdata-specific problem keys, so a compromised Netdata cannot post to another channel or silence another monitor's alert.
+
+The repository key must be exactly the pinned one. A key file with a second primary key fails the check, and the key and the repository entry are then removed so nothing from that repository can be installed or upgraded.
 
 The firewall rule for the dashboard port is created by the ufw_baseline role (secure_vps_netdata_enabled).
 
@@ -126,7 +187,9 @@ The firewall rule for the dashboard port is created by the ufw_baseline role (se
 | `monitoring_netdata_memory_high` | str | `300M` | systemd MemoryHigh for the Netdata service (reclaim pressure starts here). |
 | `monitoring_netdata_memory_max` | str | `512M` | systemd MemoryMax for the Netdata service (hard ceiling). On a server with 1 GB of RAM or less choose a lower value. |
 | `monitoring_netdata_go_d_modules` | list | `["wireguard", "ping", "systemdunits"]` | Go collector modules to run. Measured on a 1 GB server, each module costs only a few megabytes on top of the collector process's fixed cost, so trimming this list saves little; it mainly removes checks you do not need. |
-| `secure_vps_tunnel_subnet` | str | required | CIDR of the private administrator network, for example 10.0.0.0/24. |
+| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
+| `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface (Netdata waits for it before it binds to the tunnel address). |
+| `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. Netdata then listens on loopback only. |
 | `secure_vps_tunnel_server_ip` | str | derived | The server's address inside the tunnel. Defaults to the .1 address of secure_vps_tunnel_subnet (a /24 is assumed). |
 | `monitoring_netdata_allow_pattern` | str | derived | Netdata access pattern for the tunnel network. Defaults to the first three octets of the subnet followed by .* (a /24 is assumed). |
 | `monitoring_netdata_key_fingerprint` | str | `6E155DC153906B73765A74A99DD4A74CECFA8F4F` | Expected fingerprint of the repository signing key, enforced on every run. Empty accepts any key (weaker). |
@@ -134,11 +197,44 @@ The firewall rule for the dashboard port is created by the ufw_baseline role (se
 | `monitoring_netdata_repo_url` | str | `https://repository.netdata.cloud/repos/stable/ubuntu/` | Package repository URL. |
 | `monitoring_netdata_repo_suite` | str | derived | Repository suite. Defaults to the distribution release name followed by a slash. |
 
+## preflight
+
+Check the inputs and the host before anything is changed
+
+Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an unsupported system, an sshd that does not listen on port 22, invalid account names, an unusable tunnel network or peer, a port clash, a key restriction with an unsafe character, or a missing network interface for encrypted DNS.
+
+Failure messages name the variable and never print its value.
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
+| `secure_vps_admin_user` | str | `admin` | Name of the administrator account. |
+| `accounts_agent_user` | str | `agent` | Name of the automation account (login only; sudo is a separate rule). |
+| `accounts_agent_enabled` | bool | `false` | Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them. |
+| `secure_vps_ssh_group` | str | `ssh-users` | Group whose members may log in over SSH (also used by the ssh_hardening role). |
+| `secure_vps_su_group` | str | `su-allowed` | Group whose members may use su to become root (also used by the su_restriction role). |
+| `accounts_key_from` | str | `""` | Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction. |
+| `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
+| `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface. |
+| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
+| `secure_vps_wireguard_port` | int | `51820` | Public UDP port of the WireGuard server (1-65535, not 22). |
+| `wireguard_bootstrap_peers` | list | `[]` | Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device. |
+| &nbsp;&nbsp;`name` | str | required | Friendly name used in a comment. |
+| &nbsp;&nbsp;`public_key` | str | required | The peer's public key. |
+| &nbsp;&nbsp;`address` | str | required | The peer's address inside the tunnel, a /32. |
+| &nbsp;&nbsp;`psk_file` | path | derived | Optional path on the controller of the file that holds the preshared key. The content is never logged. |
+| `secure_vps_dns_dot_enabled` | bool | `false` | Use strict encrypted DNS (DNS-over-TLS with DNSSEC) through systemd-resolved. Turn on only when outbound TCP 853 works and you have console access. |
+| `secure_vps_primary_iface` | str | `eth0` | Name of the primary network interface as netplan names it. Only used for encrypted DNS. |
+
 ## ssh_hardening
 
 Key-only SSH with a group allow-list, no root login and no password login
 
 Installs an sshd drop-in that is read before distribution and provider drop-ins (sshd keeps the first value it reads), validates it with sshd -t and reloads the service.
+
+Refuses to run when the administrator has no managed key file, because the hardening makes sshd read keys only from there.
+
+Records the previous SSH configuration as a rollback point and, when the drop-in changes, arms the automatic rollback of the access_cutover role.
 
 On hosts that use cloud-init, stops it from re-enabling SSH password login.
 
@@ -147,6 +243,8 @@ On hosts that use cloud-init, stops it from re-enabling SSH password login.
 | `ssh_hardening_service` | str | `ssh` | Name of the SSH service unit (ssh on Ubuntu, sshd on many other distributions). |
 | `ssh_hardening_authorized_keys_dir` | path | `/etc/ssh/authorized_keys` | Root-owned directory of authorized key files, one per account (written by the accounts role). |
 | `secure_vps_ssh_group` | str | `ssh-users` | Only members of this group may log in over SSH. |
+| `secure_vps_admin_user` | str | `admin` | Name of the administrator account. |
+| `secure_vps_access_state_dir` | path | `/var/lib/secure-vps` | Root-only directory that holds the cutover state (the confirmation marker and the rollback point). |
 
 ## su_restriction
 
@@ -178,19 +276,29 @@ Configures sysstat to record one averaged sample per minute (for CPU steal and l
 
 ## ufw_baseline
 
-Default-deny firewall with administrator access only through the tunnel
+Default-deny firewall that owns its rules, with administrator access only through the tunnel
 
-Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface.
+Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface. Without the WireGuard tunnel (secure_vps_wireguard_manage off), SSH is allowed from anywhere but rate limited ("ufw limit"); key-only login and fail2ban do the rest.
 
 Optionally opens the local-only Netdata dashboard port on the tunnel interface, and adds rules for the services declared in secure_vps_services (public ports, or tunnel-only ports; local services need no rule).
 
-It only adds rules. It never removes rules it does not know about, and each rule is added only when its exact command is absent (idempotent).
+While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, or a rule for it), a temporary public SSH rule is kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.
+
+Every rule it adds has a comment that starts with "secure-vps:". It removes only such rules, and only when they are no longer wanted (a changed port, a removed service, the closed temporary rule). Rules it does not own are kept; those that allow access from anywhere are reported.
+
+Turns on UFW's IPv6 handling (IPV6=yes in /etc/default/ufw), because UFW otherwise leaves IPv6 unfiltered.
+
+Each rule is added only when its exact command is absent (idempotent).
+
+A rule from an earlier build that is identical to a wanted one (same action, port, protocol and interface) but has no ownership comment takes the comment the next time the baseline runs, because UFW updates the comment of an identical rule (checked on UFW 0.36.2). It is managed from then on.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
 | `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface. |
 | `secure_vps_wireguard_port` | int | `51820` | Public UDP port of the WireGuard server. |
+| `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
+| `secure_vps_access_state_dir` | path | `/var/lib/secure-vps` | Root-only directory that holds the cutover state (the confirmation marker and the rollback point). |
 | `secure_vps_netdata_enabled` | bool | `false` | Open the Netdata dashboard port (19999/tcp) on the tunnel interface only. |
 | `secure_vps_services` | list | `[]` | Services this host runs, normally generated from a service registry. |
 | &nbsp;&nbsp;`id` | str | required | Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment. |
@@ -202,7 +310,9 @@ It only adds rules. It never removes rules it does not know about, and each rule
 
 Read-only verification of the host against the secured baseline
 
-Copies the verification script to the host, runs it as root and fails when a check fails. About 55 checks cover the effective SSH configuration, accounts and su restriction, sudoers, the firewall, listening sockets, the tunnel, kernel settings, encrypted DNS, services, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.
+Copies the verification script to the host, runs it as root and fails when a check fails. About 60 checks cover the effective SSH configuration, accounts and su restriction, the administrator's key and sudo password, the access cutover, the firewall (including IPv6, stale tunnel rules and unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, sysstat, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.
+
+Expectations follow the selected features. The agent account, the tunnel, the base packages, encrypted DNS, Netdata and each monitoring component are only checked when they are enabled, a declared public service is expected rather than reported, and Discord webhooks and the heartbeat URL that are not configured yet are skipped, not failed.
 
 It changes nothing on the host apart from placing the script.
 
@@ -211,18 +321,28 @@ It changes nothing on the host apart from placing the script.
 | `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert. |
 | `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
 | `verify_baseline_expect_monitoring` | bool | `false` | Also verify the monitoring agent (units, secret file permissions). |
-| `verify_baseline_fail_on_failure` | bool | `true` | Fail the play when a check fails. Set to false to only report. |
+| `verify_baseline_fail_on_failure` | bool | `true` | Fail the play when a check fails. Set to false only to collect a report on a host you are still setting up; a valid configuration, including declared public services, does not need it. |
 | `verify_baseline_dir` | path | `/usr/local/lib/secure-vps` | Where the script is placed on the host. |
 | `secure_vps_admin_user` | str | `admin` | The administrator account the checks expect. |
 | `accounts_agent_user` | str | `agent` | The automation account the checks expect. |
+| `accounts_agent_enabled` | bool | `false` | Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the verification does not expect them. |
+| `accounts_key_from` | str | `""` | Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction. |
 | `secure_vps_ssh_group` | str | `ssh-users` | The SSH login group the checks expect. |
 | `secure_vps_su_group` | str | `su-allowed` | The su group the checks expect. |
+| `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
 | `secure_vps_tunnel_iface` | str | `wg0` | The tunnel interface. |
 | `secure_vps_tunnel_subnet` | str | `""` | CIDR of the administrator network (used to tell tunnel sockets from public ones). |
 | `secure_vps_wireguard_port` | int | `51820` | The public WireGuard port the checks expect. |
+| `secure_vps_services` | list | `[]` | Services this host runs, normally generated from a service registry. A public service is expected by the verification; a tunnel-only one must stay on the tunnel. |
+| &nbsp;&nbsp;`id` | str | required | Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment. |
+| &nbsp;&nbsp;`protocol` | str (tcp, udp) | `tcp` | Transport protocol. |
+| &nbsp;&nbsp;`port` | int | required | Listening port (1-65535). |
+| &nbsp;&nbsp;`exposure` | str (public, tunnel-only, local) | `tunnel-only` | public opens the port to everyone, tunnel-only opens it on the tunnel interface only, local needs no firewall rule. |
+| `secure_vps_access_state_dir` | path | `/var/lib/secure-vps` | Root-only directory that holds the cutover state (the confirmation marker and the rollback point). |
+| `base_packages_install` | bool | `true` | Whether the baseline installs fail2ban, chrony and unattended-upgrades; when off, the checks for them are skipped. |
 | `secure_vps_dns_dot_enabled` | bool | `false` | Also verify encrypted DNS. |
 | `secure_vps_netdata_enabled` | bool | `false` | Also verify that Netdata is bound to the tunnel only. |
-| `monitoring_agent_components` | list | `["security", "boot", "digest", "heartbeat"]` | The monitoring components expected to run when verify_baseline_expect_monitoring is set. |
+| `monitoring_agent_components` | list | `["security", "boot", "digest", "heartbeat", "health"]` | The monitoring components expected to run when verify_baseline_expect_monitoring is set. |
 
 ## wireguard_bootstrap
 

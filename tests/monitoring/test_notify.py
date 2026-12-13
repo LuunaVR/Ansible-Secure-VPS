@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -57,6 +59,24 @@ class NotifyTests(unittest.TestCase):
     def test_discord_timestamp_markup(self):
         self.assertEqual(notify.when(1800000000.9), "<t:1800000000:R>")
         self.assertEqual(notify.when(1800000000, "f"), "<t:1800000000:f>")
+
+    def test_an_unconfigured_channel_is_quiet_records_nothing_and_does_not_crash(self):
+        # Discord is optional and can be set up later: a missing file or channel must not raise, must not repeat a warning on every event and must not mark
+        # anything as announced, so a problem that is still there is announced once the webhook exists.
+        self.assertEqual(notify.load_webhooks(os.path.join(self.tmp.name, "does-not-exist.env")), {})
+        notify._UNCONFIGURED_TOLD.clear()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            for _ in range(3):
+                self.assertFalse(notify.send("system", "info", "t", hooks={}))
+                self.assertFalse(notify.notify("system", "info", "t", key="k", cooldown=60, state=self.state, hooks={}))
+                self.assertFalse(notify.alert("p", "system", "critical", "t", state=self.state, hooks={}))
+                self.assertFalse(notify.resolve("p", "system", "t", state=self.state, hooks={}))
+        self.assertEqual(err.getvalue().count("not configured"), 1)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.state.update(lambda data: dict(data)), {})
+        self.assertTrue(notify.alert("p", "system", "critical", "t", state=self.state, hooks=self.hooks))
+        self.assertEqual(len(self.sent), 1)
 
     def test_payload_never_overrides_webhook_identity(self):
         notify.send("system", "info", "t", hooks=self.hooks)

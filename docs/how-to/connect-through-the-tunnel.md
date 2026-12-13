@@ -79,4 +79,5 @@ ls -l /etc/ssh/authorized_keys/
 
 fail2ban never bans the tunnel network, so repeated failures from your tunnel address will not lock you out by themselves.
 
-> **Note:** Public SSH is closed on purpose. If you ever re-open it for an emergency, open UFW first and then the provider panel, and close both again afterwards.
+!!! warning "Public SSH is closed on purpose"
+    If you ever re-open it for an emergency, open UFW first and then the provider panel, and close both again afterwards.

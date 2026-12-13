@@ -2,10 +2,10 @@
 
 The monitoring layer is optional and installed by its own playbook, `luunavr.secure_vps.monitoring`, so it can be applied and verified separately from the baseline. It has two parts: the monitoring agent (a small set of `vpsmon-*` tools, Python standard library only) and an optional local-only Netdata dashboard.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/monitoring-alerts-dark.png">
-  <img src="../assets/diagrams/monitoring-alerts-light.png" alt="On your server, login and sudo events, boots and shutdowns and Netdata dashboard alarms feed the monitoring tools. The tools post to four Discord channels: uptime, system, security and digest. The tools also send a heartbeat every minute to a check at an external service, which alerts the uptime channel if the heartbeat stops.">
-</picture>
+<div class="diagram">
+<a class="diagram-light" href="../assets/diagrams/monitoring-alerts-light.png"><img src="../assets/diagrams/monitoring-alerts-light.png" alt="On your server, login and sudo events, boots and shutdowns and Netdata dashboard alarms feed the monitoring tools. The tools post to four Discord channels: uptime, system, security and digest. The tools also send a heartbeat every minute to a check at an external service, which alerts the uptime channel if the heartbeat stops."></a>
+<a class="diagram-dark" href="../assets/diagrams/monitoring-alerts-dark.png" aria-hidden="true" tabindex="-1"><img src="../assets/diagrams/monitoring-alerts-dark.png" alt=""></a>
+</div>
 
 ## Goals
 
@@ -66,17 +66,25 @@ A stale WireGuard handshake is never a finding by itself, because an on-demand t
 
 Nothing public is monitored from outside, so classic "ping the website" monitoring has nothing to ping. Instead the server pushes a heartbeat outward: `vpsmon-heartbeat` runs every minute and requests an HTTPS URL that you keep in a root-only file. An external dead-man's-switch service alerts you when the pings stop, which covers a whole-server failure without opening any port. See [decision 0008](../decisions/0008-external-heartbeat.md).
 
-Set the check's period and grace time so that a normal reboot (a minute or two) does not alert but real silence does. A period of two minutes with a grace time of three minutes detects silence in about five minutes. The timer does nothing until the URL file exists, and a URL that is not HTTPS is ignored.
+Set the check's period and grace time so that a normal reboot (a minute or two) does not alert but real silence does. A period of two minutes with a grace time of three minutes detects silence in about five minutes. The timer does nothing until the URL file exists, and a URL that is not HTTPS is ignored. The heartbeat is independent of every other monitor: a stopped security watcher does not stop it, because a stopped watcher does not mean the server is offline.
+
+## Health of the monitoring itself
+
+`vpsmon-health` runs from its own timer every five minutes and checks that the other monitoring units are running: the security watcher, the digest and heartbeat timers, the freeze monitor if selected, and Netdata if enabled. A unit that is down raises a critical **Monitoring Service Down** message on the System channel (and a reminder every six hours while it stays down); when the unit returns, a green message says so. It is independent of the security watcher and of the heartbeat, so a failed watcher is reported by a monitor that does not depend on it. Watchers you paused for maintenance are not expected to run.
+
+## Optional by design
+
+Discord and the heartbeat can be left out and added later. Without a webhook, the monitors stay quiet: they do not crash, do not repeat a warning on every event, and do not mark anything as announced, so a problem that is still there is announced once you add the webhook. The verification shows `SKIP` for what is not configured yet.
 
 ## Netdata (optional)
 
 `monitoring_netdata` installs Netdata with these properties:
 
-- listens only on loopback and the server's tunnel address, and accepts connections only from the tunnel network; the firewall opens its port (19999/tcp) on the tunnel interface only;
+- listens only on loopback and the server's tunnel address (loopback only without a tunnel), and accepts connections only from the tunnel network; the firewall opens its port (19999/tcp) on the tunnel interface only;
 - no Cloud connection, no claiming, no anonymous statistics;
 - a small set of collectors, machine-learning anomaly detection off, bounded retention (per-second data for 14 days, per-minute for 90 days, per-hour for a year);
-- warnings and criticals go to the System channel through the same pipeline, using one narrow sudo rule for the unprivileged `netdata` user; the reboot-detection alarm is not forwarded because the boot notice already reports it;
-- the repository signing key is pinned by fingerprint and the role refuses any other key.
+- warnings and criticals go to the System channel through one dedicated command, `vpsmon-netdata-notify`, behind one narrow sudo rule for the unprivileged `netdata` user. The command can post to the System channel only, with `netdata-` problem keys and cleaned, length-limited text, so a compromised Netdata cannot post to another channel or silence another monitor's alert; the reboot-detection alarm is not forwarded because the boot notice already reports it;
+- the repository signing key is pinned by fingerprint: the key file must hold exactly that one primary key, and the role refuses (and removes) anything else.
 
 See [decision 0009](../decisions/0009-netdata-local-only.md).
 

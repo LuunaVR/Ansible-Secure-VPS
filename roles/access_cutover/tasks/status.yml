@@ -1,0 +1,18 @@
+---
+# Entry point "status": tells the person running the playbook what is still open. Prints no environment-specific value.
+- name: Is the confirmation recorded?
+  ansible.builtin.stat:
+    path: "{{ access_cutover__marker }}"
+  register: access_cutover__status_marker
+
+- name: Access cutover is still pending
+  ansible.builtin.debug:
+    msg:
+      - Access cutover pending. Public SSH has not been closed and the key source restriction has not been applied yet.
+      - >-
+        Next, from a NEW SSH session of your administrator account{{ ' through the WireGuard tunnel' if secure_vps_wireguard_manage | bool else '' }}
+        (set that account's password first with passwd, because sudo needs it), run "sudo secure-vps-access confirm".
+      - >-
+        Until then, a changed SSH hardening reverts by itself after {{ access_cutover_confirm_minutes }} minutes. "sudo secure-vps-access status" shows the
+        state and "sudo secure-vps-access rollback" reverts at once.
+  when: not access_cutover__status_marker.stat.exists

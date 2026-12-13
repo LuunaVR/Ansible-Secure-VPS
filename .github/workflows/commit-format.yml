@@ -1,13 +1,13 @@
 name: Commit format
 
-# Every commit message is one lowercase "type: subject" line of at most 7 words with no commas (scripts/commit-message-check.sh),
-# and every new commit uses the GitHub noreply address and UTC timestamps. The local commit-msg and pre-push hooks enforce
-# this on the machine that makes the commit (and also require a good signature, which CI cannot verify because it has no
-# public keys); this workflow reports a violation on GitHub for pushes and pull requests from anywhere else.
+# What enters main follows the maintainer's rules: every commit message is one lowercase "type: subject" line of at most 7 words with no commas
+# (scripts/commit-message-check.sh), and every new commit uses the GitHub noreply address and UTC timestamps. The local commit-msg and pre-push hooks
+# enforce this, and also require a good signature, on the maintainer's machine; this workflow reports a violation on GitHub for pushes to main.
+# It does NOT run on pull requests: a contributor follows none of the maintainer's personal Git rules. The maintainer squash-merges a pull request with
+# a message that follows the rule, and that commit (created by GitHub, authored by the contributor) is checked here on its way into main.
 on:
   push:
     branches: [main]
-  pull_request:
 
 permissions:
   contents: read
@@ -15,8 +15,6 @@ permissions:
 jobs:
   commit-format:
     name: Commit format
-    # Dependabot's own pull-request commits do not follow the one-line rule; they are squash-merged with a message of our own, and that message is checked on push.
-    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -26,16 +24,15 @@ jobs:
           persist-credentials: false
       - name: Check the commit messages
         env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: sh scripts/check-commit-messages.sh "$BASE_SHA" "$HEAD_SHA"
-      - name: Check the commit identity and timestamps
+      - name: Check the commit identity and timestamps (a commit GitHub created for a merged pull request is authored by the contributor and is not judged)
         env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-        run: python3 -I scripts/repo_policy.py commits --no-signatures "$BASE_SHA" "$HEAD_SHA"
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: python3 -I scripts/repo_policy.py commits --no-signatures --allow-github-web-commits "$BASE_SHA" "$HEAD_SHA"
       - name: Check the push shape (one cohesive commit per push, linear)
-        if: github.event_name == 'push'
         env:
           BASE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}

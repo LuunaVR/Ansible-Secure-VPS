@@ -1,6 +1,6 @@
 {
   "approved_public": ["Luuna", "LuunaVR"],
-  "forbidden_terms": ["gravelhost", "luuna-vps", "ghmon"],
+  "forbidden_terms": [],
   "allowed_domains": [
     "github.com", "githubusercontent.com", "github.io", "githubassets.com",
     "netdata.cloud", "cloudflare-dns.com", "cloudflare.com", "dns.google", "google.com",

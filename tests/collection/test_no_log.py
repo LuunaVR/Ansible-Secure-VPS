@@ -24,6 +24,11 @@ SENSITIVE = [
     ("monitoring_agent", "Security and digest configuration", "diff"),
     ("monitoring_netdata", "Main configuration", "diff"), ("monitoring_netdata", "Service override (", "diff"),
     ("fail2ban_ignore", "Never ban the admin tunnel network", "diff"),
+    ("accounts", "The administrator key that will be in place", "no_log_var"), ("accounts", "Existing administrator key file", "no_log_var"),
+    ("accounts", "The keys that will be installed", "no_log_var"),
+    ("access_cutover", "Access cutover tool", "diff"), ("access_cutover", "Current firewall status", "no_log_var"),
+    ("ufw_baseline", "Remove the obsolete managed rules", "no_log_var"), ("ufw_baseline", "Firewall status after the changes", "no_log_var"),
+    ("preflight", "Effective SSH configuration", "no_log_var"),
 ]
 
 

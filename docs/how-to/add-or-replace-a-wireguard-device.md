@@ -57,7 +57,8 @@ The baseline creates the tunnel configuration once, on the first run, and never 
      "3": second device
    ```
 
-> **Note:** Editing `/etc/wireguard/` is audited. Expect a **WireGuard Config Changed** message in the security channel. That is the watcher working. To keep planned maintenance quiet, see [Operate notifications](operate-notifications.md#pause-the-watchers-for-maintenance).
+!!! note
+    Editing `/etc/wireguard/` is audited. Expect a **WireGuard Config Changed** message in the security channel. That is the watcher working. To keep planned maintenance quiet, see [Operate notifications](operate-notifications.md#pause-the-watchers-for-maintenance).
 
 ## Remove a device
 

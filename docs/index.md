@@ -4,16 +4,16 @@
 
 ## What you get
 
-- **Private administration.** SSH accepts keys only, from one login group, and the firewall lets it in on a private WireGuard tunnel only. The public side of the server exposes the tunnel port and whatever services you declare.
-- **A default-deny firewall (UFW)** that only ever adds rules it knows about and never removes yours.
-- **Hardened accounts.** An administrator account (sudo with a password), an automation account (`agent`), root-owned key files, `su` limited to one group, and an emergency kill switch for the automation account.
-- **Kernel, DNS and audit hardening.** A few low-risk kernel settings, optional strict DNS-over-TLS with DNSSEC, focused local audit logging, and fail2ban that never bans your tunnel.
-- **Monitoring.** A small notification agent that reports to Discord channels (security events, boot and reboot notices, a daily digest) and pings an external dead-man's-switch check. Optional local-only Netdata.
-- **Verification.** A read-only check of about 56 points that tells you whether the host still matches the baseline.
+- **Private administration.** SSH accepts keys only, from one login group, and the firewall lets it in on a private WireGuard tunnel only (or, if you choose no tunnel, key-only SSH rate limited by the firewall and fail2ban). A staged cutover keeps your current way in open until you have proven the new one, and rolls the SSH configuration back by itself if you never confirm.
+- **A default-deny firewall (UFW)** that owns the rules it adds, removes only those, and only when they are no longer wanted. Rules you added yourself are kept and, if they open something to the world, reported.
+- **Hardened accounts.** An administrator account (sudo with a password), root-owned key files, `su` limited to one group. An automation account (`agent`) with an emergency kill switch is available, but off unless you turn it on.
+- **Kernel, DNS and audit hardening.** A few low-risk kernel settings, optional strict DNS-over-TLS with DNSSEC (checked with a real lookup and rolled back if names stop resolving), focused local audit logging, and fail2ban that never bans your tunnel.
+- **Monitoring.** A small notification agent that reports to Discord channels (security events, boot and reboot notices, a daily digest), pings an external dead-man's-switch check, and watches its own health. Discord and the heartbeat are optional and can be added later. Optional local-only Netdata.
+- **Verification.** A read-only check of about 60 points that tells you whether the host still matches the baseline, following the features you selected.
 
 ## Who it is for
 
-You run a Linux VPS (a game server, a small web service, a bot, a build box) and want a secure starting point that you can rebuild from code. You are comfortable on the command line and have console access to the server through your provider. It is not a turnkey application stack and it does not manage backups of your data.
+You run a Linux VPS (a web service, a game server, a bot, a build box) and want a secure starting point that you can rebuild from code. You are comfortable on the command line and have console access to the server through your provider. It is not a turnkey application stack and it does not manage backups of your data.
 
 ## How it works
 
@@ -21,7 +21,7 @@ Three playbooks ship in the collection:
 
 | Playbook | Purpose |
 |---|---|
-| `luunavr.secure_vps.baseline` | Accounts, SSH, `su`, kernel settings, optional encrypted DNS, auditing, fail2ban, the WireGuard tunnel, sysstat and the firewall. |
+| `luunavr.secure_vps.baseline` | Input checks, packages, the staged access cutover, accounts, SSH, `su`, kernel settings, optional encrypted DNS, auditing, fail2ban, the WireGuard tunnel, sysstat and the firewall. |
 | `luunavr.secure_vps.monitoring` | The notification agent and, optionally, local-only Netdata. |
 | `luunavr.secure_vps.verify` | The read-only verification. |
 
@@ -36,7 +36,8 @@ You pin the collection to a git commit, describe your host in a variables file, 
 5. [Verify and reboot](getting-started/verify-and-reboot.md)
 6. [Next steps](getting-started/next-steps.md)
 
-> **Note:** Keep console access to the server open while you follow the first run. It is your way back in if a step goes wrong.
+!!! warning "Keep console access open"
+    Keep console access to the server open while you follow the first run. It is your way back in if a step goes wrong.
 
 ## Status and support
 
@@ -46,7 +47,7 @@ You pin the collection to a git commit, describe your host in a variables file, 
 | Licence | [AGPL-3.0-only](https://github.com/LuunaVR/Ansible-Secure-VPS/blob/main/LICENSE) |
 | Tested operating system | Ubuntu 26.04 |
 | Tested ansible-core | 2.20.1 on a server, 2.20.12 in CI (2.20.7 or newer is recommended, 2.20.0 is the minimum) |
-| Local mode (run on the server itself) | Tested |
+| Local mode (run on the server itself) | Tested (the core roles); the staged access cutover and the newer roles are tested against simulated commands only, see [Testing](development/testing.md) |
 | Remote-controller mode (run from Linux or macOS over SSH) | Supported by the layout, untested |
 | Windows as an Ansible controller | Not possible (Ansible does not run natively on Windows) |
 | Other distributions | Untested; the roles use apt and systemd |

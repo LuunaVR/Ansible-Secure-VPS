@@ -20,10 +20,10 @@ Create `requirements.yml` from [`examples/requirements.yml`](https://github.com/
 collections:
   - name: https://github.com/LuunaVR/Ansible-Secure-VPS.git
     type: git
-    version: 0000000000000000000000000000000000000000   # replace with the commit id of a release tag
+    version: "0000000000000000000000000000000000000000"   # replace with the commit id of a release tag; keep the quotes
 ```
 
-Use the full commit id of the release you want, not the tag name. A commit id cannot be moved, a tag can. Keep the tag name in a comment so you know what you are on.
+Use the full commit id of the release you want, not the tag name. A commit id cannot be moved, a tag can. Keep the tag name in a comment so you know what you are on. Keep the quotes around the id: without them YAML reads an id made only of digits as a number.
 
 To find the commit id of a tag:
 
@@ -59,6 +59,7 @@ ansible-galaxy collection list luunavr.secure_vps
 
 The three playbooks are now available as `luunavr.secure_vps.baseline`, `luunavr.secure_vps.monitoring` and `luunavr.secure_vps.verify`.
 
-> **Note:** Do the `export` again in every new shell, or use the `ansible.cfg` file, otherwise Ansible reports that the playbook cannot be found.
+!!! note
+    Do the `export` again in every new shell, or use the `ansible.cfg` file, otherwise Ansible reports that the playbook cannot be found.
 
 Next: [Configure](configure.md).

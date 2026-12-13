@@ -3,8 +3,8 @@ flowchart TB
     Laptop(Admin Laptop)
   end
   subgraph Provider["Your Provider"]
-    PFW(Provider Firewall)
     Console(Provider Console)
+    PFW(Provider Firewall)
   end
   subgraph Server["Your Server"]
     UFW(Server Firewall)
@@ -13,6 +13,7 @@ flowchart TB
     Base(Secure VPS Baseline):::key
     Tools(Monitoring Tools)
     Work(Your Workload)
+    Rec(Recovery Login)
   end
   subgraph Discord["Your Discord"]
     Chan(Alert Channels)
@@ -26,6 +27,6 @@ flowchart TB
   Base -->|Installs| Tools
   Tools -->|Alerts| Chan
   Laptop -->|Login| Console
-  Console -->|Recovery| Server
+  Console --> Rec
   Work -.->|Declared Ports| UFW
   classDef key fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF,stroke-width:2px

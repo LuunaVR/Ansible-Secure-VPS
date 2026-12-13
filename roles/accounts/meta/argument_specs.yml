@@ -1,11 +1,13 @@
 ---
 argument_specs:
   main:
-    short_description: Administrator and automation accounts, SSH key files and the agent kill switch
+    short_description: Administrator account, optional automation account, SSH key files and the agent kill switch
     description:
-      - Creates the SSH login group and the su group, the administrator account (sudo with a password, may use su) and an automation account.
-      - Writes root-owned authorized key files (optionally restricted to a source address), an optional passwordless sudo rule for the automation account
-        and the agent-access kill switch.
+      - Creates the SSH login group and the su group and the administrator account (sudo with a password, may use su). Writes its root-owned authorized key
+        file after checking the key (also with ssh-keygen). A fresh host needs the administrator's key; an empty value only keeps an existing, valid managed key.
+      - The key source restriction (accounts_key_from) is applied only after the access cutover has been confirmed.
+      - Optionally (accounts_agent_enabled, off by default) creates a login-only automation account with its key file, an optional passwordless sudo rule and
+        the agent-access kill switch.
     options:
       secure_vps_no_log:
         type: bool
@@ -25,6 +27,12 @@ argument_specs:
         type: str
         default: su-allowed
         description: Group whose members may use su to become root (also used by the su_restriction role).
+      accounts_agent_enabled:
+        type: bool
+        default: false
+        description: >-
+          Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the
+          verification does not expect them. Turning it off after it was on revokes its access (key and sudo rule) but keeps the account and its files.
       accounts_agent_user:
         type: str
         default: agent
@@ -32,20 +40,28 @@ argument_specs:
       accounts_admin_pubkey:
         type: str
         default: ""
-        description: Public key line for the administrator, one OpenSSH public key line (checked before anything changes). Empty means no key file is written. Never put a private key here.
+        description: >-
+          Public key line for the administrator, one OpenSSH public key line, checked (also by ssh-keygen) before anything changes. Required on a fresh host:
+          an empty value only keeps an existing, valid managed key file, because without a key nobody could log in over SSH. Never put a private key here.
       accounts_agent_pubkey:
         type: str
         default: ""
-        description: Public key line for the automation account, one OpenSSH public key line (checked before anything changes). Empty means no key file is written.
+        description: Public key line for the automation account (used only when accounts_agent_enabled is on), one OpenSSH public key line. Empty means no key file is written.
       accounts_key_from:
         type: str
         default: ""
-        description: Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Empty disables the restriction.
+        description: >-
+          Source address both keys are restricted to (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been
+          confirmed (see the access_cutover role), so a restriction can never lock out a path that was not yet proven. Empty disables the restriction.
       accounts_agent_passwordless_sudo:
         type: bool
         default: false
-        description: Give the automation account permanent passwordless sudo. A documented, accepted risk; enable only deliberately.
+        description: Give the automation account permanent passwordless sudo (only with accounts_agent_enabled). A documented, accepted risk; enable only deliberately.
       accounts_key_dir:
         type: path
         default: /etc/ssh/authorized_keys
         description: Root-owned directory of authorized key files, one per account.
+      secure_vps_access_state_dir:
+        type: path
+        default: /var/lib/secure-vps
+        description: Root-only directory that holds the cutover state (the confirmation marker and the rollback point).

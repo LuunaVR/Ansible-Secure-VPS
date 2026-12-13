@@ -1,6 +1,10 @@
-# Focused audit rules for the game-hosting VPS (local logging only; no alerting configured).
+# Focused audit rules (local logging only; no alerting is configured here).
 # Search with: ausearch -k <key> -i   Summaries: aureport --summary
 # Rules are not locked (-e 1) so they can be changed without a reboot while the setup is still evolving.
+#
+# WARNING: the last rules record the full command line of every command run by a logged-in account, including commands run through sudo. The audit log
+# therefore keeps anything typed on a command line, so a secret typed or pasted into one is stored in clear text. Never put secrets on a command line:
+# read them from a file with tight permissions or from a prompt.
 -D
 -b 8192
 -f 1
@@ -26,7 +30,9 @@
 
 # Local admin tools, services and scheduled jobs
 -w /usr/local/sbin/ -p wa -k local_admin_tools
--w /usr/local/lib/bench/ -p wa -k local_admin_tools
+{% for path in auditd_extra_watches %}
+-w {{ path }} -p wa -k local_admin_tools
+{% endfor %}
 -w /etc/systemd/system/ -p wa -k systemd_units
 -w /etc/cron.d/ -p wa -k cron
 -w /var/spool/cron/ -p wa -k cron
@@ -35,6 +41,14 @@
 # Kernel modules and clock changes
 -a always,exit -F arch=b64 -S init_module -S finit_module -S delete_module -k modules
 -a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time_change
+{% if auditd_cover_32bit | bool and ansible_facts.architecture | default('') in ['x86_64', 'aarch64'] %}
+# The same calls through the 32-bit interface (a 32-bit program on a 64-bit kernel would otherwise go unrecorded)
+-a always,exit -F arch=b32 -S init_module -S finit_module -S delete_module -k modules
+-a always,exit -F arch=b32 -S adjtimex -S settimeofday -S clock_settime -k time_change
+{% endif %}
 
-# Every command run by a logged-in account (admin or agent), including commands run through sudo
+# Every command run by a logged-in account (see the warning above), including commands run through sudo
 -a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=-1 -k user_exec
+{% if auditd_cover_32bit | bool and ansible_facts.architecture | default('') in ['x86_64', 'aarch64'] %}
+-a always,exit -F arch=b32 -S execve -F auid>=1000 -F auid!=-1 -k user_exec
+{% endif %}

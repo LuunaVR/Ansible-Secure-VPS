@@ -12,21 +12,20 @@ What you need before the first run. Check each item; a missing one is far cheape
 - A provider **snapshot** if your provider offers one. Take it before the first run; it is the quickest rollback.
 - A public IPv4 address (documentation examples use `203.0.113.10`) and, if your provider has a network firewall in front of the server, the ability to allow UDP 51820 there for WireGuard.
 
-### Packages the collection expects but does not install
+### Packages: what you install and what the collection installs
 
-The roles install `ufw`, `auditd`, `wireguard-tools` and `sysstat` themselves. The verification also expects these to be present and running, so make sure they are on the server (a stock Ubuntu Server image normally has the first two):
+You only need `git` (to fetch the collection) and Ansible itself (see below) before the first run. The collection installs and starts the rest:
 
-| Package or service | Why |
-|---|---|
-| OpenSSH server | The baseline hardens it. It may run socket-activated (`ssh.socket`) or as a plain `ssh.service`, depending on the image; the verification and the security watcher accept either. |
-| `chrony` | Time synchronisation (checked by the verification). |
-| `unattended-upgrades` | Automatic security updates (checked by the verification). |
-| `fail2ban` | Banning. The collection adds the tunnel network to its ignore list and keeps the service enabled and running; it skips both when fail2ban is missing. |
-| `git` | Needed to install the collection from a git commit. |
+| Package or service | Who installs it | Why |
+|---|---|---|
+| OpenSSH server | Already on the image | The baseline hardens it. It may run socket-activated (`ssh.socket`) or as a plain `ssh.service`, depending on the image; the verification and the security watcher accept either. It must listen on port 22; the run checks this first and stops if it does not. |
+| `ufw`, `auditd`, `wireguard-tools`, `sysstat` | The collection | Firewall, audit logging, the tunnel, resource history. |
+| `fail2ban`, `chrony`, `unattended-upgrades` | The collection (`base_packages` role) | Banning, time synchronisation, automatic security updates. Set `base_packages_install: false` only if you provide the same protections another way; the verification then skips the checks for them. |
+| `git` | You | Needed to install the collection from a git commit. |
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y fail2ban chrony unattended-upgrades git
+sudo apt-get install -y git
 ```
 
 ### If your provider assigns the address by DHCP
@@ -55,7 +54,8 @@ sudo apt-get install -y --no-install-recommends ansible-core
 ansible --version
 ```
 
-> **Note:** Windows cannot be an Ansible controller. Running from a Linux or macOS machine over SSH (remote-controller mode) is supported by the layout but untested.
+!!! note "Remote-controller mode"
+    Windows cannot be an Ansible controller. Running from a Linux or macOS machine over SSH (remote-controller mode) is supported by the layout but untested. It needs an account on the server that already works before the first run: `root`, or the account your provider created, with an SSH key and the right to use sudo. Put its name in `ansible_user` (see the example inventory). After the baseline, only the administrator account you configured can log in, and its key may be restricted to your tunnel address, so from then on the controller has to be reachable through the tunnel, `ansible_user` must be the administrator, and you pass its sudo password with `--ask-become-pass`.
 
 ## Your own device
 
@@ -72,7 +72,9 @@ ssh-keygen -t ed25519
 
 - The **tunnel network**. The examples use `10.0.0.0/24`, the server on `10.0.0.1` and your first device on `10.0.0.2`.
 - Whether to enable **encrypted DNS** (`secure_vps_dns_dot_enabled`). It is strict: with no plaintext fallback, a blocked TCP 853 breaks name resolution. Leave it off until you know outbound 853 works. See [Recover DNS](../how-to/recover-dns.md).
-- Whether to enable **Netdata** (`secure_vps_netdata_enabled`) and which **monitoring components** you want.
+- Whether to enable **Netdata** (`secure_vps_netdata_enabled`) and which **monitoring components** you want. Discord notifications and the heartbeat are optional too: leave their files out and add them later; nothing fails or warns repeatedly in the meantime.
+- Whether you want the dedicated **automation (`agent`) account** (`accounts_agent_enabled`). It is off by default and creates nothing when off.
+- Whether to use the private **WireGuard** tunnel (the default). Without it (`secure_vps_wireguard_manage: false`), SSH stays reachable from the internet with key-only login, a rate-limiting firewall rule and fail2ban.
 - Where your **secrets** will live on the controller (webhook URLs, a heartbeat URL, preshared keys). Keep them in a root-only directory outside any repository.
 
 Next: [Install the collection](install-the-collection.md).

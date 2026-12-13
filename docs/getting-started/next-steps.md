@@ -21,7 +21,8 @@ The monitoring agent sends Discord messages to up to four channels and pings an 
 
    Use your real URLs instead of these placeholders. The file must be mode `0600`, outside any repository.
 
-> **Note:** A webhook URL is a secret: anyone who has it can post to your channel. Never put it on a command line or in a tracked file.
+!!! warning "A webhook URL is a secret"
+    Anyone who has it can post to your channel. Never put it on a command line or in a tracked file.
 
 ### Create a heartbeat check
 

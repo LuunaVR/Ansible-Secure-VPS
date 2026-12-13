@@ -3,9 +3,13 @@ argument_specs:
   main:
     short_description: Read-only verification of the host against the secured baseline
     description:
-      - Copies the verification script to the host, runs it as root and fails when a check fails. About 55 checks cover the effective SSH configuration,
-        accounts and su restriction, sudoers, the firewall, listening sockets, the tunnel, kernel settings, encrypted DNS, services, audit rules, fail2ban,
+      - Copies the verification script to the host, runs it as root and fails when a check fails. About 60 checks cover the effective SSH configuration,
+        accounts and su restriction, the administrator's key and sudo password, the access cutover, the firewall (including IPv6, stale tunnel rules and
+        unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, sysstat, audit rules, fail2ban,
         monitoring and Netdata exposure, setuid hygiene and secret file permissions.
+      - Expectations follow the selected features. The agent account, the tunnel, the base packages, encrypted DNS, Netdata and each monitoring component are
+        only checked when they are enabled, a declared public service is expected rather than reported, and Discord webhooks and the heartbeat URL
+        that are not configured yet are skipped, not failed.
       - It changes nothing on the host apart from placing the script.
     options:
       secure_vps_extra_public_listeners:
@@ -28,7 +32,9 @@ argument_specs:
       verify_baseline_fail_on_failure:
         type: bool
         default: true
-        description: Fail the play when a check fails. Set to false to only report.
+        description: >-
+          Fail the play when a check fails. Set to false only to collect a report on a host you are still setting up; a valid configuration, including declared
+          public services, does not need it.
       verify_baseline_dir:
         type: path
         default: /usr/local/lib/secure-vps
@@ -41,6 +47,18 @@ argument_specs:
         type: str
         default: agent
         description: The automation account the checks expect.
+      accounts_agent_enabled:
+        type: bool
+        default: false
+        description: >-
+          Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the
+          verification does not expect them.
+      accounts_key_from:
+        type: str
+        default: ""
+        description: >-
+          Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover
+          has been confirmed (see the access_cutover role). Empty disables the restriction.
       secure_vps_ssh_group:
         type: str
         default: ssh-users
@@ -49,6 +67,12 @@ argument_specs:
         type: str
         default: su-allowed
         description: The su group the checks expect.
+      secure_vps_wireguard_manage:
+        type: bool
+        default: true
+        description: >-
+          Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and
+          fail2ban) and services cannot be tunnel-only.
       secure_vps_tunnel_iface:
         type: str
         default: wg0
@@ -61,6 +85,38 @@ argument_specs:
         type: int
         default: 51820
         description: The public WireGuard port the checks expect.
+      secure_vps_services:
+        type: list
+        elements: dict
+        default: []
+        description: Services this host runs, normally generated from a service registry. A public service is expected by the verification; a tunnel-only one must stay on the tunnel.
+        options:
+          id:
+            type: str
+            required: true
+            description: Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment.
+          protocol:
+            type: str
+            default: tcp
+            choices: [tcp, udp]
+            description: Transport protocol.
+          port:
+            type: int
+            required: true
+            description: Listening port (1-65535).
+          exposure:
+            type: str
+            default: tunnel-only
+            choices: [public, tunnel-only, local]
+            description: public opens the port to everyone, tunnel-only opens it on the tunnel interface only, local needs no firewall rule.
+      secure_vps_access_state_dir:
+        type: path
+        default: /var/lib/secure-vps
+        description: Root-only directory that holds the cutover state (the confirmation marker and the rollback point).
+      base_packages_install:
+        type: bool
+        default: true
+        description: Whether the baseline installs fail2ban, chrony and unattended-upgrades; when off, the checks for them are skipped.
       secure_vps_dns_dot_enabled:
         type: bool
         default: false
@@ -72,5 +128,5 @@ argument_specs:
       monitoring_agent_components:
         type: list
         elements: str
-        default: [security, boot, digest, heartbeat]
+        default: [security, boot, digest, heartbeat, health]
         description: The monitoring components expected to run when verify_baseline_expect_monitoring is set.

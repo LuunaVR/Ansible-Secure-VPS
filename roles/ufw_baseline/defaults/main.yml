@@ -1,11 +1,15 @@
 ---
-# The tunnel interface (WireGuard) and the public WireGuard port; SSH is only allowed on the tunnel interface.
+# The tunnel interface (WireGuard) and the public WireGuard port; SSH is only allowed on the tunnel interface (or, without a tunnel, rate limited).
 secure_vps_tunnel_iface: wg0
 secure_vps_wireguard_port: 51820
+# Without the WireGuard tunnel, SSH stays reachable from the internet (key-only), rate limited by the firewall.
+secure_vps_wireguard_manage: true
 # Open the local-only Netdata dashboard port on the tunnel interface.
 secure_vps_netdata_enabled: false
 # Services this host runs. Public ports and tunnel-only ports get a firewall rule; local services need none.
 # Each entry: {id, protocol (tcp|udp), port, exposure (public|tunnel-only|local)}
 secure_vps_services: []
+# Root-only directory that holds the access cutover state (see the access_cutover role).
+secure_vps_access_state_dir: /var/lib/secure-vps
 # Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
 secure_vps_no_log: true

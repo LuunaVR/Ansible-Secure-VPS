@@ -1,0 +1,17 @@
+---
+# Shared identity and network variables (also used by other roles, so repeated here with the same defaults).
+secure_vps_admin_user: admin
+accounts_agent_user: agent
+accounts_agent_enabled: false
+secure_vps_ssh_group: ssh-users
+secure_vps_su_group: su-allowed
+accounts_key_from: ""
+secure_vps_wireguard_manage: true
+secure_vps_tunnel_iface: wg0
+secure_vps_tunnel_subnet: ""
+secure_vps_wireguard_port: 51820
+wireguard_bootstrap_peers: []
+secure_vps_dns_dot_enabled: false
+secure_vps_primary_iface: eth0
+# Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
+secure_vps_no_log: true

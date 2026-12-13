@@ -3,10 +3,17 @@
     update every = {{ monitoring_netdata_update_every }}
 
 [web]
+{% if secure_vps_wireguard_manage | bool %}
     # Loopback (for the local digest and API checks) and the admin tunnel address only.
     bind to = 127.0.0.1 {{ secure_vps_tunnel_server_ip }}
     allow connections from = localhost {{ monitoring_netdata_allow_pattern }}
     allow dashboard from = localhost {{ monitoring_netdata_allow_pattern }}
+{% else %}
+    # No tunnel on this host: loopback only (reach the dashboard through an SSH port forward).
+    bind to = 127.0.0.1
+    allow connections from = localhost
+    allow dashboard from = localhost
+{% endif %}
     allow management from = localhost
 
 [db]

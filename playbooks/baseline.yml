@@ -1,11 +1,15 @@
 ---
-# Secured baseline. Order matters: accounts first (groups and keys), firewall last.
+# Secured baseline. Order matters: inputs are checked before anything changes, the access cutover tool is in place before the SSH hardening,
+# accounts (groups and keys) come before the SSH hardening, and the firewall comes last.
 # Run it with the collection installed (see examples/requirements.yml):
 #   ansible-playbook -i inventory.yml luunavr.secure_vps.baseline -e @host_vars.yml
 - name: Secured baseline
   hosts: all
   become: true
   roles:
+    - role: luunavr.secure_vps.preflight
+    - role: luunavr.secure_vps.base_packages
+    - role: luunavr.secure_vps.access_cutover
     - role: luunavr.secure_vps.accounts
     - role: luunavr.secure_vps.ssh_hardening
     - role: luunavr.secure_vps.su_restriction
@@ -14,8 +18,14 @@
       when: secure_vps_dns_dot_enabled | default(false) | bool
     - role: luunavr.secure_vps.auditd
     - role: luunavr.secure_vps.fail2ban_ignore
+      when: secure_vps_wireguard_manage | default(true) | bool
     # Creates the tunnel configuration only when it does not exist (it then needs wireguard_bootstrap_peers); never rewrites an existing one.
     - role: luunavr.secure_vps.wireguard_bootstrap
       when: secure_vps_wireguard_manage | default(true) | bool
     - role: luunavr.secure_vps.sysstat_tuning
     - role: luunavr.secure_vps.ufw_baseline
+  post_tasks:
+    - name: Say what is still open after the run (the access cutover is confirmed by the administrator, not by the playbook)
+      ansible.builtin.include_role:
+        name: luunavr.secure_vps.access_cutover
+        tasks_from: status

@@ -76,14 +76,22 @@ class CommitPolicyTests(unittest.TestCase):
                 os.environ[k] = v
         self.tmp.cleanup()
 
-    def commit(self, name, mail=NOREPLY_MAIL, date="2026-01-02T03:04:05+0000"):
+    def commit(self, name, mail=NOREPLY_MAIL, date="2026-01-02T03:04:05+0000", committer_mail=None):
         with open(os.path.join(self.repo, name), "w") as fh:
             fh.write(name)
         git(self.repo, "add", name)
-        env = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": mail, "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": mail,
+        env = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": mail, "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": committer_mail or mail,
                "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
         git(self.repo, "commit", "-q", "-m", "docs: add file", env=env)
         return git(self.repo, "rev-parse", "HEAD").strip()
+
+    def test_a_commit_that_github_created_for_a_merged_pull_request_is_not_judged_in_the_ci_report_only(self):
+        head = self.commit("a.md", mail=OTHER_MAIL, date="2026-01-02T03:04:05-0700", committer_mail="noreply@github.com")
+        self.assertTrue(rp.check_commits(rp.ZERO, head, signatures=False))  # the local hooks (and the default) still judge it
+        self.assertEqual(rp.check_commits(rp.ZERO, head, signatures=False, allow_github_web=True), [])
+        # the allowance is only for GitHub's own committer: a contributor's own commit pushed straight to main is still reported
+        other = self.commit("b.md", mail=OTHER_MAIL, committer_mail=OTHER_MAIL)
+        self.assertTrue(rp.check_commits(head, other, signatures=False, allow_github_web=True))
 
     def test_compliant_commit_passes_without_signature_check(self):
         head = self.commit("a.md")

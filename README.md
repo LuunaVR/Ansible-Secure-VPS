@@ -4,13 +4,18 @@ Luuna's Ansible baseline for hardening, monitoring and verifying a fresh Linux V
 
 It ships as the Ansible collection `luunavr.secure_vps` and turns a new server into a locked-down, monitored host that you can rebuild from code. It knows nothing about what you will run on the server, so any workload fits on top.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/overview-dark.png">
+  <img src="docs/assets/diagrams/overview-light.png" alt="Your admin laptop sends encrypted traffic through the provider firewall and the server firewall into a WireGuard tunnel on your server, which leads to SSH access. The Secure VPS Baseline hardens SSH, configures the server firewall and installs the monitoring tools, which send alerts to your Discord channels. Your workload declares its ports to the server firewall. You can also log in to the provider console, which gives recovery access to the server.">
+</picture>
+
 ## What you get
 
-- **Private administration.** SSH accepts keys only, and the firewall lets it in through a private WireGuard tunnel only.
-- **A default-deny firewall** that only adds rules it knows about and never removes yours.
-- **Hardened accounts, kernel, DNS and auditing**, with fail2ban that never bans your own tunnel.
-- **Monitoring.** Discord notifications for security events, reboots and a daily digest, an external heartbeat, and an optional local-only Netdata dashboard.
-- **Verification.** A read-only check of about 56 points that tells you whether the host still matches the baseline.
+- **Private administration.** SSH accepts keys only, and the firewall lets it in through a private WireGuard tunnel only (or, if you choose no tunnel, key-only SSH rate limited by the firewall and fail2ban). A staged cutover keeps your current way in open until you have proven the new one, and rolls the SSH configuration back by itself if you never confirm.
+- **A default-deny firewall** that owns the rules it adds, removes only those when they are no longer wanted, and never touches yours.
+- **Hardened accounts, kernel, DNS and auditing**, with fail2ban that never bans your own tunnel. The dedicated automation account is optional and off by default.
+- **Monitoring.** Optional Discord notifications for security events, reboots and a daily digest, an optional external heartbeat, a health check of the monitoring itself, and an optional local-only Netdata dashboard.
+- **Verification.** A read-only check of about 60 points, following the features you selected, that tells you whether the host still matches the baseline.
 
 ## Quick start
 
@@ -26,7 +31,7 @@ Start with the [documentation index](docs/index.md). The [variables](docs/refere
 
 ## Status
 
-Version 0.1.0. Tested on Ubuntu 26.04 with ansible-core 2.20.1 on a server (CI runs 2.20.12; use 2.20.7 or newer), run on the server itself. Other distributions and remote-controller mode are untested. The CI, docs and commit-format workflows have run on GitHub; the convergence workflow, the VM-level test, ansible-lint and the clean-install CI job have not completed yet: [`docs/development/testing.md`](docs/development/testing.md) says exactly what has and has not been verified.
+Version 0.1.0, not yet released. The core roles were provisioned and verified on a fresh Ubuntu 26.04 server with ansible-core 2.20.1, run on the server itself (CI runs 2.20.12; use 2.20.7 or newer). Other distributions and remote-controller mode are untested. The staged access cutover and its rollback, the input checks, the ownership-aware firewall, the health monitor and the changes to the verification were written after that server test; they are covered by tests that simulate the system commands, and have not yet been run on a real server. The convergence workflow and the VM-level test have never run. [`docs/development/testing.md`](docs/development/testing.md) says exactly what has and has not been verified.
 
 ## Contributing and security
 

@@ -6,14 +6,19 @@
 #   VERIFY_DNS_DOT (yes/no) VERIFY_EXPECT_NETDATA (yes/no) VERIFY_EXPECT_MONITORING (yes/no)
 #   VERIFY_MONITORING_COMPONENTS (space separated: security boot digest heartbeat freeze)
 #   VERIFY_EXTRA_LISTENERS (space separated proto:port entries that are expected publicly besides SSH and WireGuard, for example udp:68 on a DHCP host)
+#   VERIFY_SERVICES (space separated proto:port:exposure entries, the services this host declares; a public one is expected, a tunnel-only one is expected on the tunnel)
+#   VERIFY_TUNNEL (yes/no: WireGuard managed) VERIFY_AGENT_ENABLED (yes/no) VERIFY_BASE_PACKAGES (yes/no) VERIFY_STATE_DIR VERIFY_KEY_FROM
 # Exit code: 0 when every check passes, 1 otherwise.
 set -u
 ADMIN="${VERIFY_ADMIN_USER:-admin}"; AGENT="${VERIFY_AGENT_USER:-agent}"; SSHG="${VERIFY_SSH_GROUP:-ssh-users}"; SUG="${VERIFY_SU_GROUP:-su-allowed}"
 TIF="${VERIFY_TUNNEL_IFACE:-wg0}"; TPFX="${VERIFY_TUNNEL_PREFIX:-10.0.0.}"; WGPORT="${VERIFY_WG_PORT:-51820}"
 DOT="${VERIFY_DNS_DOT:-no}"; NETDATA="${VERIFY_EXPECT_NETDATA:-no}"; MON="${VERIFY_EXPECT_MONITORING:-no}"
-COMPONENTS="${VERIFY_MONITORING_COMPONENTS:-security boot digest heartbeat}"
+TUNNEL="${VERIFY_TUNNEL:-yes}"; AGENT_ON="${VERIFY_AGENT_ENABLED:-no}"; BASE="${VERIFY_BASE_PACKAGES:-yes}"
+SERVICES="${VERIFY_SERVICES:-}"; STATE="${VERIFY_STATE_DIR:-/var/lib/secure-vps}"; KEYFROM="${VERIFY_KEY_FROM:-}"
+COMPONENTS="${VERIFY_MONITORING_COMPONENTS:-security boot digest heartbeat health}"
 PASS=0; FAIL=0
 ok()   { PASS=$((PASS+1)); printf 'PASS  %s\n' "$1"; }
+skip() { printf 'SKIP  %s\n' "$1"; }
 # Failure details hold real values (account names, ports, addresses, listeners). They are withheld when VERIFY_REDACT=yes, which is the default
 # when the script is run by the playbook, so that task output and logs never carry them. Run the script by hand on the host to see them.
 bad()  { FAIL=$((FAIL+1)); if [ "${VERIFY_REDACT:-no}" = "yes" ]; then printf 'FAIL  %s  (details withheld)\n' "$1"; else printf 'FAIL  %s  (%s)\n' "$1" "$2"; fi; }
@@ -40,38 +45,96 @@ check "max auth tries"            "3"         "$(sv maxauthtries)"
 
 echo "== Accounts and privileges"
 id "$ADMIN" >/dev/null 2>&1 && ok "admin account exists" || bad "admin account exists" "$ADMIN missing"
-id "$AGENT" >/dev/null 2>&1 && ok "agent account exists" || bad "agent account exists" "$AGENT missing"
 has "admin in $SSHG" "$(id -nG "$ADMIN" 2>/dev/null)" "$SSHG"
 has "admin in $SUG"  "$(id -nG "$ADMIN" 2>/dev/null)" "$SUG"
-printf '%s' "$(id -nG "$AGENT" 2>/dev/null)" | grep -qw "$SUG" && bad "agent not in $SUG" "agent is a member" || ok "agent not in $SUG"
+has "admin in sudo"  "$(id -nG "$ADMIN" 2>/dev/null)" "sudo"
+case "$(awk -F: -v u="$ADMIN" '$1==u{print $2}' /etc/shadow 2>/dev/null)" in
+  '$'*) ok "admin has a password for sudo" ;;
+  *) bad "admin has a password for sudo" "none set: run passwd for the administrator" ;;
+esac
+if [ "$AGENT_ON" = "yes" ]; then
+  id "$AGENT" >/dev/null 2>&1 && ok "agent account exists" || bad "agent account exists" "$AGENT missing"
+  printf '%s' "$(id -nG "$AGENT" 2>/dev/null)" | grep -qw "$SUG" && bad "agent not in $SUG" "agent is a member" || ok "agent not in $SUG"
+  [ -f "/etc/ssh/authorized_keys/$AGENT" ] && ok "agent key file present (or access switched off)" || bad "agent key file present" "missing (agent access may be switched off)"
+else
+  skip "agent account not enabled"
+fi
 has "su restricted by group" "$(cat /etc/pam.d/su 2>/dev/null)" "pam_wheel.so use_uid group=$SUG"
 [ -f "/etc/ssh/authorized_keys/$ADMIN" ] && ok "admin key file present" || bad "admin key file present" "missing"
-[ -f "/etc/ssh/authorized_keys/$AGENT" ] && ok "agent key file present (or access switched off)" || bad "agent key file present" "missing (agent access may be switched off)"
+if [ -f "/etc/ssh/authorized_keys/$ADMIN" ]; then
+  head -n 1 "/etc/ssh/authorized_keys/$ADMIN" | sed 's/^from="[^"]*" //' | ssh-keygen -l -f /dev/stdin >/dev/null 2>&1 && ok "admin key is a valid public key" || bad "admin key is a valid public key" "ssh-keygen rejects it"
+fi
 check "key files root-owned" "root:root" "$(stat -c '%U:%G' /etc/ssh/authorized_keys/* 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ $//')"
 [ -z "$(awk -F: '$1=="root"&&$2==""{print 1}' /etc/shadow)" ] && ok "root password not empty" || bad "root password not empty" "EMPTY"
 visudo -c >/dev/null 2>&1 && ok "sudoers syntax valid" || bad "sudoers syntax valid" "visudo -c failed"
+if [ -f "$STATE/access-confirmed" ]; then
+  ok "access cutover confirmed"
+  if [ -n "$KEYFROM" ]; then
+    case "$(head -n 1 "/etc/ssh/authorized_keys/$ADMIN" 2>/dev/null)" in from=*) ok "admin key restricted to its source" ;; *) bad "admin key restricted to its source" "no from= restriction" ;; esac
+  fi
+else
+  bad "access cutover confirmed" "pending: run sudo secure-vps-access confirm from a new session"
+fi
 
 echo "== Firewall (UFW)"
 U=$(ufw status verbose 2>/dev/null)
 has "ufw active" "$U" "Status: active"
 has "default deny incoming" "$U" "deny (incoming)"
+grep -q '^IPV6=yes' /etc/default/ufw 2>/dev/null && ok "ufw filters IPv6" || bad "ufw filters IPv6" "IPV6=yes is not set in /etc/default/ufw"
 PUB=$(printf '%s\n' "$U" | awk '/ALLOW IN/' | grep -v "$WGPORT/udp" | grep -v " on $TIF " | sed 's/  */ /g')  # public: not bound to the tunnel interface (a rule bound to a public interface such as eth0 counts too)
-[ -z "$PUB" ] && ok "no public allow rules except WireGuard" || bad "no public allow rules except WireGuard" "$(echo "$PUB" | head -2 | tr '\n' ';')"
-has "WireGuard port allowed" "$U" "$WGPORT/udp"
-has "SSH allowed on tunnel interface only" "$U" "22/tcp on $TIF"
+# A declared public service is expected, so its rule is not an exposure; a tunnel-only one must stay on the tunnel interface.
+for s in $SERVICES; do
+  IFS=: read -r s_proto s_port s_exp <<EOF
+$s
+EOF
+  [ "$s_exp" = public ] || continue
+  PUB=$(printf '%s\n' "$PUB" | grep -vE "^$s_port/$s_proto( |\$)")
+done
+[ -z "$PUB" ] && ok "no unexpected public allow rules" || bad "no unexpected public allow rules" "$(echo "$PUB" | head -2 | tr '\n' ';')"
+if [ "$TUNNEL" = "yes" ]; then
+  has "WireGuard port allowed" "$U" "$WGPORT/udp"
+  has "SSH allowed on tunnel interface only" "$U" "22/tcp on $TIF"
+  EXPECT_TP=" 22 "
+  [ "$NETDATA" = yes ] && EXPECT_TP="$EXPECT_TP 19999 "
+  for s in $SERVICES; do
+    IFS=: read -r s_proto s_port s_exp <<EOF
+$s
+EOF
+    [ "$s_exp" = tunnel-only ] && EXPECT_TP="$EXPECT_TP $s_port "
+  done
+  STALE=""
+  for p in $(printf '%s\n' "$U" | awk -v t="$TIF" '/ALLOW IN/ && index($0, " on " t " ") { split($1, a, "/"); print a[1] }' | sort -u); do
+    case " $EXPECT_TP " in *" $p "*) ;; *) STALE="$STALE $p" ;; esac
+  done
+  [ -z "$STALE" ] && ok "no stale tunnel rules" || bad "no stale tunnel rules" "ports:$STALE"
+else
+  printf '%s' "$U" | grep -qE '^22/tcp +LIMIT' && ok "SSH is rate limited (no tunnel)" || bad "SSH is rate limited (no tunnel)" "no limit rule for 22/tcp"
+fi
 
 echo "== Listeners"
 PUBL=$(ss -H -ltun | awk '{split($5,a,":"); addr=$5; sub(/:[0-9]+$/,"",addr); gsub(/[\[\]]/,"",addr); port=$5; sub(/.*:/,"",port); if (addr !~ /^127\./ && addr != "::1" && addr !~ /^fe80/ && addr !~ "^'"$TPFX"'") print $1":"port}' | sort -u | tr '\n' ' ' | sed 's/ $//')
-# shellcheck disable=SC2086  # VERIFY_EXTRA_LISTENERS is a space separated list on purpose
-EXPECTED_PUBL=$(printf '%s\n' tcp:22 "udp:$WGPORT" ${VERIFY_EXTRA_LISTENERS:-} | sort -u | tr '\n' ' ' | sed 's/ $//')
+EXPECTED=" tcp:22"
+[ "$TUNNEL" = "yes" ] && EXPECTED="$EXPECTED udp:$WGPORT"
+for s in $SERVICES; do
+  IFS=: read -r s_proto s_port s_exp <<EOF
+$s
+EOF
+  [ "$s_exp" = public ] && EXPECTED="$EXPECTED $s_proto:$s_port"
+done
+# shellcheck disable=SC2086  # VERIFY_EXTRA_LISTENERS and EXPECTED are space separated lists on purpose
+EXPECTED_PUBL=$(printf '%s\n' $EXPECTED ${VERIFY_EXTRA_LISTENERS:-} | sort -u | tr '\n' ' ' | sed 's/ $//')
 check "only expected public listeners" "$EXPECTED_PUBL" "$PUBL"
 
 echo "== WireGuard"
-ip link show "$TIF" >/dev/null 2>&1 && ok "interface $TIF exists" || bad "interface $TIF exists" "missing"
-check "IP forwarding off" "0" "$(sysctl -n net.ipv4.ip_forward)"
-[ "$(wg show "$TIF" peers 2>/dev/null | wc -l)" -ge 1 ] && ok "at least one peer" || bad "at least one peer" "none"
-check "wg config root-only" "600 root:root" "$(stat -c '%a %U:%G' /etc/wireguard/$TIF.conf 2>/dev/null)"
-systemctl is-enabled "wg-quick@$TIF" >/dev/null 2>&1 && ok "tunnel starts at boot" || bad "tunnel starts at boot" "not enabled"
+if [ "$TUNNEL" = "yes" ]; then
+  ip link show "$TIF" >/dev/null 2>&1 && ok "interface $TIF exists" || bad "interface $TIF exists" "missing"
+  check "IP forwarding off" "0" "$(sysctl -n net.ipv4.ip_forward)"
+  [ "$(wg show "$TIF" peers 2>/dev/null | wc -l)" -ge 1 ] && ok "at least one peer" || bad "at least one peer" "none"
+  check "wg config root-only" "600 root:root" "$(stat -c '%a %U:%G' /etc/wireguard/$TIF.conf 2>/dev/null)"
+  systemctl is-enabled "wg-quick@$TIF" >/dev/null 2>&1 && ok "tunnel starts at boot" || bad "tunnel starts at boot" "not enabled"
+else
+  skip "WireGuard is not managed on this host"
+fi
 
 echo "== Kernel settings"
 check "kptr_restrict"  "2" "$(sysctl -n kernel.kptr_restrict)"
@@ -85,24 +148,46 @@ if [ "$DOT" = "yes" ]; then
   has "DNSSEC validation on" "$R" "DNSSEC=yes"
   resolvectl query -t A example.com >/dev/null 2>&1 && ok "name resolution works" || bad "name resolution works" "query failed"
 else
-  echo "SKIP  encrypted DNS not expected on this host"
+  skip "encrypted DNS not expected on this host"
 fi
 
 echo "== Services and audit"
 # sshd runs either socket-activated (ssh.socket) or as a plain service (ssh.service), depending on the image; either is fine
 if systemctl is-active --quiet ssh.socket || systemctl is-active --quiet ssh.service; then ok "ssh active (socket or service)"; else bad "ssh active (socket or service)" "neither ssh.socket nor ssh.service is running"; fi
-for s in ufw fail2ban auditd chrony unattended-upgrades; do systemctl is-active --quiet "$s" && ok "$s active" || bad "$s active" "not running"; done
+for s in ufw auditd; do systemctl is-active --quiet "$s" && ok "$s active" || bad "$s active" "not running"; done
+if [ "$BASE" = "yes" ]; then
+  for s in fail2ban chrony unattended-upgrades; do systemctl is-active --quiet "$s" && ok "$s active" || bad "$s active" "not running"; done
+else
+  skip "fail2ban, chrony and unattended-upgrades are provided another way on this host"
+fi
+systemctl is-active --quiet sysstat-collect.timer && ok "sysstat-collect.timer active" || bad "sysstat-collect.timer active" "not running"
+systemctl is-failed --quiet sysstat-collect.service && bad "sysstat-collect.service not failed" "the last sample failed" || ok "sysstat-collect.service not failed"
 [ "$(auditctl -l 2>/dev/null | wc -l)" -ge 20 ] && ok "audit rules loaded" || bad "audit rules loaded" "$(auditctl -l 2>/dev/null | wc -l) rules"
-has "fail2ban ignores tunnel network" "$(fail2ban-client get sshd ignoreip 2>/dev/null)" "${TPFX}"
+if [ "$TUNNEL" = "yes" ] && [ "$BASE" = "yes" ]; then
+  has "fail2ban ignores tunnel network" "$(fail2ban-client get sshd ignoreip 2>/dev/null)" "${TPFX}"
+fi
 if [ "$MON" = "yes" ]; then
   for c in $COMPONENTS; do
     case "$c" in
       security|freeze) u="vpsmon-$c.service"; systemctl is-active --quiet "$u" && ok "$u active" || bad "$u active" "not running" ;;
-      digest|heartbeat) u="vpsmon-$c.timer"; systemctl is-active --quiet "$u" && ok "$u active" || bad "$u active" "not running" ;;
+      digest|heartbeat|health) u="vpsmon-$c.timer"; systemctl is-active --quiet "$u" && ok "$u active" || bad "$u active" "not running" ;;
       boot) systemctl is-enabled --quiet vpsmon-boot.service && ok "vpsmon-boot.service enabled" || bad "vpsmon-boot.service enabled" "not enabled" ;;
     esac
   done
-  check "webhook file permissions" "600 root:root" "$(stat -c '%a %U:%G' /etc/vpsmon/webhooks.env 2>/dev/null)"
+  # Discord and the heartbeat can be set up later: a missing file is not a failure, a file with the wrong permissions is.
+  if [ -e /etc/vpsmon/webhooks.env ]; then
+    check "webhook file permissions" "600 root:root" "$(stat -c '%a %U:%G' /etc/vpsmon/webhooks.env 2>/dev/null)"
+  else
+    skip "Discord webhooks are not configured yet (they can be added later)"
+  fi
+  case " $COMPONENTS " in
+    *" heartbeat "*)
+      if [ -e /etc/vpsmon/heartbeat.url ]; then
+        check "heartbeat URL file permissions" "600 root:root" "$(stat -c '%a %U:%G' /etc/vpsmon/heartbeat.url 2>/dev/null)"
+      else
+        skip "the heartbeat URL is not configured yet (it can be added later)"
+      fi ;;
+  esac
 fi
 if [ "$NETDATA" = "yes" ]; then
   systemctl is-active --quiet netdata && ok "netdata active" || bad "netdata active" "not running"

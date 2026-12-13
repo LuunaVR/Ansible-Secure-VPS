@@ -5,6 +5,8 @@ argument_specs:
     description:
       - Installs an sshd drop-in that is read before distribution and provider drop-ins (sshd keeps the first value it reads), validates it with sshd -t
         and reloads the service.
+      - Refuses to run when the administrator has no managed key file, because the hardening makes sshd read keys only from there.
+      - Records the previous SSH configuration as a rollback point and, when the drop-in changes, arms the automatic rollback of the access_cutover role.
       - On hosts that use cloud-init, stops it from re-enabling SSH password login.
     options:
       ssh_hardening_service:
@@ -19,3 +21,11 @@ argument_specs:
         type: str
         default: ssh-users
         description: Only members of this group may log in over SSH.
+      secure_vps_admin_user:
+        type: str
+        default: admin
+        description: Name of the administrator account.
+      secure_vps_access_state_dir:
+        type: path
+        default: /var/lib/secure-vps
+        description: Root-only directory that holds the cutover state (the confirmation marker and the rollback point).

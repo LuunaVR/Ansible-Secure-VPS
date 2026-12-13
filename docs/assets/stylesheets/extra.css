@@ -1,0 +1,46 @@
+/* Diagrams: two images per diagram (light and dark). The one that matches the site's own theme toggle is shown, not the one that matches the operating
+   system's setting. The light image is the default, so a reader without JavaScript still sees a diagram. */
+.diagram {
+  margin: 1.5em 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.diagram a {
+  display: block;
+  border: 0;
+}
+
+.diagram img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.diagram .diagram-dark {
+  display: none;
+}
+
+[data-md-color-scheme="slate"] .diagram .diagram-light {
+  display: none;
+}
+
+[data-md-color-scheme="slate"] .diagram .diagram-dark {
+  display: block;
+}
+
+/* Narrow screens: keep the labels readable at their natural size and let the reader scroll sideways (or tap the image to open it full size),
+   instead of shrinking the whole diagram until its text is unreadable. Desktop keeps the fit-to-column layout. */
+@media (max-width: 760px) {
+  .diagram img {
+    max-width: none;
+    width: 640px;
+    margin: 0;
+  }
+}
+
+.diagram:focus-within {
+  outline: 2px solid var(--md-accent-fg-color, currentColor);
+  outline-offset: 2px;
+}

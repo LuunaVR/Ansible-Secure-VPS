@@ -4,17 +4,20 @@
 
 # Accounts
 secure_vps_admin_user: admin
-accounts_agent_user: agent
 secure_vps_ssh_group: ssh-users
 secure_vps_su_group: su-allowed
-accounts_admin_pubkey: "ssh-ed25519 AAAA... admin-key"     # public key lines only, never a private key
-accounts_agent_pubkey: "ssh-ed25519 AAAA... agent-key"
-accounts_key_from: "10.0.0.2"          # tunnel address the keys may be used from (adds from="..."); an empty string disables it
-accounts_agent_passwordless_sudo: false
+accounts_admin_pubkey: "ssh-ed25519 AAAA... admin-key"     # required on a fresh host; public key lines only, never a private key
+accounts_key_from: "10.0.0.2"          # tunnel address the keys may be used from (adds from="..."); applied only after you confirm the access cutover; an empty string disables it
+# The dedicated automation (agent) account is off by default. Turn it on only if you want one.
+accounts_agent_enabled: false
+# accounts_agent_user: agent
+# accounts_agent_pubkey: "ssh-ed25519 AAAA... agent-key"
+# accounts_agent_passwordless_sudo: false
 
-# Private administrator network (WireGuard)
+# Private administrator network (WireGuard). Set secure_vps_wireguard_manage to false to keep key-only, rate-limited SSH on the internet instead.
+secure_vps_wireguard_manage: true
 secure_vps_tunnel_iface: wg0
-secure_vps_tunnel_subnet: 10.0.0.0/24
+secure_vps_tunnel_subnet: 10.0.0.0/24   # a private /24 network address
 secure_vps_wireguard_port: 51820
 wireguard_bootstrap_peers:             # needed only when the tunnel configuration does not exist yet
   - name: admin laptop
@@ -28,9 +31,9 @@ secure_vps_dns_dot_enabled: false      # encrypted DNS; turn on once outbound TC
 
 # Optional components
 secure_vps_netdata_enabled: false
-monitoring_agent_components: [security, boot, digest, heartbeat]
-monitoring_agent_webhooks_file: ~/secrets/webhooks.env
-monitoring_agent_heartbeat_url_file: ~/secrets/heartbeat.url
+monitoring_agent_components: [security, boot, digest, heartbeat, health]
+monitoring_agent_webhooks_file: ~/secrets/webhooks.env      # optional: Discord can be added later
+monitoring_agent_heartbeat_url_file: ~/secrets/heartbeat.url   # optional: the heartbeat can be added later
 
 # Services this host runs (each public or tunnel-only port gets a firewall rule and becomes an expected listener)
 secure_vps_services: []

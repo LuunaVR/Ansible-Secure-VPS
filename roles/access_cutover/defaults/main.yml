@@ -1,0 +1,14 @@
+---
+access_cutover_confirm_minutes: 30
+# Shared variables (also used by other roles, so repeated here with the same defaults).
+secure_vps_access_state_dir: /var/lib/secure-vps
+secure_vps_admin_user: admin
+accounts_agent_user: agent
+accounts_agent_enabled: false
+accounts_key_dir: /etc/ssh/authorized_keys
+accounts_key_from: ""
+secure_vps_wireguard_manage: true
+secure_vps_tunnel_subnet: ""
+ssh_hardening_service: ssh
+# Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
+secure_vps_no_log: true

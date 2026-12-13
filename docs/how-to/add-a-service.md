@@ -73,17 +73,24 @@ A stopped watched service raises a critical **Security Service Down** message.
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml
 ```
 
-The verification knows the baseline only: it expects SSH and WireGuard as the only public listeners and no public allow rule except WireGuard. A `public` service therefore makes two checks fail by design (`no public allow rules except WireGuard`, `only expected public listeners`). Make sure those are the only failures and that they name exactly the ports you declared. Tunnel-only services pass when they listen on the tunnel address. To only report and not fail the play, add `-e verify_baseline_fail_on_failure=false`.
+The verification knows your declared services, because it reads the same `secure_vps_services` list (pass the same variables file). A `public` service is expected: its firewall rule and its listener are not reported. A `tunnel-only` service must stay on the tunnel interface, and a rule on the tunnel for a port nothing declares is reported as stale. Anything else that allows access from anywhere is reported as unexpected public exposure, which is the point of the check.
+
+Do not turn the failure off to get a green result: `-e verify_baseline_fail_on_failure=false` only collects a report, and a valid configuration does not need it. If a check fails for a service you declared, the declaration (port, protocol or exposure) does not match what the host really does; fix that.
 
 Then test from outside: a public port answers, and a tunnel-only port times out from the public side and answers through the tunnel.
 
 ## Remove a service
 
-The baseline never removes firewall rules, so deleting the entry from the list does not close the port. Remove the entry, then delete the rule yourself:
+Remove the entry from `secure_vps_services` and run the baseline again. The firewall role removes the rule it added for that service (its comment starts with `secure-vps:`), IPv4 and IPv6 together. It never removes a rule it did not add: if you opened the port yourself, delete that rule with `sudo ufw status numbered` and `sudo ufw delete <number>`, highest number first. Then run the monitoring playbook so the watcher stops expecting the listener.
 
-```bash
-sudo ufw status numbered
-sudo ufw delete <number>
-```
+## Docker and UFW
 
-Delete the IPv4 and IPv6 lines separately, highest number first. Then run the monitoring playbook so the watcher stops expecting the listener.
+!!! warning "Published container ports bypass UFW"
+    Docker (and other container engines) insert their own firewall rules ahead of UFW's. A port you publish with `-p 8080:80` is reachable from the internet even if UFW says it is closed, and `exposure: tunnel-only` in `secure_vps_services` does **not** protect it. The same is true of any software that manages the firewall itself.
+
+If you run containers:
+
+- Publish only to an address you control, for example `-p 10.0.0.1:8080:80` (the tunnel address) or `-p 127.0.0.1:8080:80` (this host only), never to all addresses, for a service that must not be public.
+- Treat the provider's firewall as the real boundary for container ports, and keep it closed by default.
+- The verification reports a public listener that is not declared and the watcher raises a critical alert for it, so an accidentally published port is noticed; declare a port that is public on purpose.
+- Container engines usually turn on IP forwarding, which the verification expects to be off (`IP forwarding off`). That check is about the tunnel server role; on a host that runs containers, expect it to fail and note it as an accepted difference.

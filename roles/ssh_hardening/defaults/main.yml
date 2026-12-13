@@ -5,3 +5,7 @@ ssh_hardening_service: ssh
 ssh_hardening_authorized_keys_dir: /etc/ssh/authorized_keys
 # Only members of this group may log in over SSH.
 secure_vps_ssh_group: ssh-users
+# The administrator whose managed key file must exist before the hardening is applied.
+secure_vps_admin_user: admin
+# Root-only directory that holds the access cutover state (see the access_cutover role).
+secure_vps_access_state_dir: /var/lib/secure-vps

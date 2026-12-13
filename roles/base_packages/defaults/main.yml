@@ -1,0 +1,7 @@
+---
+# Packages the core protections rely on (the verification expects them to be present and running).
+base_packages_install: true
+base_packages_names:
+  - fail2ban
+  - chrony
+  - unattended-upgrades

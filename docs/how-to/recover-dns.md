@@ -74,7 +74,8 @@ Check:
 resolvectl query example.com
 ```
 
-> **Note:** Write down that you relaxed the setting and when. A relaxed resolver is a weaker host, and the verification will report it (`DNS-over-TLS on`, `DNSSEC validation on`) until you restore.
+!!! warning "Write down that you relaxed the setting, and when"
+    A relaxed resolver is a weaker host, and the verification will report it (`DNS-over-TLS on`, `DNSSEC validation on`) until you restore.
 
 ## Restore strict mode
 

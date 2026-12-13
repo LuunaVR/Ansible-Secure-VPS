@@ -1,0 +1,93 @@
+---
+argument_specs:
+  main:
+    short_description: Check the inputs and the host before anything is changed
+    description:
+      - Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an
+        unsupported system, an sshd that does not listen on port 22, invalid account names, an unusable tunnel network or peer, a port clash, a key restriction
+        with an unsafe character, or a missing network interface for encrypted DNS.
+      - Failure messages name the variable and never print its value.
+    options:
+      secure_vps_no_log:
+        type: bool
+        default: true
+        description: >-
+          Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log.
+          Leave it on. Turn it off only to debug on a disposable host, never on a real one.
+      secure_vps_admin_user:
+        type: str
+        default: admin
+        description: Name of the administrator account.
+      accounts_agent_user:
+        type: str
+        default: agent
+        description: Name of the automation account (login only; sudo is a separate rule).
+      accounts_agent_enabled:
+        type: bool
+        default: false
+        description: >-
+          Create and manage the dedicated automation (agent) account. Off by default: when off, no account, key, sudo rule or kill switch is created, and the
+          verification does not expect them.
+      secure_vps_ssh_group:
+        type: str
+        default: ssh-users
+        description: Group whose members may log in over SSH (also used by the ssh_hardening role).
+      secure_vps_su_group:
+        type: str
+        default: su-allowed
+        description: Group whose members may use su to become root (also used by the su_restriction role).
+      accounts_key_from:
+        type: str
+        default: ""
+        description: >-
+          Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover
+          has been confirmed (see the access_cutover role). Empty disables the restriction.
+      secure_vps_wireguard_manage:
+        type: bool
+        default: true
+        description: >-
+          Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and
+          fail2ban) and services cannot be tunnel-only.
+      secure_vps_tunnel_iface:
+        type: str
+        default: wg0
+        description: Name of the WireGuard tunnel interface.
+      secure_vps_tunnel_subnet:
+        type: str
+        default: ""
+        description: >-
+          CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24:
+          the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.
+      secure_vps_wireguard_port:
+        type: int
+        default: 51820
+        description: Public UDP port of the WireGuard server (1-65535, not 22).
+      wireguard_bootstrap_peers:
+        type: list
+        elements: dict
+        default: []
+        description: Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device.
+        options:
+          name:
+            type: str
+            required: true
+            description: Friendly name used in a comment.
+          public_key:
+            type: str
+            required: true
+            description: The peer's public key.
+          address:
+            type: str
+            required: true
+            description: The peer's address inside the tunnel, a /32.
+          psk_file:
+            type: path
+            description: Optional path on the controller of the file that holds the preshared key. The content is never logged.
+      secure_vps_dns_dot_enabled:
+        type: bool
+        default: false
+        description: Use strict encrypted DNS (DNS-over-TLS with DNSSEC) through systemd-resolved. Turn on only when outbound TCP 853 works and you have console access.
+      secure_vps_primary_iface:
+        type: str
+        default: eth0
+        description: Name of the primary network interface as netplan names it. Only used for encrypted DNS.

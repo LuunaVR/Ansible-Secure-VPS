@@ -1,4 +1,68 @@
 ---
+- name: Is there a managed key file for the administrator?
+  ansible.builtin.stat:
+    path: "{{ ssh_hardening_authorized_keys_dir }}/{{ secure_vps_admin_user }}"
+  register: ssh_hardening__admin_key
+
+- name: The administrator has a managed key file before sshd stops reading any other key file
+  ansible.builtin.assert:
+    that: ssh_hardening__admin_key.stat.exists or ansible_check_mode
+    fail_msg: >-
+      There is no managed key file for the administrator, and the hardening would make sshd read keys only from there. Nothing has been changed.
+      Run the accounts role first, with the administrator's public key.
+    quiet: true
+
+- name: Is the access cutover tool installed?
+  ansible.builtin.stat:
+    path: /usr/local/sbin/secure-vps-access
+  register: ssh_hardening__tool
+
+- name: Is a rollback already armed?
+  ansible.builtin.stat:
+    path: "{{ secure_vps_access_state_dir }}/rollback/deadline"
+  register: ssh_hardening__armed
+
+- name: Is there a hardening drop-in already?
+  ansible.builtin.stat:
+    path: /etc/ssh/sshd_config.d/00-hardening.conf
+  register: ssh_hardening__dropin_before
+
+- name: Rollback point is the drop-in as it is now (kept unchanged while a rollback is armed)
+  ansible.builtin.copy:
+    src: /etc/ssh/sshd_config.d/00-hardening.conf
+    remote_src: true
+    dest: "{{ secure_vps_access_state_dir }}/rollback/00-hardening.conf.prev"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - ssh_hardening__tool.stat.exists
+    - not ssh_hardening__armed.stat.exists
+    - ssh_hardening__dropin_before.stat.exists
+    - not ansible_check_mode
+
+- name: Rollback point is "there was no drop-in"
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ secure_vps_access_state_dir }}/rollback/00-hardening.conf.absent"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - ssh_hardening__tool.stat.exists
+    - not ssh_hardening__armed.stat.exists
+    - not ssh_hardening__dropin_before.stat.exists
+    - not ansible_check_mode
+
+- name: Only one kind of rollback point is kept
+  ansible.builtin.file:
+    path: "{{ secure_vps_access_state_dir }}/rollback/00-hardening.conf.{{ 'absent' if ssh_hardening__dropin_before.stat.exists else 'prev' }}"
+    state: absent
+  when:
+    - ssh_hardening__tool.stat.exists
+    - not ssh_hardening__armed.stat.exists
+    - not ansible_check_mode
+
 - name: SSH hardening drop-in (named 00- so it wins over provider and cloud-init files; sshd keeps the first value it reads)
   ansible.builtin.template:
     src: 00-hardening.conf.j2
@@ -7,7 +71,17 @@
     group: root
     mode: "0644"
     validate: /usr/sbin/sshd -t -f %s
+  register: ssh_hardening__dropin
   notify: Reload ssh
+
+- name: Arm the automatic rollback (the hardening changed; the new access path has to be confirmed within the confirmation window)
+  ansible.builtin.command: /usr/local/sbin/secure-vps-access arm
+  changed_when: true
+  when:
+    - ssh_hardening__dropin is changed
+    - ssh_hardening__tool.stat.exists
+    - not ssh_hardening__armed.stat.exists
+    - not ansible_check_mode
 
 - name: Does this host use cloud-init?
   ansible.builtin.stat:

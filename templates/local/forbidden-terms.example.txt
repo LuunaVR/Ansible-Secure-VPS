@@ -1,0 +1,4 @@
+# Terms that must never appear in anything published (a hosting provider, the name of a private repository, a product you are not allowed to mention).
+# One term per line, matched as whole words and case-insensitively, reported as a forbidden-term finding. Untracked on purpose: listing a private term in the
+# tracked .privacy-policy.json would publish it. Terms that are generic and safe to name belong in that tracked policy instead.
+# example: some-private-name

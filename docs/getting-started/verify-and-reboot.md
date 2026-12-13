@@ -14,7 +14,9 @@ ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_var
 
 Pass the same variables file you used for the baseline: it tells the checks your account names, tunnel subnet and which optional features (encrypted DNS, Netdata, monitoring) to expect.
 
-The play prints only the failing checks and a final line such as `RESULT: N passed, 0 failed`. When a check fails, the play fails and the failed task shows the script output.
+The play prints only the failing checks, the checks that were skipped on purpose (`SKIP`) and a final line such as `RESULT: N passed, 0 failed`. When a check fails, the play fails and the failed task shows the script output.
+
+Expectations follow what you enabled: the `agent` account, the tunnel, encrypted DNS, Netdata and each monitoring component are only checked when they are on, services you declared in `secure_vps_services` are expected rather than reported, and Discord webhooks or a heartbeat URL you have not configured yet are skipped, not failed.
 
 To see every `PASS` line, run the script by hand with the same values as environment variables. The defaults are the generic ones (`admin`, `agent`, tunnel prefix `10.0.0.`):
 
@@ -28,15 +30,19 @@ Save the output before and after a change and compare. The meaning of every chec
 
 | Failing check | Usual cause |
 |---|---|
-| `no public allow rules except WireGuard` | A public SSH rule still exists; delete it (see [First run](first-run.md), step 6). |
-| `fail2ban active`, `chrony active`, `unattended-upgrades active` | The package is not installed or not running; see [Prerequisites](prerequisites.md). |
+| `access cutover confirmed` | You have not run `sudo secure-vps-access confirm` yet; see [First run](first-run.md), step 4. |
+| `no unexpected public allow rules` | A firewall rule you or your provider's image created still allows a port from anywhere (for example an old `ufw allow 22/tcp`). Delete it, or declare the port in `secure_vps_services` if it is a service you run on purpose. |
+| `no stale tunnel rules` | A rule on the tunnel interface for a port that nothing declares any more. The baseline removes its own obsolete rules; one you added yourself stays until you delete it. |
+| `fail2ban active`, `chrony active`, `unattended-upgrades active` | The service stopped, or `base_packages_install` is off and the package is missing. |
+| `admin has a password for sudo` | You have not set the administrator password yet (`passwd`). |
 | `at least one peer` | The tunnel has no peers; see [Add or replace a WireGuard device](../how-to/add-or-replace-a-wireguard-device.md). |
-| `agent key file present` | Agent access is switched off, or `accounts_agent_pubkey` is empty. |
+| `agent key file present` | Only checked when `accounts_agent_enabled` is on: agent access is switched off, or `accounts_agent_pubkey` is empty. |
 | Monitoring checks | You set `verify_baseline_expect_monitoring: true` before applying the monitoring playbook. |
 
-To only report failures without failing the play, add `-e verify_baseline_fail_on_failure=false`.
+`-e verify_baseline_fail_on_failure=false` only collects a report instead of failing the play. It is for a host you are still setting up; it is not a fix for a valid configuration, and a failure you silence this way is still a failure.
 
-> **Note:** The verification knows about the baseline: SSH and WireGuard as the only public listeners. A service you declare as public in `secure_vps_services` is reported by two checks (`no public allow rules except WireGuard` and `only expected public listeners`). That is expected; make sure the only failures are the ports you declared on purpose. See [Add a service](../how-to/add-a-service.md).
+!!! note
+    Services you declare in `secure_vps_services` are known to the verification: a `public` one is expected (its firewall rule and its listener are not reported), a `tunnel-only` one must stay on the tunnel. Anything else that is public is reported. See [Add a service](../how-to/add-a-service.md).
 
 ## Reboot and verify again
 

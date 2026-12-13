@@ -11,6 +11,63 @@
     - accounts_admin_pubkey
     - accounts_agent_pubkey
 
+- name: Is there a managed administrator key file already?
+  ansible.builtin.stat:
+    path: "{{ accounts_key_dir }}/{{ secure_vps_admin_user }}"
+  register: accounts__admin_key_stat
+
+- name: Existing administrator key file (the only thing an empty accounts_admin_pubkey may keep)
+  ansible.builtin.slurp:
+    src: "{{ accounts_key_dir }}/{{ secure_vps_admin_user }}"
+  register: accounts__existing_admin_key
+  no_log: "{{ secure_vps_no_log | bool }}"  # the content holds the key and the tunnel address
+  when: accounts__admin_key_stat.stat.exists
+
+- name: The administrator key that will be in place
+  ansible.builtin.set_fact:
+    accounts__admin_key_line: >-
+      {{ (accounts_admin_pubkey | trim) if (accounts_admin_pubkey | trim | length > 0)
+      else ((accounts__existing_admin_key.content | default('') | b64decode).split('\n')[0] | regex_replace('^from="[^"]*" ', '') | trim) }}
+  no_log: "{{ secure_vps_no_log | bool }}"  # holds the key
+
+- name: An administrator key is available (without one nobody could log in over SSH once the hardening is applied)
+  ansible.builtin.assert:
+    that: accounts__admin_key_line is match(accounts__pubkey_pattern)
+    fail_msg: >-
+      accounts_admin_pubkey is empty and there is no valid managed key file for the administrator. A fresh installation needs the administrator's public key
+      (one 'ssh-ed25519 AAAA... comment' line): an empty value only keeps an existing, valid managed key. Nothing has been changed.
+    quiet: true
+  no_log: "{{ secure_vps_no_log | bool }}"
+
+- name: The keys that will be installed are valid public keys (checked by ssh-keygen itself)
+  ansible.builtin.command: ssh-keygen -l -f /dev/stdin
+  args:
+    stdin: "{{ item }}"
+  register: accounts__keygen
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the key is not secret, but it is environment-specific
+  loop: "{{ [accounts__admin_key_line] + ([accounts_agent_pubkey | trim] if (accounts_agent_enabled | bool and accounts_agent_pubkey | trim | length > 0) else []) }}"
+
+- name: A key that ssh-keygen rejects, or a short RSA key, is refused before anything changes
+  ansible.builtin.assert:
+    that:
+      - item.rc == 0
+      - not (item.stdout is search('[(]RSA[)]') and (item.stdout.split()[0] | int) < 2048)
+    fail_msg: >-
+      ssh-keygen rejected one of the public keys (damaged, or an RSA key shorter than 2048 bits). Use an ssh-ed25519 key. Nothing has been changed.
+    quiet: true
+  no_log: "{{ secure_vps_no_log | bool }}"
+  loop: "{{ accounts__keygen.results }}"
+  loop_control:
+    label: key check
+
+- name: Has the access cutover been confirmed? (the key source restriction is applied only after it has)
+  ansible.builtin.stat:
+    path: "{{ secure_vps_access_state_dir }}/access-confirmed"
+  register: accounts__access_marker
+
 - name: Groups for SSH login and for su
   ansible.builtin.group:
     name: "{{ item }}"
@@ -34,6 +91,7 @@
     create_home: true
     groups: "{{ [secure_vps_ssh_group] }}"
     append: true
+  when: accounts_agent_enabled | bool
 
 - name: Root-owned directory for SSH key files
   ansible.builtin.file:
@@ -43,27 +101,28 @@
     group: root
     mode: "0755"
 
-- name: Admin key file (root-owned, optionally restricted to the tunnel address)
+- name: Admin key file (root-owned, restricted to the tunnel address once access is confirmed)
   diff: false  # the rendered file holds environment-specific values
   no_log: "{{ secure_vps_no_log | bool }}"  # the content holds the key and the tunnel address, and a failed task would print it
   ansible.builtin.copy:
     dest: "{{ accounts_key_dir }}/{{ secure_vps_admin_user }}"
-    content: "{{ ('from=\"' ~ accounts_key_from ~ '\" ' if accounts_key_from else '') ~ accounts_admin_pubkey }}\n"
+    content: "{{ ('from=\"' ~ accounts_key_from ~ '\" ' if (accounts_key_from | length > 0 and accounts__access_marker.stat.exists) else '') ~ accounts__admin_key_line }}\n"
     owner: root
     group: root
     mode: "0644"
-  when: accounts_admin_pubkey | length > 0
 
 - name: Agent key file
   diff: false  # the rendered file holds environment-specific values
   no_log: "{{ secure_vps_no_log | bool }}"  # see the admin key file
   ansible.builtin.copy:
     dest: "{{ accounts_key_dir }}/{{ accounts_agent_user }}"
-    content: "{{ ('from=\"' ~ accounts_key_from ~ '\" ' if accounts_key_from else '') ~ accounts_agent_pubkey }}\n"
+    content: "{{ ('from=\"' ~ accounts_key_from ~ '\" ' if (accounts_key_from | length > 0 and accounts__access_marker.stat.exists) else '') ~ (accounts_agent_pubkey | trim) }}\n"
     owner: root
     group: root
     mode: "0644"
-  when: accounts_agent_pubkey | length > 0
+  when:
+    - accounts_agent_enabled | bool
+    - accounts_agent_pubkey | length > 0
 
 - name: Agent sudo rule (permanent passwordless sudo is an accepted, documented risk)
   ansible.builtin.copy:
@@ -73,7 +132,9 @@
     group: root
     mode: "0440"
     validate: /usr/sbin/visudo -cf %s
-  when: accounts_agent_passwordless_sudo | bool
+  when:
+    - accounts_agent_enabled | bool
+    - accounts_agent_passwordless_sudo | bool
 
 - name: Emergency kill switch for the agent account
   ansible.builtin.template:
@@ -82,3 +143,20 @@
     owner: root
     group: root
     mode: "0750"
+  when: accounts_agent_enabled | bool
+
+- name: Is there a kill switch and an agent key from an earlier run?
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: accounts__agent_leftovers
+  loop:
+    - /usr/local/sbin/agent-access
+    - "{{ accounts_key_dir }}/{{ accounts_agent_user }}"
+  when: not (accounts_agent_enabled | bool)
+
+- name: The agent account is turned off, so its access is revoked (the account and its files are kept; removing them is a deliberate manual step)
+  ansible.builtin.command: /usr/local/sbin/agent-access off
+  changed_when: true
+  when:
+    - not (accounts_agent_enabled | bool)
+    - accounts__agent_leftovers.results | default([]) | map(attribute='stat') | map(attribute='exists') | list | min | default(false)

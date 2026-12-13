@@ -53,14 +53,33 @@ def now():
 
 
 def load_webhooks(path=None):
+    """Webhook URLs by channel variable. A missing file is a normal state (notifications are set up later), not an error."""
     hooks = {}
-    with open(path or WEBHOOK_FILE, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                name, value = line.split("=", 1)
-                hooks[name.strip()] = value.strip()
+    try:
+        with open(path or WEBHOOK_FILE, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    name, value = line.split("=", 1)
+                    hooks[name.strip()] = value.strip()
+    except FileNotFoundError:
+        pass
     return hooks
+
+
+_UNCONFIGURED_TOLD = set()
+
+
+def configured(channel, hooks=None, quiet=False):
+    """True when the channel has a webhook. When it has none, say so once per process (not on every event; never when `quiet`) and return False:
+    notifications are optional, can be set up later, and an unconfigured channel must neither fail nor fill the journal."""
+    hooks = hooks if hooks is not None else load_webhooks()
+    if hooks.get(CHANNELS[channel]):
+        return True
+    if not quiet and channel not in _UNCONFIGURED_TOLD:
+        _UNCONFIGURED_TOLD.add(channel)
+        sys.stderr.write(f"vpsmon: notifications for channel {channel} are not configured; add the webhook to {WEBHOOK_FILE} when you want them\n")
+    return False
 
 
 def _clip(text, limit):
@@ -150,10 +169,9 @@ class State:
 
 def send(channel, severity, title, description="", fields=None, ts=None, hooks=None):
     hooks = hooks if hooks is not None else load_webhooks()
-    url = hooks.get(CHANNELS[channel])
-    if not url:
-        sys.stderr.write(f"vpsmon: no webhook configured for channel {channel}\n")
+    if not configured(channel, hooks):
         return False
+    url = hooks[CHANNELS[channel]]
     ok, status = POST(url, {"embeds": [build_embed(severity, title, description, fields, ts)]})
     if not ok:
         sys.stderr.write(f"vpsmon: delivery to {channel} failed (status {status})\n")
@@ -162,6 +180,9 @@ def send(channel, severity, title, description="", fields=None, ts=None, hooks=N
 
 def notify(channel, severity, title, description="", fields=None, key=None, cooldown=0, state=None, hooks=None):
     """Send an event. With `key` and `cooldown`, repeats inside the cooldown are suppressed and counted."""
+    hooks = hooks if hooks is not None else load_webhooks()
+    if not configured(channel, hooks):
+        return False  # nothing is recorded, so an event that happens before the webhook exists does not count as announced
     state = state or State()
     if key and cooldown:
         def check(data):
@@ -183,6 +204,9 @@ def notify(channel, severity, title, description="", fields=None, key=None, cool
 
 def alert(key, channel, severity, title, description="", fields=None, renotify=0, state=None, hooks=None):
     """Raise a stateful problem once; optionally remind every `renotify` seconds while it persists."""
+    hooks = hooks if hooks is not None else load_webhooks()
+    if not configured(channel, hooks):
+        return False  # nothing is recorded: once a webhook exists, a problem that is still there is announced
     state = state or State()
 
     def check(data):
@@ -232,6 +256,9 @@ def humanize(seconds):
 
 def resolve(key, channel, title, description="", fields=None, state=None, hooks=None):
     """Send a recovery message (with the outage duration) if the problem was active."""
+    hooks = hooks if hooks is not None else load_webhooks()
+    if not configured(channel, hooks):
+        return False
     state = state or State()
 
     def check(data):

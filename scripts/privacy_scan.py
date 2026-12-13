@@ -37,8 +37,9 @@ GITLEAKS_VERSION = "8.30.1"
 POLICY_FILE = ".privacy-policy.json"
 # Tracked, generic policy: terms that must not appear (for example a provider name in the provider-neutral repository), domains that
 # are fine to mention, standard protocol ports and the owner-approved public identifiers. It never holds a real environment value; those come from the local folder only.
-POLICY = {"approved_public": [], "forbidden_terms": [], "allowed_domains": [], "generated_site_branches": [], "generated_site_allowed_domains": [],
-          "generated_site_extensions": [], "standard_ports": [22, 53, 80, 123, 443, 853, 3306, 5432, 6379, 19132, 19133, 19999, 25565, 25575, 51820]}
+DEFAULT_POLICY = {"approved_public": [], "forbidden_terms": [], "allowed_domains": [], "generated_site_branches": [], "generated_site_allowed_domains": [],
+                  "generated_site_extensions": [], "standard_ports": [22, 53, 80, 123, 443, 853, 3306, 5432, 6379, 19132, 19133, 19999, 25565, 25575, 51820]}
+POLICY = {k: list(v) for k, v in DEFAULT_POLICY.items()}  # the active policy of this run; load_policy always starts from DEFAULT_POLICY, never from a previous run's value
 
 WELL_KNOWN_PUBLIC_ADDRESSES = {
     "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112",
@@ -50,7 +51,7 @@ ALLOWED_NETWORKS = [ipaddress.ip_network(n) for n in (
     "10.0.0.0/24",                                           # the generic placeholder tunnel network used in examples and tests
 )]
 SYSTEMD_UNIT_SUFFIXES = (".service", ".socket", ".timer", ".target", ".mount", ".path")  # wg-quick@wg0.service is not an address
-ALLOWED_EMAIL_SUFFIXES = ("@users.noreply.github.com", "@example.com", "@example.org", "@example.net", "@example.invalid")
+ALLOWED_EMAIL_SUFFIXES = ("@users.noreply.github.com", "noreply@github.com", "@example.com", "@example.org", "@example.net", "@example.invalid")  # noreply@github.com: the public committer address of a GitHub web merge
 
 RULE_HELP = {
     "windows-user-path": "a local Windows path: use a placeholder such as <repo> or a relative path",
@@ -123,27 +124,34 @@ LOCAL_DIRS = ("local/", ".local/", ".tools/")
 GENERATED_PARTS = ("__pycache__/", "node_modules/", ".venv/", ".egg-info/")
 
 
+def local_forbidden_terms(repo):
+    """Terms that must never be published but are themselves private (a provider, a private repository): one per line in the untracked local/forbidden-terms.txt.
+    Listing them in the tracked policy would publish them. They are judged by exactly the same rule as the tracked terms. A missing file means none."""
+    path = os.environ.get("PRIVACY_FORBIDDEN_TERMS_FILE") or os.path.join(repo, "local", "forbidden-terms.txt")
+    return [line.strip() for line in _read(path).splitlines() if line.strip() and not line.strip().startswith("#")]
+
+
 def load_policy(repo):
-    """Read the tracked policy. A missing file means defaults; an unreadable or invalid one fails closed (RuntimeError)."""
+    """Read the tracked policy. A missing file means defaults; an unreadable or invalid one fails closed (RuntimeError). The untracked local list of forbidden terms is added."""
     path = os.path.join(repo, POLICY_FILE)
-    policy = {k: list(v) for k, v in POLICY.items()}
-    if not os.path.exists(path):
-        return policy
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        raise RuntimeError(f"{POLICY_FILE} is not valid JSON")
-    if not isinstance(data, dict):
-        raise RuntimeError(f"{POLICY_FILE} must be a JSON object")
-    for key in policy:
-        if key in data:
-            if not isinstance(data[key], list) or not all(isinstance(x, (str, int)) for x in data[key]):
-                raise RuntimeError(f"{POLICY_FILE}: {key} must be a list")
-            policy[key] = list(data[key])
-    unknown = set(data) - set(policy)
-    if unknown:
-        raise RuntimeError(f"{POLICY_FILE}: unknown setting")
+    policy = {k: list(v) for k, v in DEFAULT_POLICY.items()}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            raise RuntimeError(f"{POLICY_FILE} is not valid JSON")
+        if not isinstance(data, dict):
+            raise RuntimeError(f"{POLICY_FILE} must be a JSON object")
+        for key in policy:
+            if key in data:
+                if not isinstance(data[key], list) or not all(isinstance(x, (str, int)) for x in data[key]):
+                    raise RuntimeError(f"{POLICY_FILE}: {key} must be a list")
+                policy[key] = list(data[key])
+        unknown = set(data) - set(policy)
+        if unknown:
+            raise RuntimeError(f"{POLICY_FILE}: unknown setting")
+    policy["forbidden_terms"] = policy["forbidden_terms"] + local_forbidden_terms(repo)
     return policy
 
 

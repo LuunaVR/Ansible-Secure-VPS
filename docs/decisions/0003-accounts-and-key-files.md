@@ -5,8 +5,9 @@
 Two named accounts, separate groups for SSH login and for `su`, and SSH keys stored only in root-owned files.
 
 - The administrator account has sudo with a password and may use `su`.
-- The automation account may log in over SSH and has no sudo by default. Permanent passwordless sudo is an option that must be enabled deliberately.
-- Key files live in a root-owned directory (default `/etc/ssh/authorized_keys/<account>`), and sshd is told to read keys only from there. Each key can carry a `from="<tunnel address>"` restriction.
+- The automation (agent) account is **optional and off by default**. When enabled it may log in over SSH and has no sudo by default. Permanent passwordless sudo is a further option that must be enabled deliberately. When it is off, no account, key, sudo rule or kill switch exists.
+- Key files live in a root-owned directory (default `/etc/ssh/authorized_keys/<account>`), and sshd is told to read keys only from there. Each key can carry a `from="<tunnel address>"` restriction, applied once the administrator has confirmed the new access path (see [0013](0013-staged-access-cutover.md)).
+- The administrator's key is required on a fresh host and is checked (also with `ssh-keygen`) before anything changes, because the SSH hardening makes sshd read keys only from these files.
 - Root SSH login is off (see [0001](0001-key-only-ssh.md)).
 
 ## Context

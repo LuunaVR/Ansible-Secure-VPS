@@ -1,8 +1,14 @@
 name: Docs
 
-# Builds the documentation with Zensical (preferred) and with MkDocs Material (fallback) to prove that the pages stay generator-agnostic.
-# After a push to main, the publish job commits the generated Zensical site to the pages branch (generated static files only, never source). GitHub Pages
-# itself is switched on by the maintainer in the repository settings, with the pages branch and its root folder as the source.
+# Builds the documentation with Zensical (preferred) and with MkDocs Material (fallback) to prove that the pages stay generator-agnostic, and checks the
+# RENDERED site (fenced code blocks, diagrams, no third-party resources): the build alone does not notice those failures.
+#
+# After a push to main the site is published to the pages branch in two separated stages:
+#   1. "archive" (read-only token, no credentials on disk) installs the hash-pinned generator, builds and checks the site and uploads it as one archive plus its digest.
+#   2. "publish" (the only job with write permission) installs no package and runs no generator. It verifies the digest, unpacks the archive refusing anything
+#      that is not plain static content, applies the privacy scan of generated sites, and pushes a fast-forward of the pages branch only. The token is
+#      available to just the two steps that talk to GitHub (the push and the Pages build request).
+# GitHub Pages itself is switched on by the maintainer in the repository settings, with the pages branch and its root folder as the source.
 on:
   push:
     branches: [main]
@@ -10,12 +16,16 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "requirements-docs*.txt"
+      - "tools/check_site.py"
+      - "tools/unpack_site.py"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
       - "mkdocs.yml"
       - "requirements-docs*.txt"
+      - "tools/check_site.py"
+      - "tools/unpack_site.py"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -51,13 +61,53 @@ jobs:
         if: matrix.generator == 'mkdocs'
         run: |
           "$RUNNER_TEMP/venv/bin/mkdocs" build --strict
+      - name: Check the rendered site (code blocks, diagrams, third-party resources)
+        run: |
+          python3 -I tools/check_site.py site --docs docs
+
+  archive:
+    name: Build the site archive
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'LuunaVR/Ansible-Secure-VPS'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the generator (every file is checked against a pinned sha256)
+        run: |
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r requirements-docs.txt
+      - name: Build the site
+        run: |
+          "$RUNNER_TEMP/venv/bin/zensical" build --clean
+      - name: Check the rendered site
+        run: |
+          python3 -I tools/check_site.py site --docs docs
+      - name: Pack the site into one archive and record its digest
+        id: pack
+        run: |
+          set -eu
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='UTC 2000-01-01' -cf "$RUNNER_TEMP/site.tar" -C site .
+          echo "digest=$(sha256sum "$RUNNER_TEMP/site.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tar
+          if-no-files-found: error
+          retention-days: 1
 
   publish:
-    # The one exception to "the token is read-only": this job may push the generated site to the pages branch, and nothing else. The commit is made by the
-    # workflow's own identity, unsigned, because no signing key exists here; the pages branch carries no source and is not protected. Every other branch,
-    # the main branch included, is untouched. The site is scanned with the same generated-site rules as a local commit before it is pushed.
+    # The one job that may write: it can push to the pages branch and ask for a Pages build, and nothing else. It installs no package and runs no site
+    # generator. The commit is made by the workflow's own identity, unsigned, because no signing key exists here; the pages branch carries no source and
+    # is not protected. Every other branch, the main branch included, is untouched.
     name: Publish (pages branch)
-    needs: build
+    needs: [build, archive]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'LuunaVR/Ansible-Secure-VPS'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -70,40 +120,52 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: true  # needed for the push below, in this job only
-      - name: Install pinned tools
+          persist-credentials: false  # no token stays on disk; the two steps that need it receive it themselves
+      - name: Install pinned tools (checksum-verified binaries, no package installation)
         run: sh scripts/install-tools.sh
-      - name: Install the generator
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-docs.txt
-      - name: Build the site
-        run: |
-          "$RUNNER_TEMP/venv/bin/zensical" build --clean
-      - name: Check out the pages branch (it must already exist)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/artifact
+      - name: The archive is the one the build job made
+        env:
+          EXPECTED: ${{ needs.archive.outputs.digest }}
         run: |
           set -eu
-          git ls-remote --exit-code --heads origin pages >/dev/null || { echo "the pages branch does not exist: the maintainer creates it once, then this job maintains it" >&2; exit 1; }
-          git fetch --quiet --no-tags origin pages
+          actual=$(sha256sum "$RUNNER_TEMP/artifact/site.tar" | cut -d' ' -f1)
+          [ -n "$EXPECTED" ] && [ "$actual" = "$EXPECTED" ] || { echo "the archive does not match the digest recorded by the build job" >&2; exit 1; }
+      - name: Unpack it, refusing links, special files, escaping paths and unexpected file types
+        run: |
+          python3 -I tools/unpack_site.py "$RUNNER_TEMP/artifact/site.tar" "$RUNNER_TEMP/site" --policy .privacy-policy.json
+      - name: Check out the pages branch (it must already exist)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" "$@"; }
+          auth ls-remote --exit-code --heads origin pages >/dev/null || { echo "the pages branch does not exist: the maintainer creates it once, then this job maintains it" >&2; exit 1; }
+          auth fetch --quiet --no-tags origin pages
           git worktree add --quiet "$RUNNER_TEMP/pages" -B pages origin/pages
       - name: Replace its content with the new site and scan it
         run: |
           set -eu
-          site="$RUNNER_TEMP/pages"
-          find "$site" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -r site/. "$site/"
-          : > "$site/.nojekyll"
-          cd "$site"
+          pages="$RUNNER_TEMP/pages"
+          find "$pages" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r "$RUNNER_TEMP/site/." "$pages/"
+          : > "$pages/.nojekyll"
+          cd "$pages"
           git add -A
           if git diff --cached --quiet; then echo "the site is up to date"; exit 0; fi
           sh "$GITHUB_WORKSPACE/scripts/privacy-scan.sh" --staged
       - name: Commit and push (a fast-forward of the pages branch only, never forced)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           cd "$RUNNER_TEMP/pages"
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "docs: update generated documentation website"
-          git push --quiet origin pages
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push --quiet origin pages
       - name: Ask GitHub to build the site (best effort)
         env:
           GH_TOKEN: ${{ github.token }}
