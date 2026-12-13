@@ -12,7 +12,7 @@ This repository keeps real values and secrets out of git with layers that do not
 | Pre-push hook | Checks refs, every outgoing commit, signatures, identity and the full privacy scan of the outgoing history | `.githooks/pre-push` |
 | Preflight | The same gate on demand, independent of the hooks | `scripts/preflight.sh` |
 | Doctor | Verifies that hooks, scanners, configuration, ignore rules and identity are active; fails closed | `scripts/doctor.sh` |
-| CI | Repeats the privacy scan, history scan, tests and commit-format checks without private values | `.github/workflows/` |
+| CI | Repeats the privacy scan, history scan, tests and the commit identity and push-shape checks without private values (the commit message rule is local only) | `.github/workflows/` |
 | Agent instructions | Forbid bypassing enforcement and name the commands to use. They are never tracked, not even as a template: the owner's global rules apply, and the repository-specific file is an untracked `CLAUDE.md` kept from a local master in `local/` | the owner's global rules and the ignored `CLAUDE.md` |
 
 ## What the scanner looks for
@@ -60,7 +60,7 @@ The docs workflow publishes to `pages` in two separated stages (see [Documentati
 
 ## Contributors and the maintainer's rules
 
-The commit identity, UTC, signing, message and one-commit-per-push rules are the maintainer's own. The git hooks enforce them on the maintainer's machine. In CI the commit-format workflow runs only for pushes to `main`, not for pull requests, so a contributor follows none of them; the maintainer squash-merges with a message that follows the rule, and that commit is what is checked on its way into `main`. A commit that GitHub itself created for a merged pull request (its committer is GitHub, its author is the contributor) is not judged on identity or time zone in that report (`repo_policy.py commits --allow-github-web-commits`); its message still is. The local hooks never use that allowance. Privacy still applies to everyone: the privacy scan and Gitleaks run on every pull request.
+The commit identity, UTC, signing, message and one-commit-per-push rules are the maintainer's own. The git hooks enforce them on the maintainer's machine. In CI the commit-format workflow runs only for pushes to `main`, not for pull requests, so a contributor follows none of them. The commit message rule is enforced only by the local hooks: CI does not check messages, so a message can never make `main` fail. Only the maintainer can merge into `main` and writes the squash commit's message in the merge dialog (it defaults to the pull request's title). A commit that GitHub itself created for a merged pull request (its committer is GitHub, its author is the contributor) is not judged on identity or time zone in that report (`repo_policy.py commits --allow-github-web-commits`). The local hooks never use that allowance. Privacy still applies to everyone: the privacy scan and Gitleaks run on every pull request.
 
 ## Windows permissions
 
@@ -73,8 +73,9 @@ Set through the GitHub API and read back; the repository stays private.
 - **Merging:** squash merging only (merge commits and rebase merging are off, auto-merge is off, so a Dependabot pull request is never merged automatically).
 - **Dependencies:** the dependency graph, Dependabot alerts and Dependabot security updates are on (free features). Security updates can open pull requests; nothing merges them automatically.
 - **Workflows:** the default token is read-only and Actions cannot approve pull requests. For private repositories, workflows from fork pull requests do not run at all.
-- **Branch `main`:** no force pushes, no deletion, signed commits required, linear history required, and enforced for administrators. It does **not** require pull requests, status checks or push restrictions, so the direct-push workflow works: CI runs after an authorized push. Because administrators are bound too, an approved history rewrite means removing the protection first, then restoring it.
-- **Not enabled:** secret scanning and code scanning (paid for private repositories), GitHub Pages, private vulnerability reporting (public repositories only).
+- **Branch `main`:** no force pushes, no deletion, signed commits required, linear history required, and enforced for administrators. A ruleset also requires a pull request (squash only, no approval needed) and these checks: Privacy Scan, Tests, Shell Lint, Lint Workflows, YAML Lint and Collection Clean Install. Administrators may bypass it only through a pull request, never with a direct push. Only people with write access can merge, and the maintainer is the only one; the maintainer writes the squash commit message (the merge dialog defaults to the pull request's title), and CI does not check it. Because administrators are bound by the protection too, an approved history rewrite means removing the protection first, then restoring it.
+- **GitHub Pages:** on, serving the `pages` branch (see above).
+- **Not enabled:** secret scanning and code scanning (paid for private repositories), private vulnerability reporting (public repositories only).
 
 ## Fail-closed behaviour
 

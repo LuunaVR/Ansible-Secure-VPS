@@ -39,7 +39,7 @@ All notable changes are listed here, newest first. Sections: Added, Updated, Fix
 - Netdata's repository key must be exactly the pinned key (a second primary key now fails, and the key and repository entry are removed), and Netdata's alarm script uses the restricted `vpsmon-netdata-notify`.
 - Encrypted DNS is checked with a real lookup after a change and rolled back (for that run's change only) if names stop resolving.
 - The documentation website publishes in two stages: a read-only job installs the hash-pinned generator and builds, and the only job that can write installs nothing, verifies the archive's digest, unpacks it safely, scans it and pushes to `pages`. The Zensical requirements are pinned with the sha256 of every file.
-- The commit-format workflow runs for pushes to `main` only, so pull requests from contributors are not held to the maintainer's personal Git rules; a commit GitHub created for a merged pull request is not judged on identity in that report.
+- The commit-format workflow runs for pushes to `main` only, so pull requests from contributors are not held to the maintainer's personal Git rules; a commit GitHub created for a merged pull request is not judged on identity in that report. CI no longer checks commit messages at all: the message rule is enforced by the local hooks, and only the maintainer merges into `main`.
 - The audit rules file is now a template; its deployment-specific path and wording are gone.
 
 ### Fixed
@@ -65,5 +65,5 @@ All notable changes are listed here, newest first. Sections: Added, Updated, Fix
 - The verification's firewall check now also flags an allow-in rule bound to a public interface (for example `on eth0`), not only rules without an interface. Unknown rules are still preserved, never deleted.
 - The documentation site no longer loads web fonts from a third party.
 - The collection build no longer ships the repository's own `templates/` folder (only the roles' templates ship).
-- The commit-format check skips Dependabot's own pull-request commits (the squash-merge message is checked on push instead).
+- The commit-format check skips Dependabot's own pull-request commits.
 - The CI and docs workflows print the Python and tool versions they run with.
