@@ -42,11 +42,14 @@
     devUser: "agent",
     devKey: "",
     devSudo: false,
-    show: false,
     open: {}
   };
 
   var uid = 0;
+
+  /* The optional steps, which carry the skip button. Each one is named like the addon it belongs to. */
+  var OPTIONAL = { discord: true, heartbeat: true, dns: true, devacct: true };
+  var HIDDEN = "Hidden on screen. Copy pastes the real link.";
 
   /* ---------- small helpers ---------- */
 
@@ -114,12 +117,6 @@
     return url.replace(/[^\/]*$/, "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022");
   }
 
-  function showToggle() {
-    return h("div", { cls: "wiz-chips" }, [
-      h("button", { type: "button", "aria-pressed": S.show ? "true" : "false", title: "The links stay hidden on screen unless you show them. Copy always copies the real link.", text: "Show Links", onclick: function () { S.show = !S.show; render(false); } })
-    ]);
-  }
-
   function disclosure(key, summary, build) {
     var d = h("details", { cls: "wiz-details" }, [h("summary", { text: summary }), h("div", { cls: "wiz-details-body" }, build())]);
     if (S.open[key]) d.open = true;
@@ -140,7 +137,7 @@
   /* A text box with a live check. check(value) returns [ok, message] or null; set(value) stores it. */
   function field(o) {
     var id = "wiz-f" + (++uid);
-    var input = h("input", { id: id, type: o.secret && !S.show ? "password" : "text", "data-lpignore": o.secret ? "true" : false, "data-1p-ignore": o.secret ? "true" : false, placeholder: o.ph || "", autocomplete: "off", autocapitalize: "off", spellcheck: "false", cls: o.mono === false ? "" : "wiz-mono" });
+    var input = h("input", { id: id, type: o.secret ? "password" : "text", "data-lpignore": o.secret ? "true" : false, "data-1p-ignore": o.secret ? "true" : false, placeholder: o.ph || "", autocomplete: "off", autocapitalize: "off", spellcheck: "false", cls: o.mono === false ? "" : "wiz-mono" });
     input.value = o.value || "";
     var msg = h("p", { cls: "wiz-msg", "aria-live": "polite" });
     function show() {
@@ -311,17 +308,15 @@
 
   BUILD.discord = function (b) {
     b.appendChild(line(["In Discord, make four channels. In each, open Channel settings, Integrations, Webhooks and copy the link. ", ["How to make a webhook", "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks"]]));
-    b.appendChild(showToggle());
     var out = h("div", { cls: "wiz-out" });
     function refresh() {
       out.textContent = "";
       if (!hooksValid()) return;
       out.appendChild(label("On the server, as root"));
       out.appendChild(code("install -d -m 0700 " + SECRETS + "\ninstall -m 0600 /dev/null " + SECRETS + "/webhooks.env\nnano " + SECRETS + "/webhooks.env"));
-      out.appendChild(label("Paste this into the file", "Never put the links on a command line. The audit log records them."));
+      out.appendChild(label("Paste this into the file", HIDDEN + " Never put the links on a command line. The audit log records them."));
       function lines(f) { return CHANNELS.map(function (c) { return "VPS_" + c[0].toUpperCase() + "=" + f(S.hook[c[0]]); }).join("\n"); }
-      out.appendChild(code(lines(function (u) { return u; }), S.show ? null : lines(hide)));
-      if (!S.show) out.appendChild(h("p", { cls: "wiz-msg", text: "Copy pastes the real links. They stay hidden here." }));
+      out.appendChild(code(lines(function (u) { return u; }), lines(hide)));
     }
     CHANNELS.forEach(function (c) {
       b.appendChild(field({
@@ -332,7 +327,6 @@
     });
     b.appendChild(out);
     refresh();
-    b.appendChild(h("button", { type: "button", cls: "wiz-text", text: "Add later", onclick: function () { S.on.discord = false; render(true); } }));
     b.appendChild(trouble("discord", function () {
       return [h("p", { cls: "wiz-line", text: "A 401 or 404 means the link is wrong, deleted or remade." }), line([["Operate notifications", "../how-to/operate-notifications/"]])];
     }));
@@ -340,16 +334,14 @@
 
   BUILD.heartbeat = function (b) {
     b.appendChild(line(["Make a check at ", ["Healthchecks.io", "https://healthchecks.io/"], ". Period 2 minutes, grace 3 minutes." + (S.on.discord ? " Connect it to your Uptime channel." : "")]));
-    b.appendChild(showToggle());
     var out = h("div", { cls: "wiz-out" });
     function refresh() {
       out.textContent = "";
       if (!HTTPS_RE.test(S.hb)) return;
       out.appendChild(label("On the server, as root"));
       out.appendChild(code("install -d -m 0700 " + SECRETS + "\ninstall -m 0600 /dev/null " + SECRETS + "/heartbeat.url\nnano " + SECRETS + "/heartbeat.url"));
-      out.appendChild(label("Paste this into the file"));
-      out.appendChild(code(S.hb, S.show ? null : hide(S.hb)));
-      if (!S.show) out.appendChild(h("p", { cls: "wiz-msg", text: "Copy pastes the real link. It stays hidden here." }));
+      out.appendChild(label("Paste this into the file", HIDDEN));
+      out.appendChild(code(S.hb, hide(S.hb)));
     }
     b.appendChild(field({
       label: "Ping Link", tip: "Must start with https://", secret: true, value: S.hb, ph: "https://hc-ping.com/...", onchange: refresh,
@@ -358,7 +350,6 @@
     }));
     b.appendChild(out);
     refresh();
-    b.appendChild(h("button", { type: "button", cls: "wiz-text", text: "Add later", onclick: function () { S.on.heartbeat = false; render(true); } }));
   };
 
   BUILD.dns = function (b) {
@@ -477,8 +468,8 @@
       if (!isKey(S.key)) return "Paste your SSH public key.";
       if (S.wg && !WG_RE.test(S.peer)) return "Paste your WireGuard public key.";
     }
-    if (id === "discord" && !hooksValid()) return "Paste all four links, or choose Add later.";
-    if (id === "heartbeat" && !HTTPS_RE.test(S.hb)) return "Paste the ping link, or choose Add later.";
+    if (id === "discord" && !hooksValid()) return "Paste all four links, or choose Skip This Addon.";
+    if (id === "heartbeat" && !HTTPS_RE.test(S.hb)) return "Paste the ping link, or choose Skip This Addon.";
     if (id === "dns" && !IFACE_RE.test(S.iface)) return "Enter the interface name.";
     if (id === "devacct") {
       if (!USER_RE.test(S.devUser) || S.devUser === "admin") return "Enter a valid account name.";
@@ -496,13 +487,14 @@
   var body = h("div", { cls: "wiz-body" });
   var err = h("p", { cls: "wiz-err", role: "alert" });
   var back = h("button", { type: "button", cls: "wiz-back", text: "Back" });
+  var skip = h("button", { type: "button", cls: "wiz-skip", text: "Skip This Addon", title: "Turns this addon off. You can add it again from Optional Addons." });
   var next = h("button", { type: "button", cls: "wiz-next", text: "Next" });
 
   root.appendChild(h("div", { cls: "wiz-head" }, [title, count]));
   root.appendChild(track);
   root.appendChild(body);
   root.appendChild(err);
-  root.appendChild(h("div", { cls: "wiz-nav" }, [back, next]));
+  root.appendChild(h("div", { cls: "wiz-nav" }, [back, skip, next]));
 
   function render(moved) {
     var list = steps();
@@ -516,6 +508,7 @@
     track.setAttribute("aria-valuemax", String(list.length));
     track.setAttribute("aria-valuenow", String(S.i + 1));
     back.style.visibility = S.i === 0 ? "hidden" : "visible";
+    skip.style.display = OPTIONAL[id] ? "" : "none";
     next.style.display = id === "done" ? "none" : "";
     BUILD[id](body);
     if (moved) title.focus();
@@ -532,6 +525,12 @@
 
   back.addEventListener("click", function () {
     if (S.i > 0) { S.i -= 1; render(true); }
+  });
+
+  /* Turns the addon off. The step list shrinks, so the same position now holds the next step. What was typed stays if it is turned on again. */
+  skip.addEventListener("click", function () {
+    var id = steps()[S.i];
+    if (OPTIONAL[id]) { S.on[id] = false; render(true); }
   });
 
   render(false);
