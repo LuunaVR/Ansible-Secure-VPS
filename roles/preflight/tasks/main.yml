@@ -90,7 +90,7 @@
       ansible.builtin.assert:
         that: secure_vps_tunnel_subnet is match('^[0-9]{1,3}[.][0-9]{1,3}[.][0-9]{1,3}[.]0/24$')
         fail_msg: >-
-          secure_vps_tunnel_subnet must be a /24 network address such as 10.0.0.0/24 (the server takes the .1 address; the peers, the key restriction and the
+          secure_vps_tunnel_subnet must be a /24 network address such as 10.x.y.0/24, with your own x and y (the server takes the .1 address; the peers, the key restriction and the
           monitoring rely on this shape). Nothing has been changed.
         quiet: true
 
@@ -143,6 +143,36 @@
           - (wireguard_bootstrap_peers | map(attribute='public_key') | unique | list | length) == (wireguard_bootstrap_peers | length)
         fail_msg: Two entries of wireguard_bootstrap_peers share an address or a public key. Nothing has been changed.
         quiet: true
+
+    # The tunnel configuration is created once and never rewritten (its keys must not change by accident). A run with a different tunnel network would
+    # point SSH, the key restriction and the firewall at the new network while the tunnel keeps the old one, and the administrator would be locked out.
+    - name: Is there a tunnel configuration already?
+      ansible.builtin.stat:
+        path: "{{ wireguard_bootstrap_conf_dir | default('/etc/wireguard') }}/{{ secure_vps_tunnel_iface }}.conf"
+      register: preflight__wg_conf
+
+    - name: Address of the existing tunnel (only the Address line is read; the private key in the same file is not)
+      ansible.builtin.command:
+        argv:
+          - grep
+          - -E
+          - "^[[:space:]]*Address[[:space:]]*="
+          - "{{ preflight__wg_conf.stat.path }}"
+      register: preflight__wg_address
+      changed_when: false
+      failed_when: preflight__wg_address.rc > 1  # 1 is a file without an Address line, which the next check reports
+      check_mode: false
+      no_log: "{{ secure_vps_no_log | bool }}"  # the line holds the tunnel address
+      when: preflight__wg_conf.stat.exists
+
+    - name: The existing tunnel is on the configured tunnel network
+      ansible.builtin.assert:
+        that: preflight__wg_address.stdout is search('(^|[ \t=,])' ~ (preflight__prefix | regex_escape) ~ '[.]1/')
+        fail_msg: >-
+          This server already has a WireGuard tunnel, and it is not on secure_vps_tunnel_subnet (its server address is not the .1 of that network). Set
+          secure_vps_tunnel_subnet back to the network the tunnel uses; changing the network of an existing tunnel is not supported. Nothing has been changed.
+        quiet: true
+      when: preflight__wg_conf.stat.exists
 
 - name: The primary network interface exists (encrypted DNS is configured on it)
   ansible.builtin.assert:

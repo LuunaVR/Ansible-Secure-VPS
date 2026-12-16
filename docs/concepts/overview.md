@@ -20,9 +20,10 @@ The collection is made of small roles. Each one does one job and can be applied 
 | Monitoring | `monitoring_agent`, `monitoring_netdata` | Optional Discord notifications, security watcher, daily digest, external heartbeat, health check, optional local-only dashboard |
 | Verification | `verify_baseline` | About 60 read-only checks that report PASS, FAIL or SKIP |
 
-Three playbooks tie the roles together:
+Four playbooks tie the roles together:
 
 - `luunavr.secure_vps.baseline` checks the inputs, then applies access, network and host hardening. Order matters: inputs first, the cutover tool before the SSH hardening, accounts (groups and keys) before it, firewall last.
+- `luunavr.secure_vps.tunnel` sets up only the WireGuard tunnel, before the baseline, so your device is proven to connect before the access cutover starts.
 - `luunavr.secure_vps.monitoring` installs the monitoring agent and, optionally, Netdata.
 - `luunavr.secure_vps.verify` runs the read-only checks and fails when one check fails.
 

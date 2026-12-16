@@ -62,6 +62,7 @@
   # Must happen now, before the package install below; a handler would run too late, so the no-handler rule does not fit here.
   ansible.builtin.apt:  # noqa: no-handler
     update_cache: true
+    lock_timeout: 600
   when: monitoring_netdata__netdata_repo is changed
 
 - name: Is Netdata installed?
@@ -94,6 +95,7 @@
       ansible.builtin.apt:
         name: netdata
         state: present
+        lock_timeout: 600
   always:
     - name: Allow service start again
       ansible.builtin.file:

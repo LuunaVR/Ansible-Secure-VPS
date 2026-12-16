@@ -46,6 +46,7 @@ extra_css:
 extra_javascript:
   - assets/javascripts/setup-release.js
   - assets/javascripts/setup.js
+  - assets/javascripts/example-addresses.js
 
 nav:
   - Home: index.md

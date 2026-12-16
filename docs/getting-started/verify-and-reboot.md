@@ -19,10 +19,10 @@ The play prints only the failing checks, the checks that were skipped on purpose
 
 Expectations follow what you enabled: the `agent` account, the tunnel, encrypted DNS, Netdata and each monitoring component are only checked when they are on, services you declared in `secure_vps_services` are expected rather than reported, and Discord webhooks or a heartbeat URL you have not configured yet are skipped, not failed.
 
-To see every `PASS` line, run the script by hand with the same values as environment variables. The defaults are the generic ones (`admin`, `agent`, tunnel prefix `10.0.0.`):
+To see every `PASS` line, run the script by hand. It reads the tunnel network from the server's tunnel configuration. Anything else that differs from its generic defaults (`admin`, `agent`, no optional feature) goes in environment variables, which are listed at the top of the script. For example, with monitoring and Netdata on:
 
 ```bash
-sudo env VERIFY_TUNNEL_PREFIX=10.0.0. bash /usr/local/lib/secure-vps/verify-baseline.sh
+sudo env VERIFY_EXPECT_MONITORING=yes VERIFY_EXPECT_NETDATA=yes bash /usr/local/lib/secure-vps/verify-baseline.sh
 ```
 
 Save the output before and after a change and compare. The meaning of every check is in [Verification checks](../reference/verification-checks.md).
@@ -31,7 +31,7 @@ Save the output before and after a change and compare. The meaning of every chec
 
 | Failing check | Usual cause |
 |---|---|
-| `access cutover confirmed` | You have not run `sudo secure-vps-access confirm` yet; see [First run](first-run.md), step 4. |
+| `access cutover confirmed` | You have not run `sudo secure-vps-access confirm` yet; see [First run](first-run.md), step 5. |
 | `no unexpected public allow rules` | A firewall rule you or your provider's image created still allows a port from anywhere (for example an old `ufw allow 22/tcp`). Delete it, or declare the port in `secure_vps_services` if it is a service you run on purpose. |
 | `no stale tunnel rules` | A rule on the tunnel interface for a port that nothing declares any more. The baseline removes its own obsolete rules; one you added yourself stays until you delete it. |
 | `fail2ban active`, `chrony active`, `unattended-upgrades active` | The service stopped, or `base_packages_install` is off and the package is missing. |

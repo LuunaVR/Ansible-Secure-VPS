@@ -57,7 +57,7 @@ Check that it is found:
 ansible-galaxy collection list luunavr.secure_vps
 ```
 
-The three playbooks are now available as `luunavr.secure_vps.baseline`, `luunavr.secure_vps.monitoring` and `luunavr.secure_vps.verify`.
+The four playbooks are now available as `luunavr.secure_vps.tunnel`, `luunavr.secure_vps.baseline`, `luunavr.secure_vps.monitoring` and `luunavr.secure_vps.verify`.
 
 !!! note
     Do the `export` again in every new shell, or use the `ansible.cfg` file, otherwise Ansible reports that the playbook cannot be found.

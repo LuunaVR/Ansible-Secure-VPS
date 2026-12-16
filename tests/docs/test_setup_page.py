@@ -2,6 +2,8 @@
 import json
 import os
 import re
+import shutil
+import subprocess
 import unittest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
@@ -17,6 +19,25 @@ SETTING = re.compile(r"\b((?:secure_vps|accounts|monitoring_agent|monitoring_net
 def read(path):
     with open(path, encoding="utf-8") as fh:
         return fh.read()
+
+
+def usable_bash():
+    """A bash that can run a command: the one on PATH, or the one that ships with Git (on Windows the one on PATH can be a WSL stub)."""
+    candidates = [shutil.which("bash")]
+    git = shutil.which("git")
+    if git:
+        candidates.append(os.path.join(os.path.dirname(os.path.dirname(git)), "bin", "bash.exe"))
+    for path in candidates:
+        if path and os.path.exists(path):
+            try:
+                if subprocess.run([path, "-c", "echo ok"], capture_output=True, text=True, timeout=30).stdout.startswith("ok"):
+                    return path
+            except (OSError, subprocess.SubprocessError):
+                continue
+    return None
+
+
+BASH = usable_bash()
 
 
 class SetupPageTests(unittest.TestCase):
@@ -36,20 +57,70 @@ class SetupPageTests(unittest.TestCase):
         missing = [name for name in required if 'L.push("' + name + ":" not in script]
         self.assertEqual(missing, [], f"settings a role requires that the setup page never writes: {missing}")
 
-    def test_the_tunnel_addresses_the_page_uses_lie_inside_the_network_it_writes(self):
-        script = read(JS)
+    def net_check(self):
+        found = re.search(r"var NET_RE = /(.+)/;", read(JS))
+        self.assertTrue(found, "NET_RE is not defined in the page script")
+        return re.compile(found.group(1).replace("\\/", "/"))
 
-        def constant(name):
-            found = re.search(name + r'\s*=\s*"([^"]+)"', script)
-            self.assertTrue(found, f"{name} is not defined in the page script")
-            return found.group(1)
-
-        subnet, server, device = constant("TUNNEL_SUBNET"), constant("TUNNEL_SERVER"), constant("TUNNEL_DEVICE")
+    def test_the_tunnel_network_box_accepts_only_a_private_24(self):
         # the same rule the preflight role applies: a private /24 network address
-        self.assertRegex(subnet, r"^(10\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3})\.0/24$")
-        prefix = subnet.rsplit(".", 1)[0] + "."
-        self.assertTrue(server.startswith(prefix) and server.endswith(".1"), "the server takes the .1 address of the network")
-        self.assertTrue(device.startswith(prefix) and not device.endswith((".0", ".1", ".255")), "the device address is a host address of the network, not the server's")
+        check = self.net_check()
+        for good in ("10.0.0.0/24", "10.250.254.0/24", "192.168.7.0/24", "172.16.0.0/24", "172.31.255.0/24"):  # privacy:allow inputs for the network check
+            self.assertTrue(check.match(good), good)
+        for bad in ("10.0.0.1/24", "10.0.0.0/23", "10.256.0.0/24", "172.32.0.0/24", "192.169.0.0/24", "203.0.113.0/24", "10.0.0.0/24 "):  # privacy:allow inputs for the network check
+            self.assertFalse(check.match(bad), bad)
+
+    def test_the_random_network_is_valid_and_avoids_the_ranges_home_networks_use(self):
+        found = re.search(r'return "10\." \+ \((\d+) \+ r\[0\] % (\d+)\) \+ "\." \+ \((\d+) \+ r\[1\] % (\d+)\) \+ "\.0/24";', read(JS))
+        self.assertTrue(found, "randomNet() no longer has the expected shape")
+        base2, span2, base3, span3 = map(int, found.groups())
+        second, third = range(base2, base2 + span2), range(base3, base3 + span3)
+        self.assertGreaterEqual(second.start, 64, "10.0.x.x to 10.63.x.x are common on home routers and VPN apps")
+        self.assertLessEqual(second.stop - 1, 255)
+        self.assertGreaterEqual(third.start, 0)
+        self.assertLessEqual(third.stop - 1, 255)
+        check = self.net_check()
+        for a in (second.start, second.stop - 1):
+            for b in (third.start, third.stop - 1):
+                self.assertTrue(check.match(f"10.{a}.{b}.0/24"))
+
+    def test_the_tunnel_addresses_come_from_that_network_and_none_is_fixed(self):
+        script = read(JS)
+        self.assertIn('return prefix() + ".1";', script, "the server takes the .1 address of the network")
+        self.assertIn('return prefix() + ".2";', script, "the device takes .2")
+        self.assertIn('L.push("secure_vps_tunnel_subnet: " + S.subnet);', script)
+        self.assertEqual(re.findall(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", script), [], "a fixed address is in the page script")
+
+    def test_the_tunnel_comes_up_before_apply_and_the_provider_firewall_after_confirm(self):
+        body = re.search(r"function steps\(\) \{(.*?)\n  \}", read(JS), re.S).group(1)
+        with_tunnel = re.search(r'S\.wg \? \[([^\]]*)\]', body).group(1)
+        order = re.findall(r'"(\w+)"', with_tunnel)
+        self.assertLess(order.index("tunnel"), order.index("run"))
+        self.assertLess(order.index("run"), order.index("confirm"))
+        self.assertLess(body.index('"verify"'), body.index('a.push("firewall")'))
+        self.assertLess(body.index('a.push("firewall")'), body.index('"reboot"'))
+
+    def test_the_install_commands_wait_for_the_package_lock(self):
+        script = read(JS)
+        self.assertRegex(script, r'var APT = "sudo apt-get -o DPkg::Lock::Timeout=\d{3,} ";')
+        self.assertNotIn('"sudo apt-get update', script)
+        self.assertNotIn("sudo apt-get install", script)
+
+    @unittest.skipUnless(shutil.which("node") and BASH, "node and bash are needed to run the command")
+    def test_the_device_lines_command_prints_a_working_tunnel_section(self):
+        script = read(JS)
+        start = script.index('b.appendChild(code("printf')
+        expression = script[start + len("b.appendChild(code("):script.index("));", start)]
+        program = ("var S = {subnet: process.argv[1]}; function prefix() { return S.subnet.replace(/\\.0\\/24$/, ''); }"
+                   " function tunnelServer() { return prefix() + '.1'; } function tunnelDevice() { return prefix() + '.2'; }"
+                   " var WG_PORT = 51820; process.stdout.write(" + expression + ");")
+        command = subprocess.run(["node", "-e", program, "10.0.0.0/24"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(command.returncode, 0, command.stderr)
+        fakes = 'hostname() { echo "203.0.113.10 10.0.0.1 "; }; cat() { echo "SERVER_PUBLIC_KEY"; }; '
+        done = subprocess.run([BASH, "-c", fakes + command.stdout], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), ["Address = 10.0.0.2/32", "", "[Peer]", "PublicKey = SERVER_PUBLIC_KEY",
+                                                    "AllowedIPs = 10.0.0.1/32", "Endpoint = 203.0.113.10:51820", "PersistentKeepalive = 25"])
 
     def test_every_kind_of_text_box_the_page_makes_has_a_style(self):
         # A box of a type that no rule styles is drawn by the browser: tiny, no border, a different colour (a masked box once was).

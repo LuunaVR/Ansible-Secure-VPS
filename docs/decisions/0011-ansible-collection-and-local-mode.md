@@ -2,7 +2,7 @@
 
 ## Decision
 
-The baseline is an Ansible collection (`luunavr.secure_vps`) of small roles with three playbooks (`baseline`, `monitoring`, `verify`), using built-in modules and ansible-core only. Everything environment-specific is a variable. The mode in regular use is local mode on the server itself: `ansible-playbook -i 'localhost,' -c local ...`.
+The baseline is an Ansible collection (`luunavr.secure_vps`) of small roles with four playbooks (`tunnel`, `baseline`, `monitoring`, `verify`), using built-in modules and ansible-core only. Everything environment-specific is a variable. The mode in regular use is local mode on the server itself: `ansible-playbook -i 'localhost,' -c local ...`.
 
 ## Context
 

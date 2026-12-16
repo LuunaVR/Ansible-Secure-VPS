@@ -14,7 +14,7 @@ The baseline does not close the way you are using now until you have proven the 
 3. **Your administrator key is checked first.** The run stops before changing anything if the administrator's public key is missing or invalid, because the SSH hardening makes sshd read keys only from the root-owned key files.
 4. **A changed SSH hardening reverts by itself.** If the run changed the SSH configuration and you do not confirm within the confirmation window (10 minutes by default), the previous SSH configuration is restored automatically. Only the SSH configuration is restored: the firewall is never touched, so a rollback cannot reopen public SSH.
 
-You finish the cutover yourself in step 4, from a **new** SSH session through the tunnel, with `sudo secure-vps-access confirm`.
+You bring up the tunnel first, in step 1, so you know your device connects before anything else changes. You finish the cutover yourself in step 5, from a **new** SSH session through the tunnel, with `sudo secure-vps-access confirm`.
 
 <div class="diagram" markdown>
 [![On your server, a baseline run adds a temporary SSH rule, hardens SSH and starts a rollback timer. If the confirmation window expires, the previous SSH configuration is restored. From your admin laptop you open a new session and confirm access, which removes the temporary rule and cancels the rollback.](../assets/diagrams/staged-cutover-light.png){ width="542" }](../assets/diagrams/staged-cutover-light.png){ .diagram-light }
@@ -35,22 +35,47 @@ You finish the cutover yourself in step 4, from a **new** SSH session through th
 - [ ] Your `host_vars.yml` contains your administrator **public key** (required), your tunnel peer(s) and the settings from [Configure](configure.md).
 - [ ] If your provider has a network firewall, UDP 51820 (the WireGuard port) is allowed there.
 
-## 1. Preview with check mode
+## 1. Bring up the tunnel
 
-Run as root from your working directory, with the collection path exported (see [Install the collection](install-the-collection.md)):
+The tunnel comes first, on its own, so you prove that your device connects before the baseline changes how you log in. It checks your inputs like the baseline does, then changes nothing but the tunnel: SSH, the accounts and the other firewall rules stay as they are. Run as root from your working directory, with the collection path exported (see [Install the collection](install-the-collection.md)):
 
 ```bash
 cd /opt/secure-vps
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
+ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.tunnel -e @host_vars.yml
+```
+
+It creates `/etc/wireguard/wg0.conf` with a new server key (only if the file does not exist yet), starts the tunnel and, if a firewall is already on, opens the WireGuard port with the same rule the baseline adds. Show the server's public key:
+
+```bash
+cat /etc/wireguard/wg0.pub
+```
+
+Put it and the server's public address into the tunnel on your device and activate it (see [Connect through the tunnel](../how-to/connect-through-the-tunnel.md) for the client configuration). Then, on your device, check that the server answers through the tunnel:
+
+```bash
+ping 10.0.0.1
+```
+
+Go on only when it answers. If it does not, nothing else on the server has changed yet, so take your time with [Connect through the tunnel](../how-to/connect-through-the-tunnel.md).
+
+## 2. Preview with check mode
+
+In the same root session:
+
+```bash
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml --check
 ```
 
 Use `--check` without `--diff`: rendered files can contain values from your environment, and diff output would print them.
 
 !!! note
-    Check mode is a preview, not proof. On a brand-new host a few tasks need a package that a preview does not install (for example `auditd`); they show a red `fatal` line followed by `...ignoring`, which is expected. What counts in the preview is `failed=0` in the `PLAY RECAP`; after that, the changed results of a real run and the verification.
+    Check mode is a preview, not proof. On a brand-new host a few tasks need a package that a preview does not install (for example `auditd`); they are shown as skipped. What counts in the preview is `failed=0` in the `PLAY RECAP`; after that, the changed results of a real run and the verification.
 
-## 2. Apply
+## 3. Apply
+
+!!! warning "Apply starts the confirmation window"
+    A run that changes the SSH configuration starts a 10-minute window. Keep this root session open and go straight on to step 5 when the run ends.
 
 ```bash
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
@@ -62,29 +87,19 @@ When it ends, look at the `PLAY RECAP`: `failed=0` and `unreachable=0` is what y
 
 If you run as a normal user rather than root, add `--ask-become-pass`; the playbooks use sudo.
 
-## 3. The administrator password
-There is nothing to do now. The administrator account is created without a password, and `sudo` asks for one, so `sudo secure-vps-access confirm` asks you to choose it in the next step, in your own terminal session on the server. Until the cutover is confirmed, a narrow sudo rule lets the administrator run only `secure-vps-access confirm` and `secure-vps-access status` without a password; `confirm` removes that rule. Nothing has to be prepared on your device, and no root session has to stay open.
+## 4. The administrator password
+There is nothing to do now. The administrator account is created without a password, and `sudo` asks for one, so `sudo secure-vps-access confirm` asks you to choose it in the next step, in your own terminal session on the server. Until the cutover is confirmed, a narrow sudo rule lets the administrator run only `secure-vps-access confirm` and `secure-vps-access status` without a password; `confirm` removes that rule. Nothing has to be prepared for it.
 
 The password is used for `sudo` and for the console, not for SSH (password login over SSH is off). Choose a long passphrase.
 
-## 4. Prove the tunnel and confirm
+## 5. Confirm
 
-Do this from your own device, in a **new** terminal, while your first SSH session is still open:
+Your tunnel works since step 1. From your own device, in a **new** terminal, while your root session is still open, connect through the tunnel and confirm:
 
-1. Put the server's public key (shown by `sudo secure-vps-access status` on the server, which the administrator can run without a password until the cutover is confirmed) and its endpoint into the WireGuard tunnel on your device and activate it. See [Connect through the tunnel](../how-to/connect-through-the-tunnel.md) for the client configuration.
-2. Check that a handshake happened:
-
-   ```bash
-   sudo wg show
-   ```
-
-   On the server, your peer should show a recent `latest handshake`.
-3. Connect through the tunnel, check that sudo works, and confirm:
-
-   ```bash
-   ssh admin@10.0.0.1
-   sudo secure-vps-access confirm
-   ```
+```bash
+ssh admin@10.0.0.1
+sudo secure-vps-access confirm
+```
 
 `confirm` checks that you are the administrator, running through sudo in a real terminal session that came in through the tunnel network (and from an address your key restriction allows). If it refuses, it says why and changes nothing; fix that and run it again. When it succeeds it:
 
@@ -96,19 +111,25 @@ Do this from your own device, in a **new** terminal, while your first SSH sessio
 `sudo secure-vps-access status` shows where things stand at any time.
 
 !!! danger "If you cannot confirm"
-    Do not close your first SSH session and do not delete firewall rules by hand. Use [Connect through the tunnel](../how-to/connect-through-the-tunnel.md) to troubleshoot. If you give up, `sudo secure-vps-access rollback` (or the console) restores the previous SSH configuration at once; otherwise it happens by itself when the window ends. See [Recover from a lockout](../how-to/recover-from-a-lockout.md).
+    Do not close your root session and do not delete firewall rules by hand. Run `secure-vps-access rollback` in that session (or use the console): it restores the previous SSH configuration at once. Do not wait for the window to end; the automatic rollback is a safety net, not the way back. Then fix the cause with [Connect through the tunnel](../how-to/connect-through-the-tunnel.md) and run the baseline again. See [Recover from a lockout](../how-to/recover-from-a-lockout.md).
 
-## 5. Run it again to prove idempotence
+## 6. Run it again to prove idempotence
 
 ```bash
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
 ```
 
-The second run must report `changed=0`, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.
+The first run after the confirmation records the confirmed SSH configuration as the rollback point for later changes, so it reports one or two changes. Run it once more: that run must report `changed=0`, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.
 
 The firewall keeps every rule it added marked with a `secure-vps:` comment, and removes only such rules, and only when they are no longer wanted. Rules you added yourself, for example a `ufw allow 22/tcp` you made earlier, are never removed. If one of them still allows SSH from anywhere, the run reports how many such rules exist and the verification flags them; delete them yourself with `ufw status numbered` and `ufw delete`, highest number first.
 
 Finally, confirm that port 22 from the public side is closed (from a machine outside the tunnel, a connection attempt should time out) and that your tunnel connection still works.
+
+## 7. Add your provider's firewall
+
+If your provider offers a network firewall, add it now, as the outer layer (see [Security layers](../concepts/security-layers.md)). It comes after the confirmation, because until then you still needed public SSH. In the provider's panel, make a firewall with one inbound rule, UDP 51820 (the WireGuard port) from anywhere, or TCP 22 if you run without the tunnel, plus any public port of your own services. Leave outbound open and attach it to this server only.
+
+Then check that the tunnel still answers (`ping 10.0.0.1` from your device). If it does not, detach the firewall in the panel, check the rule and attach it again. The reboot in [Verify and reboot](verify-and-reboot.md) proves that the server comes back up through it.
 
 ## What changed on the host
 

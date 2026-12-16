@@ -2,6 +2,33 @@
 
 All notable changes are listed here, newest first. Sections: Added, Updated, Fixed, Removed.
 
+## Unreleased
+
+### Added
+
+- A `tunnel` playbook that sets up only the WireGuard tunnel, before the baseline. Your device is proven to connect before the access cutover starts its 10-minute window.
+- The setup page has a Tunnel step (bring up and test the tunnel before Apply) and an optional Provider Firewall step (the outer firewall in your provider's panel, added after the confirmation).
+- Save your steps from the setup page, as Markdown or PDF, from the download icon on any step. Steps you have not reached yet are filled in as far as your answers allow and marked as to do. The webhook and ping links are never in the file, only placeholders where they go. Nothing is saved unless you choose to.
+
+### Updated
+
+- The setup page picks the tunnel network at random for each setup instead of `10.0.0.0/24`, which clashes with many home routers. You can change it on the WireGuard step.
+- The guide pages show their example tunnel addresses as a random uncommon private network, the same on every page during a visit, with a note under each command that it is not your IP. The example variables file has placeholders for the tunnel network instead of a network that works as written.
+- Commands with tunnel addresses on the setup page have the same note. The setup page has no step count (the bar shows progress) and no search box, and the site title is centred in the header.
+- Run by hand, the verification script reads the tunnel network from the server's tunnel configuration instead of assuming `10.0.0.0/24`.
+- The Run step warns that Apply starts the 10-minute window, and the Confirm step says to undo at once with `secure-vps-access rollback` in the root session instead of waiting for the automatic rollback.
+- The setup page's install commands wait for the package lock, like the roles.
+- A preview (`--check`) on a new server shows the tasks that need a package that is not installed yet as skipped, instead of red `fatal ... ignoring` lines.
+- The verification and the security watcher expect the DHCP client's `udp:68` when, and only when, the system's own DHCP client holds it, so a DHCP host needs no extra setting.
+- The setup page's buttons and boxes share one look, each optional step has a Skip This Addon button, the links stay masked with no Show Links button (Copy still copies the real value), and the page pins release 0.1.1.
+
+### Fixed
+
+- A new server runs its own updates for several minutes after the first boot and holds the package lock; the package tasks now wait up to 10 minutes for it instead of failing after one.
+- Encrypted DNS failed on a fresh image because `/etc/systemd/resolved.conf.d` did not exist. The directory is now created first, and the failure message names the step that failed.
+- A run with a different `secure_vps_tunnel_subnet` on a server that already has a tunnel locked the administrator out (SSH and the firewall moved to the new network while the tunnel kept the old one). It now stops before it changes anything.
+- The first-run guide said the run after the confirmation reports no changes. That run records the confirmed SSH configuration as the next rollback point, so it reports one or two; the run after it reports none.
+
 ## 0.1.1
 
 ### Added

@@ -30,13 +30,9 @@ sudo apt-get install -y git
 
 ### If your provider assigns the address by DHCP
 
-Many VPS images configure the public address with DHCP, which leaves the DHCP client listening on `udp:68`. The verification and the security watcher treat any public listener other than SSH and WireGuard as unexpected, so declare it:
+Many VPS images configure the public address with DHCP, which leaves the DHCP client listening on `udp:68`. Nothing needs to be declared for it: the verification and the security watcher expect `udp:68` when, and only when, the system's own DHCP client holds it (`systemd-networkd`, `dhclient`, `dhcpcd` or NetworkManager). Anything else listening there is still reported.
 
-```yaml
-secure_vps_extra_public_listeners: ["udp:68"]
-```
-
-Without it, the verification reports "only expected public listeners" and the watcher raises a critical "unexpected public listener" alert. Check what your host listens on with `ss -H -ltun` before the first run.
+If your provider's network firewall is stateful (most are), the DHCP replies to the server's own requests pass without a rule of their own. To be sure before you reboot, attach the firewall, then renew the address on the server with `sudo networkctl renew <interface>`: `ls -l --time-style=full-iso /run/systemd/netif/leases/` should show the lease file rewritten at that moment.
 
 ## The controller
 

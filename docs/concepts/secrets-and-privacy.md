@@ -15,7 +15,7 @@ The collection is designed so that the repository, the logs and the messages the
 
 Variables that hold keys (`accounts_admin_pubkey`, `wireguard_bootstrap_peers`) accept public keys only. Never put a private key in a variable.
 
-All real values belong in files that are not tracked by Git: your own host variables, your inventory and the secret files above. The repository contains placeholders only (documentation addresses such as `203.0.113.10`, the example tunnel network `10.0.0.0/24`, `example.com`).
+All real values belong in files that are not tracked by Git: your own host variables, your inventory and the secret files above. The repository contains placeholders only (documentation addresses such as `203.0.113.10`, `example.com` and an example tunnel network, which the website shows as a random private network on each visit).
 
 ## Never on a command line
 

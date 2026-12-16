@@ -1,0 +1,28 @@
+---
+# Used by the tunnel playbook, before the baseline: a firewall that is already on (some provider images ship one) would block the WireGuard port, and the
+# device could not connect. The rule is the same command the baseline adds, so the baseline finds it in place and owns it. A firewall that is off is left
+# off: the baseline turns it on later, with this rule.
+- name: Is a firewall already on?
+  ansible.builtin.command: ufw status
+  register: ufw_baseline__wg_status
+  changed_when: false
+  failed_when: false  # no ufw installed is the same as no firewall
+  check_mode: false
+
+- name: Rules already in place, as commands
+  ansible.builtin.command: ufw show added
+  register: ufw_baseline__wg_added
+  changed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
+  when: "'Status: active' in ufw_baseline__wg_status.stdout"
+
+- name: WireGuard port open (same rule as the baseline's)
+  ansible.builtin.command: "ufw {{ ufw_baseline__wg_rule }}"
+  vars:
+    ufw_baseline__wg_rule: "allow {{ secure_vps_wireguard_port }}/udp comment 'secure-vps: wireguard'"
+  changed_when: true  # runs only when the rule is missing, so it always adds it
+  no_log: "{{ secure_vps_no_log | bool }}"  # the command line holds the port
+  when:
+    - "'Status: active' in ufw_baseline__wg_status.stdout"
+    - "('ufw ' ~ ufw_baseline__wg_rule) not in ufw_baseline__wg_added.stdout"

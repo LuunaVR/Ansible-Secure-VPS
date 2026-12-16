@@ -308,9 +308,21 @@ def audit_loop(cfg):
                 emit(ev)
 
 
-def public_listeners(prefix):
-    """Set of 'proto:port' for sockets reachable from outside the VM (not loopback, not the admin tunnel)."""
-    out = subprocess.run(["ss", "-H", "-ltun"], capture_output=True, text=True).stdout
+# A provider that assigns the address by DHCP leaves the system's DHCP client listening on udp:68. That socket is expected when, and only when, one
+# of these clients holds it (ss shows the process name, cut to 15 characters); anything else on udp:68 is still reported.
+DHCP_CLIENTS = ("systemd-network", "dhclient", "dhcpcd", "NetworkManager")
+_OWNER_RE = re.compile(r'users:\(\("([^"]+)"')
+
+
+def is_dhcp_client_socket(proto, port, line):
+    """True for the system DHCP client's own udp:68 socket."""
+    owner = _OWNER_RE.search(line)
+    return proto == "udp" and port == "68" and owner is not None and owner.group(1) in DHCP_CLIENTS
+
+
+def public_listeners(prefix, run=subprocess.run):
+    """Set of 'proto:port' for sockets reachable from outside the VM (not loopback, not the admin tunnel, not the system's DHCP client)."""
+    out = run(["ss", "-H", "-ltunp"], capture_output=True, text=True).stdout
     public, tunnel = set(), set()
     for line in out.splitlines():
         parts = line.split()
@@ -320,6 +332,8 @@ def public_listeners(prefix):
         addr, _, port = local.rpartition(":")
         addr = addr.strip("[]").split("%")[0]
         if addr.startswith("127.") or addr in ("::1", "") or addr.startswith("fe80"):
+            continue
+        if is_dhcp_client_socket(proto, port, line):
             continue
         item = f"{proto}:{port}"
         (tunnel if prefix and addr.startswith(prefix) else public).add(item)

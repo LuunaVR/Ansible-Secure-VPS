@@ -11,7 +11,11 @@
 # Exit code: 0 when every check passes, 1 otherwise.
 set -u
 ADMIN="${VERIFY_ADMIN_USER:-admin}"; AGENT="${VERIFY_AGENT_USER:-agent}"; SSHG="${VERIFY_SSH_GROUP:-ssh-users}"; SUG="${VERIFY_SU_GROUP:-su-allowed}"
-TIF="${VERIFY_TUNNEL_IFACE:-wg0}"; TPFX="${VERIFY_TUNNEL_PREFIX:-10.0.0.}"; WGPORT="${VERIFY_WG_PORT:-51820}"
+TIF="${VERIFY_TUNNEL_IFACE:-wg0}"; WGPORT="${VERIFY_WG_PORT:-51820}"
+# The tunnel prefix (the first three parts of the tunnel network, with the dot): given by the playbook, or read from the tunnel's own configuration
+# when the script is run by hand. With no tunnel it matches no address, so no listener is taken for a tunnel one.
+TPFX="${VERIFY_TUNNEL_PREFIX:-$(sed -n 's/^[[:space:]]*Address[[:space:]]*=[[:space:]]*\([0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\.\)[0-9].*/\1/p' "/etc/wireguard/$TIF.conf" 2>/dev/null | head -n 1)}"
+TPFX="${TPFX:-none.}"
 DOT="${VERIFY_DNS_DOT:-no}"; NETDATA="${VERIFY_EXPECT_NETDATA:-no}"; MON="${VERIFY_EXPECT_MONITORING:-no}"
 TUNNEL="${VERIFY_TUNNEL:-yes}"; AGENT_ON="${VERIFY_AGENT_ENABLED:-no}"; BASE="${VERIFY_BASE_PACKAGES:-yes}"
 SERVICES="${VERIFY_SERVICES:-}"; STATE="${VERIFY_STATE_DIR:-/var/lib/secure-vps}"; KEYFROM="${VERIFY_KEY_FROM:-}"
@@ -121,6 +125,9 @@ $s
 EOF
   [ "$s_exp" = public ] && EXPECTED="$EXPECTED $s_proto:$s_port"
 done
+# A provider that assigns the address by DHCP leaves the system's DHCP client listening on udp:68. That port is expected when, and only when, the
+# DHCP client itself holds it; anything else on udp:68 still fails the check.
+ss -H -lunp 'sport = :68' 2>/dev/null | grep -qE 'users:\(\("(systemd-network|dhclient|dhcpcd|NetworkManager)"' && EXPECTED="$EXPECTED udp:68"
 # shellcheck disable=SC2086  # VERIFY_EXTRA_LISTENERS and EXPECTED are space separated lists on purpose
 EXPECTED_PUBL=$(printf '%s\n' $EXPECTED ${VERIFY_EXTRA_LISTENERS:-} | sort -u | tr '\n' ' ' | sed 's/ $//')
 check "only expected public listeners" "$EXPECTED_PUBL" "$PUBL"

@@ -42,7 +42,8 @@ def run_preflight(**overrides):
     facts = {"os_family": "Debian", "service_mgr": "systemd", "all_ipv4_addresses": ["203.0.113.5"], "interfaces": ["eth0", "lo"]}
     facts.update(overrides.pop("ansible_facts", {}))
     context.update(secure_vps_tunnel_subnet="10.0.0.0/24", wireguard_bootstrap_peers=[dict(PEER)], ansible_facts=facts,
-                   preflight__sshd={"stat": {"exists": True}}, preflight__sshd_config={"stdout": "port 22\npermitrootlogin no\n"})
+                   preflight__sshd={"stat": {"exists": True}}, preflight__sshd_config={"stdout": "port 22\npermitrootlogin no\n"},
+                   preflight__wg_conf={"stat": {"exists": False, "path": "/etc/wireguard/wg0.conf"}}, preflight__wg_address={"stdout": ""})
     context.update(overrides)
     problems = []
 
@@ -78,6 +79,14 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(run_preflight(secure_vps_tunnel_subnet=OTHER_PRIVATE_NET, wireguard_bootstrap_peers=[dict(PEER, address=OTHER_PRIVATE_PEER)]), [])
         self.assertEqual(run_preflight(accounts_key_from="10.0.0.2,10.0.0.3"), [])
         self.assertEqual(run_preflight(secure_vps_wireguard_manage=False, secure_vps_tunnel_subnet="", wireguard_bootstrap_peers=[]), [])
+
+    def test_an_existing_tunnel_must_be_on_the_configured_network(self):
+        # A rerun with another network would move SSH and the firewall while the tunnel (never rewritten) keeps the old one: a lockout.
+        existing = {"stat": {"exists": True, "path": "/etc/wireguard/wg0.conf"}}
+        self.assertEqual(run_preflight(preflight__wg_conf=existing, preflight__wg_address={"stdout": "Address = 10.0.0.1/24"}), [])
+        self.assertRefused("existing tunnel", preflight__wg_conf=existing, preflight__wg_address={"stdout": "Address = " + OTHER_PRIVATE_NET.replace(".0/24", ".1/24")})
+        self.assertRefused("existing tunnel", secure_vps_tunnel_subnet=OTHER_PRIVATE_NET, wireguard_bootstrap_peers=[dict(PEER, address=OTHER_PRIVATE_PEER)],
+                           preflight__wg_conf=existing, preflight__wg_address={"stdout": "Address = 10.0.0.1/24"})
 
     def test_the_tunnel_network_must_be_a_private_slash_24_network_address(self):
         for bad in ("10.0.0.0/16", "10.0.0.5/24", *NOT_PRIVATE_NETS, "256.0.0.0/24", "not a network", ""):

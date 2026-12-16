@@ -11,6 +11,15 @@
 - name: Encrypted DNS, checked after a change and rolled back when names stop resolving
   when: dns_dot__resolved.status.ActiveState | default('') == 'active'
   block:
+    # A fresh Ubuntu image has no resolved.conf.d directory, and the copy below does not create it.
+    - name: Drop-in directory for the global resolver configuration
+      ansible.builtin.file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Encrypted resolvers (global)
       ansible.builtin.copy:
         src: 10-secure-vps-dot.conf
@@ -72,5 +81,6 @@
     - name: Stop, encrypted DNS is not working
       ansible.builtin.fail:
         msg: >-
-          Names did not resolve over encrypted DNS. A change made by this run was rolled back to the previous resolvers; on a host that was already
-          configured nothing was changed. Check that outbound TCP 853 is allowed (see the Recover DNS guide), then run again.
+          Encrypted DNS did not complete; the step that failed was "{{ ansible_failed_task.name | default('unknown') }}". A change made by this run was
+          rolled back to the previous resolvers; on a host that was already configured nothing was changed. If that step was the name lookup, check that
+          outbound TCP 853 is allowed (see the Recover DNS guide). Then run again.

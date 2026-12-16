@@ -24,7 +24,7 @@ argument_specs:
       secure_vps_tunnel_subnet:
         type: str
         required: true
-        description: CIDR of the private administrator network, for example 10.0.0.0/24.
+        description: CIDR of the private administrator network, for example 10.x.y.0/24 with your own x and y.
       secure_vps_wireguard_port:
         type: int
         default: 51820

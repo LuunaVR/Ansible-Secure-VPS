@@ -7,7 +7,7 @@ secure_vps_admin_user: admin
 secure_vps_ssh_group: ssh-users
 secure_vps_su_group: su-allowed
 accounts_admin_pubkey: "ssh-ed25519 AAAA... admin-key"     # required on a fresh host; public key lines only, never a private key
-accounts_key_from: "10.0.0.2"          # tunnel address the keys may be used from (adds from="..."); applied only after you confirm the access cutover; an empty string disables it
+accounts_key_from: "10.X.Y.2"          # your device's tunnel address the keys may be used from (adds from="..."); applied only after you confirm the access cutover; an empty string disables it
 # The dedicated automation (agent) account is off by default. Turn it on only if you want one.
 accounts_agent_enabled: false
 # accounts_agent_user: agent
@@ -17,12 +17,12 @@ accounts_agent_enabled: false
 # Private administrator network (WireGuard). Set secure_vps_wireguard_manage to false to keep key-only, rate-limited SSH on the internet instead.
 secure_vps_wireguard_manage: true
 secure_vps_tunnel_iface: wg0
-secure_vps_tunnel_subnet: 10.0.0.0/24   # a private /24 network address
+secure_vps_tunnel_subnet: 10.X.Y.0/24   # a private /24 network address: replace X and Y with your own uncommon numbers (the setup page picks them at random)
 secure_vps_wireguard_port: 51820
 wireguard_bootstrap_peers:             # needed only when the tunnel configuration does not exist yet
   - name: admin laptop
     public_key: "<public key generated on the laptop>"
-    address: 10.0.0.2/32
+    address: 10.X.Y.2/32
     psk_file: ~/secrets/laptop.psk     # optional; a path on the controller, the content is never logged
 
 # Network details of this host

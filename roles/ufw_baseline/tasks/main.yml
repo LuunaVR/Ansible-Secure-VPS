@@ -23,6 +23,8 @@
   ansible.builtin.apt:
     name: ufw
     state: present
+    lock_timeout: 600
+  register: ufw_baseline__installed
 
 - name: Current rules as commands
   ansible.builtin.command: ufw show added
@@ -66,7 +68,7 @@
     regexp: '^IPV6='
     line: IPV6=yes
   notify: Reload ufw
-  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the package is not installed yet, so the file does not exist
+  when: not (ansible_check_mode and ufw_baseline__installed is changed)  # a preview on a new server: ufw, and so this file, is not there yet
 
 - name: Build the list of baseline rules
   ansible.builtin.set_fact:

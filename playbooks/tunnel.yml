@@ -1,0 +1,28 @@
+---
+# The WireGuard tunnel on its own, run before the baseline: a device can connect and be tested before the baseline's access cutover starts its
+# 10-minute window. Nothing else changes: SSH, the accounts and the other firewall rules stay as they are. The baseline later finds the tunnel and
+# the firewall rule in place and keeps them (it never rewrites an existing tunnel configuration).
+# Run it with the collection installed (see examples/requirements.yml):
+#   ansible-playbook -i inventory.yml luunavr.secure_vps.tunnel -e @host_vars.yml
+- name: WireGuard tunnel first
+  hosts: all
+  become: true
+  tasks:
+    - name: The tunnel playbook needs WireGuard to be managed
+      ansible.builtin.assert:
+        that: secure_vps_wireguard_manage | default(true) | bool
+        fail_msg: secure_vps_wireguard_manage is off, so there is no tunnel to set up. Run the baseline directly. Nothing has been changed.
+        quiet: true
+
+    - name: Check the inputs
+      ansible.builtin.include_role:
+        name: luunavr.secure_vps.preflight
+
+    - name: Create the tunnel (first run only) and start it
+      ansible.builtin.include_role:
+        name: luunavr.secure_vps.wireguard_bootstrap
+
+    - name: Open the WireGuard port when the firewall is already on
+      ansible.builtin.include_role:
+        name: luunavr.secure_vps.ufw_baseline
+        tasks_from: wireguard_port

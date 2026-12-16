@@ -29,7 +29,7 @@ A host that already completed a cutover with this collection is recognised and t
 | `accounts_key_from` | str | `""` | Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction. |
 | `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
 | `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface. |
-| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
+| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.x.y.0/24 with your own x and y: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
 | `ssh_hardening_service` | str | `ssh` | Name of the SSH service unit (Ubuntu uses ssh, other distributions use sshd). |
 
 ## accounts
@@ -110,7 +110,7 @@ Adds the tunnel network and loopback to the fail2ban ignore list, and makes sure
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `secure_vps_tunnel_subnet` | str | required | CIDR of the private administrator network (WireGuard), for example 10.0.0.0/24. |
+| `secure_vps_tunnel_subnet` | str | required | CIDR of the private administrator network (WireGuard), for example 10.x.y.0/24 with your own x and y. |
 
 ## monitoring_agent
 
@@ -136,7 +136,7 @@ Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run 
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert. |
+| `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:5353". The DHCP client's "udp:68" needs no entry: it is expected when, and only when, the system's own DHCP client holds it. |
 | `monitoring_agent_components` | list (security, boot, digest, heartbeat, health, freeze) | `["security", "boot", "digest", "heartbeat", "health"]` | Which components run. freeze needs a QEMU/KVM guest agent and is off by default. |
 | `monitoring_agent_start_watchers` | bool | `true` | Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards. |
 | `monitoring_agent_webhooks_file` | path | `""` | Controller-side file with the notification webhook URLs, one NAME=URL line per channel (VPS_UPTIME, VPS_SYSTEM, VPS_SECURITY, VPS_DIGEST). Empty leaves an installed file alone. |
@@ -189,7 +189,7 @@ The firewall rule for the dashboard port is created by the ufw_baseline role (se
 | `monitoring_netdata_memory_high` | str | `300M` | systemd MemoryHigh for the Netdata service (reclaim pressure starts here). |
 | `monitoring_netdata_memory_max` | str | `512M` | systemd MemoryMax for the Netdata service (hard ceiling). On a server with 1 GB of RAM or less choose a lower value. |
 | `monitoring_netdata_go_d_modules` | list | `["wireguard", "ping", "systemdunits"]` | Go collector modules to run. Measured on a 1 GB server, each module costs only a few megabytes on top of the collector process's fixed cost, so trimming this list saves little; it mainly removes checks you do not need. |
-| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
+| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.x.y.0/24 with your own x and y: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
 | `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface (Netdata waits for it before it binds to the tunnel address). |
 | `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. Netdata then listens on loopback only. |
 | `secure_vps_tunnel_server_ip` | str | derived | The server's address inside the tunnel. Defaults to the .1 address of secure_vps_tunnel_subnet (a /24 is assumed). |
@@ -218,7 +218,7 @@ Failure messages name the variable and never print its value.
 | `accounts_key_from` | str | `""` | Restrict both SSH keys to this source address (adds from="..."), usually the administrator's tunnel address. Applied only after the access cutover has been confirmed (see the access_cutover role). Empty disables the restriction. |
 | `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
 | `secure_vps_tunnel_iface` | str | `wg0` | Name of the WireGuard tunnel interface. |
-| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
+| `secure_vps_tunnel_subnet` | str | `""` | CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.x.y.0/24 with your own x and y: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape. |
 | `secure_vps_wireguard_port` | int | `51820` | Public UDP port of the WireGuard server (1-65535, not 22). |
 | `wireguard_bootstrap_peers` | list | `[]` | Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device. |
 | &nbsp;&nbsp;`name` | str | required | Friendly name used in a comment. |
@@ -320,7 +320,7 @@ It changes nothing on the host apart from placing the script.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert. |
+| `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:5353". The DHCP client's "udp:68" needs no entry: it is expected when, and only when, the system's own DHCP client holds it. |
 | `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
 | `verify_baseline_expect_monitoring` | bool | `false` | Also verify the monitoring agent (units, secret file permissions). |
 | `verify_baseline_fail_on_failure` | bool | `true` | Fail the play when a check fails. Set to false only to collect a report on a host you are still setting up; a valid configuration, including declared public services, does not need it. |
@@ -359,7 +359,7 @@ Enables and starts the interface at boot.
 | `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
 | `wireguard_bootstrap_conf_dir` | path | `/etc/wireguard` | Directory of the WireGuard configuration files. |
 | `secure_vps_tunnel_iface` | str | `wg0` | Name of the tunnel interface. |
-| `secure_vps_tunnel_subnet` | str | required | CIDR of the private administrator network, for example 10.0.0.0/24. |
+| `secure_vps_tunnel_subnet` | str | required | CIDR of the private administrator network, for example 10.x.y.0/24 with your own x and y. |
 | `secure_vps_wireguard_port` | int | `51820` | UDP port the server listens on. |
 | `wireguard_bootstrap_server_address` | str | derived | Server address inside the tunnel with prefix length. Defaults to the .1 address of secure_vps_tunnel_subnet. |
 | `wireguard_bootstrap_peers` | list | `[]` | Peers. At least one is required to create a configuration. Public keys only; keys are generated on each device. |

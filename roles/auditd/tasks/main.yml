@@ -3,6 +3,8 @@
   ansible.builtin.apt:
     name: auditd
     state: present
+    lock_timeout: 600
+  register: auditd__installed
 
 - name: Extra watched paths are plain absolute paths (anything else could inject an audit rule)
   ansible.builtin.assert:
@@ -32,11 +34,11 @@
     - { key: num_logs, value: "{{ auditd_num_logs }}" }
     - { key: max_log_file_action, value: ROTATE }
   notify: Restart auditd
-  ignore_errors: "{{ ansible_check_mode }}"  # in check mode auditd is not installed yet, so its configuration file does not exist
+  when: not (ansible_check_mode and auditd__installed is changed)  # a preview on a new server: auditd, and so this file, is not there yet
 
 - name: Auditd enabled and running
   ansible.builtin.systemd_service:
     name: auditd
     enabled: true
     state: started
-  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the package or its units are not installed yet
+  when: not (ansible_check_mode and auditd__installed is changed)  # a preview on a new server: auditd, and so its unit, is not there yet

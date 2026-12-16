@@ -213,5 +213,35 @@ class ServiceAlternativeTests(unittest.TestCase):
         self.assertTrue(security.service_active("ufw", run=self.runner({"ufw"})))
 
 
+class ListenerTests(unittest.TestCase):
+    """A provider that assigns the address by DHCP leaves the DHCP client on udp:68. Before, that raised a critical alert on every such host."""
+
+    SS = "\n".join([
+        'tcp LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3))',
+        'udp UNCONN 0 0 0.0.0.0:51820 0.0.0.0:*',
+        'udp UNCONN 0 0 203.0.113.10%eth0:68 0.0.0.0:* users:(("systemd-network",pid=500,fd=20))',
+        'tcp LISTEN 0 4096 10.0.0.1:19999 0.0.0.0:* users:(("netdata",pid=7,fd=5))',
+        'tcp LISTEN 0 4096 127.0.0.1:8125 0.0.0.0:* users:(("netdata",pid=7,fd=6))',
+    ])
+
+    def listeners(self, text):
+        class Done:
+            stdout = text
+        return security.public_listeners("10.0.0.", run=lambda *a, **k: Done())
+
+    def test_the_dhcp_clients_own_socket_is_not_reported(self):
+        public, tunnel = self.listeners(self.SS)
+        self.assertEqual(public, {"tcp:22", "udp:51820"})
+        self.assertEqual(tunnel, {"tcp:19999"})
+
+    def test_another_program_on_udp_68_is_still_reported(self):
+        public, _ = self.listeners('udp UNCONN 0 0 0.0.0.0:68 0.0.0.0:* users:(("nc",pid=900,fd=3))')
+        self.assertEqual(public, {"udp:68"})
+
+    def test_the_dhcp_client_on_another_port_is_still_reported(self):
+        public, _ = self.listeners('udp UNCONN 0 0 0.0.0.0:5000 0.0.0.0:* users:(("systemd-network",pid=500,fd=21))')
+        self.assertEqual(public, {"udp:5000"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,13 @@
 ---
+# lock_timeout: a new server runs its own first-boot updates (unattended-upgrades) for several minutes and holds the package lock; the default wait is 60 s.
 - name: Core protection packages installed
   ansible.builtin.apt:
     name: "{{ base_packages_names }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
+    lock_timeout: 600
+  register: base_packages__installed
   when: base_packages_install | bool
 
 - name: Core protection services enabled and running
@@ -13,8 +16,9 @@
     enabled: true
     state: started
   loop: "{{ base_packages_names }}"
-  when: base_packages_install | bool
-  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the packages are not installed yet, so their units do not exist
+  when:
+    - base_packages_install | bool
+    - not (ansible_check_mode and base_packages__installed is changed)  # a preview on a new server: the packages, and so their units, are not there yet
 
 # A stock image can ship tools with the setuid bit that a server never needs (Ubuntu 26.04 ships ntfs-3g that way, which lets any user mount NTFS
 # disks with root rights). The tool stays installed and keeps working through sudo; only the setuid bit goes. dpkg-statoverride records the change,

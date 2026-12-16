@@ -41,7 +41,7 @@ argument_specs:
         type: str
         default: ""
         description: >-
-          CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24:
+          CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.x.y.0/24 with your own x and y:
           the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.
       secure_vps_tunnel_iface:
         type: str

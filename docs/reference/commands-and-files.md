@@ -51,7 +51,7 @@ Components you do not select are disabled and stopped by the monitoring playbook
 | `/usr/local/lib/vpsmon/` and `/usr/local/lib/vpsmon/vpsmon/` | `0755` | The monitoring Python modules. |
 | `/usr/local/lib/secure-vps/` | `0755` | The verification script. |
 | `/etc/agent-access/` | `0700` | Created by `agent-access off`; holds the agent's stashed key file and sudo rule. |
-| `/etc/systemd/resolved.conf.d/`, `/etc/systemd/network/10-netplan-<interface>.network.d/` | `0755` (the network one) | Encrypted DNS drop-ins (only with `secure_vps_dns_dot_enabled`). |
+| `/etc/systemd/resolved.conf.d/`, `/etc/systemd/network/10-netplan-<interface>.network.d/` | `0755` | Encrypted DNS drop-ins (only with `secure_vps_dns_dot_enabled`). |
 | `/etc/systemd/system/sysstat-collect.service.d/`, `.../sysstat-collect.timer.d/` | `0755` | sysstat drop-ins. |
 
 ## Files written by the roles
@@ -87,7 +87,7 @@ The roles also create the login group, the `su` group and the administrator acco
 
 | File | Mode | Role | Notes |
 |---|---|---|---|
-| `/etc/wireguard/<interface>.conf` | `0600` | `wireguard_bootstrap` | Created once on the first run. Contains the server private key and the peers. Never rewritten. |
+| `/etc/wireguard/<interface>.conf` | `0600` | `wireguard_bootstrap` | Created once, by the `tunnel` playbook or the first baseline run. Contains the server private key and the peers. Never rewritten. |
 | `/etc/wireguard/<interface>.pub` | `0600` | `wireguard_bootstrap` | The server's public key, for your devices (`sudo secure-vps-access status` shows it). Written when the configuration is created. |
 
 ### sysstat
@@ -135,7 +135,7 @@ UFW is set to deny incoming, allow outgoing, with IPv6 handling on. The baseline
 
 | Rule | Comment | When |
 |---|---|---|
-| `allow <wireguard port>/udp` | `secure-vps: wireguard` | with the tunnel |
+| `allow <wireguard port>/udp` | `secure-vps: wireguard` | with the tunnel (the `tunnel` playbook adds the same rule early when the firewall is already on) |
 | `allow in on <tunnel interface> to any port 22 proto tcp` | `secure-vps: ssh via tunnel` | with the tunnel |
 | `limit 22/tcp` | `secure-vps: ssh rate limited` | without the tunnel |
 | `allow 22/tcp` | `secure-vps: transitional ssh` | with the tunnel, while the access cutover is unconfirmed and SSH was reachable from the internet before; removed by `secure-vps-access confirm` |

@@ -3,6 +3,8 @@
   ansible.builtin.apt:
     name: wireguard-tools
     state: present
+    lock_timeout: 600
+  register: wireguard_bootstrap__installed
 
 - name: Configuration directory
   ansible.builtin.file:
@@ -94,5 +96,6 @@
     name: "wg-quick@{{ secure_vps_tunnel_iface }}"
     enabled: true
     state: started
-  when: wireguard_bootstrap_start_service | bool
-  ignore_errors: "{{ ansible_check_mode }}"  # in check mode the package or its units are not installed yet
+  when:
+    - wireguard_bootstrap_start_service | bool
+    - not (ansible_check_mode and wireguard_bootstrap__installed is changed)  # a preview on a new server: the tools, and so the unit, are not there yet
