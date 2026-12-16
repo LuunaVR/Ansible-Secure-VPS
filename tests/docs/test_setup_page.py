@@ -8,6 +8,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 JS = os.path.join(ROOT, "docs", "assets", "javascripts", "setup.js")
 RELEASE = os.path.join(ROOT, "docs", "assets", "javascripts", "setup-release.js")
 SCHEMA = os.path.join(ROOT, "schema", "secure_vps.schema.json")
+CSS = os.path.join(ROOT, "docs", "assets", "stylesheets", "extra.css")
 
 # A setting name starts with one of the collection's role prefixes.
 SETTING = re.compile(r"\b((?:secure_vps|accounts|monitoring_agent|monitoring_netdata|wireguard_bootstrap|verify_baseline|ssh_hardening|base_packages|auditd|sysstat_tuning|access_cutover)_[a-z0-9_]+)\b")
@@ -49,6 +50,41 @@ class SetupPageTests(unittest.TestCase):
         prefix = subnet.rsplit(".", 1)[0] + "."
         self.assertTrue(server.startswith(prefix) and server.endswith(".1"), "the server takes the .1 address of the network")
         self.assertTrue(device.startswith(prefix) and not device.endswith((".0", ".1", ".255")), "the device address is a host address of the network, not the server's")
+
+    def test_every_kind_of_text_box_the_page_makes_has_a_style(self):
+        # A box of a type that no rule styles is drawn by the browser: tiny, no border, a different colour (a masked box once was).
+        script, css = read(JS), read(CSS)
+        made = set(re.findall(r'"(text|password)"', " ".join(re.findall(r'h\("input",[^\n]*', script))))
+        self.assertTrue(made, "the page makes no boxes, so this check would pass for nothing")
+        unstyled = sorted(kind for kind in made if 'input[type="' + kind + '"]' not in css)
+        self.assertEqual(unstyled, [], f"text box types that extra.css does not style: {unstyled}")
+
+    def test_the_on_look_of_a_toggle_is_not_overridden_by_the_look_of_a_button(self):
+        # "On" must come after, and be as specific as, the rules that style the choice and addon buttons, or it never shows (it once did not).
+        css = read(CSS)
+        on = css.find('.wizard button[aria-pressed="true"]')
+        self.assertNotEqual(on, -1, "the rule for a button that is on is missing, or is a bare attribute selector that loses to the button rules")
+        self.assertNotIn('.wizard [aria-pressed="true"]', css)
+        for earlier in (".wizard .wiz-choice button", ".wizard .wiz-chips button", ".wizard .wiz-seg button"):
+            self.assertIn(earlier, css)
+            self.assertLess(css.find(earlier), on, f"{earlier} comes after the rule for a button that is on")
+
+    def test_every_optional_step_can_be_skipped_and_nothing_else_can(self):
+        script = read(JS)
+        addons = re.search(r"on: \{([^}]*)\}", script).group(1)
+        with_a_step = sorted(name for name in re.findall(r"(\w+):", addons) if re.search(r"BUILD\." + name + r" = function", script))
+        skippable = sorted(re.findall(r"(\w+): true", re.search(r"var OPTIONAL = \{([^}]*)\}", script).group(1)))
+        self.assertTrue(with_a_step)
+        self.assertEqual(skippable, with_a_step, "the steps that belong to an addon and the steps that can be skipped differ")
+        self.assertNotIn("Add later", script)
+        self.assertEqual(script.count("Skip This Addon"), 3, "the button and the two error messages that name it")
+
+    def test_the_links_are_hidden_on_screen_without_a_button_to_show_them(self):
+        script = read(JS)
+        self.assertIn("hide(", script)
+        self.assertNotIn("Show Links", script)
+        for secret in ("Ping Link", "label: c[1]"):
+            self.assertRegex(script, re.escape(secret) + r"[^\n]*secret: true", f"the box {secret!r} is not masked")
 
     def test_the_peer_fields_exist_in_the_schema(self):
         peer = json.loads(read(SCHEMA))["properties"]["wireguard_bootstrap_peers"]["items"]["properties"]
