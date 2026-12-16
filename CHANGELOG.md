@@ -2,6 +2,24 @@
 
 All notable changes are listed here, newest first. Sections: Added, Updated, Fixed, Removed.
 
+## 0.1.1
+
+### Added
+
+- An interactive setup page on the documentation site. It builds your variables file and the commands to run, entirely in the browser: nothing you type is sent anywhere or saved.
+
+### Updated
+
+- The README and the documentation front page were reworked, with a simpler overview diagram.
+- On the setup page, the Discord webhook links and the heartbeat link are hidden on screen until you choose Show Links (Copy always copies the real value), Netdata and Encrypted DNS start off, and the Verify step says what a good result looks like and how to see withheld details.
+
+### Fixed
+
+- The setup page did not write `secure_vps_tunnel_subnet`, so the first run stopped at the input checks on the WireGuard path.
+- The security watcher and the daily report could be misled by a user name sent to sshd: a name that looked like another log line could turn a refused login into an admin login, or make an outside attempt look like it came from the tunnel. Messages are now matched only from the start of the line, and the source is the last address on it.
+- User names and addresses from outside are shown as inline code in Discord, so they cannot appear as links or formatting, and are cut to 64 characters.
+- Failed and refused logins by names that are not your accounts now share one alert group, so a scan that tries many names sends one message with a Repeats count. Alert records older than a week are dropped and no more than 500 are kept.
+
 ## 0.1.0
 
 The first release.

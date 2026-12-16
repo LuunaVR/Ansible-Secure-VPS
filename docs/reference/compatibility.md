@@ -4,7 +4,7 @@ What this version of the collection supports and what has been tested.
 
 | Item | Status |
 |---|---|
-| Collection version | 0.1.0 |
+| Collection version | 0.1.1 |
 | Licence | [AGPL-3.0-only](https://github.com/LuunaVR/Ansible-Secure-VPS/blob/main/LICENSE) |
 | Tested operating system | Ubuntu 26.04 |
 | Tested ansible-core | 2.20.1 on a server, 2.20.12 in CI (2.20.7 or newer is recommended, 2.20.0 is the minimum) |
