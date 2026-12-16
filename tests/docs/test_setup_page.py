@@ -26,6 +26,30 @@ class SetupPageTests(unittest.TestCase):
         unknown = sorted(name for name in used if name not in properties)
         self.assertEqual(unknown, [], f"settings written by the setup page that are not in the schema: {unknown}")
 
+    def test_every_setting_a_role_requires_is_written_by_the_page(self):
+        # A setting that has no default and that a role requires must be in the file the page builds, or the first run stops at the input checks.
+        properties = json.loads(read(SCHEMA))["properties"]
+        required = sorted(name for name, spec in properties.items() if "x-required-by-roles" in spec)
+        self.assertTrue(required, "the schema lists no required setting, so this check would pass for nothing")
+        script = read(JS)
+        missing = [name for name in required if 'L.push("' + name + ":" not in script]
+        self.assertEqual(missing, [], f"settings a role requires that the setup page never writes: {missing}")
+
+    def test_the_tunnel_addresses_the_page_uses_lie_inside_the_network_it_writes(self):
+        script = read(JS)
+
+        def constant(name):
+            found = re.search(name + r'\s*=\s*"([^"]+)"', script)
+            self.assertTrue(found, f"{name} is not defined in the page script")
+            return found.group(1)
+
+        subnet, server, device = constant("TUNNEL_SUBNET"), constant("TUNNEL_SERVER"), constant("TUNNEL_DEVICE")
+        # the same rule the preflight role applies: a private /24 network address
+        self.assertRegex(subnet, r"^(10\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3})\.0/24$")
+        prefix = subnet.rsplit(".", 1)[0] + "."
+        self.assertTrue(server.startswith(prefix) and server.endswith(".1"), "the server takes the .1 address of the network")
+        self.assertTrue(device.startswith(prefix) and not device.endswith((".0", ".1", ".255")), "the device address is a host address of the network, not the server's")
+
     def test_the_peer_fields_exist_in_the_schema(self):
         peer = json.loads(read(SCHEMA))["properties"]["wireguard_bootstrap_peers"]["items"]["properties"]
         for field in ("name", "public_key", "address"):

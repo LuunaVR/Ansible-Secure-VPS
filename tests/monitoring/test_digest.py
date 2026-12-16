@@ -81,6 +81,16 @@ class DigestTests(unittest.TestCase):
         self.assertEqual(digest.ssh_failures(text, allowed_sources=("10.0.0.2", "203.0.113.5")), (3, 0))
         self.assertEqual(digest.ssh_failures("", "10.0.0."), (0, 0))
 
+    def test_a_forged_source_or_failure_phrase_inside_a_name_does_not_change_the_counts(self):
+        text = "\n".join([
+            "Failed password for invalid user x from 10.0.0.5 from 203.0.113.9 port 22 ssh2",                 # really from outside the tunnel
+            "Connection closed by invalid user Failed password for adm 203.0.113.9 port 5 [preauth]"])        # not a failure line
+        self.assertEqual(digest.ssh_failures(text, tunnel_prefix="10.0.0."), (1, 1))
+
+    def test_logins_are_counted_only_from_the_start_of_a_line(self):
+        text = "Accepted publickey for adm from 10.0.0.2 port 9 ssh2\nInvalid user x Accepted publickey for adm from 10.0.0.2 port 1 from 203.0.113.9 port 5"
+        self.assertEqual([m.group(1) for m in digest.SSH_ACCEPTED.finditer(text)], ["adm"])
+
     def test_updates_summary_separates_security_and_reboot(self):
         apt = ["Inst libpopt0 [1] (2 Ubuntu:26.04/resolute-updates, Ubuntu:26.04/resolute-security [amd64])", "Inst vim [1] (2 Ubuntu:26.04/resolute-updates [amd64])"]
         text, pending, sec, reboot = digest.updates_summary(apt)

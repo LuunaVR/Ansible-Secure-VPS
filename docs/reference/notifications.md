@@ -107,7 +107,9 @@ It flags only meaningful findings: high CPU steal, memory above 85 percent, swap
 
 Two mechanisms keep the channels quiet.
 
-**Event cooldowns.** A one-off event has a key and a cooldown. Repeats inside the cooldown are not sent; they are counted. The next message that goes out shows a **Repeats** field ("N suppressed"). Typical cooldowns: admin login 30 minutes, agent session 6 hours, failed login and refused login 10 minutes per account, `sudo` and `su` failures and bans 5 minutes, changes to one area 5 minutes, long freeze 30 minutes.
+**Event cooldowns.** A one-off event has a key and a cooldown. Repeats inside the cooldown are not sent; they are counted. The next message that goes out shows a **Repeats** field ("N suppressed"). Typical cooldowns: admin login 30 minutes, agent session 6 hours, failed login and refused login 10 minutes for each of your own accounts and 10 minutes for all other names together (so a scan that tries many names makes one message, with a **Repeats** count), `sudo` and `su` failures and bans 5 minutes, changes to one area 5 minutes, long freeze 30 minutes. The records of old cooldowns are dropped after a week, and the file never holds more than 500.
+
+**Names and addresses from outside.** A user name is chosen by whoever connects. The watcher only trusts the start of an SSH log line to say what happened, takes the source from the end of it, and shows every user name and address from outside as inline code (cut to 64 characters), so a name cannot pass as a link or formatting in your channel.
 
 **Stateful problems.** Conditions that stay true (a service down, an unexpected listener, a stuck freeze, a Netdata alarm) are tracked in `/var/lib/vpsmon/state.json`:
 

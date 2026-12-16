@@ -10,6 +10,7 @@
   var WORKDIR = "/opt/secure-vps";
   var SECRETS = WORKDIR + "/secrets";
   var PLAYBOOK = "ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.";
+  var TUNNEL_SUBNET = "10.0.0.0/24";
   var TUNNEL_SERVER = "10.0.0.1";
   var TUNNEL_DEVICE = "10.0.0.2";
 
@@ -34,13 +35,14 @@
     key: "",
     peer: "",
     os: /Win/.test(ua) ? "Windows" : (/Mac/.test(ua) ? "macOS" : "Linux"),
-    on: { discord: true, heartbeat: true, netdata: true, dns: true, devacct: false },
+    on: { discord: true, heartbeat: true, netdata: false, dns: false, devacct: false },
     hook: { uptime: "", system: "", security: "", digest: "" },
     hb: "",
     iface: "eth0",
     devUser: "agent",
     devKey: "",
     devSudo: false,
+    show: false,
     open: {}
   };
 
@@ -100,10 +102,22 @@
     else fallback();
   }
 
-  function code(text) {
+  /* `shown` is what the page displays when it differs from what Copy puts on the clipboard (a secret link, hidden on screen). */
+  function code(text, shown) {
     var btn = h("button", { type: "button", cls: "wiz-copy", text: "Copy", "aria-label": "Copy to clipboard" });
     btn.addEventListener("click", function () { copyText(text, btn); });
-    return h("div", { cls: "wiz-code" }, [h("pre", {}, [h("code", { text: text })]), btn]);
+    return h("div", { cls: "wiz-code" }, [h("pre", {}, [h("code", { text: shown == null ? text : shown })]), btn]);
+  }
+
+  /* A secret link with its last part replaced by dots. */
+  function hide(url) {
+    return url.replace(/[^\/]*$/, "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022");
+  }
+
+  function showToggle() {
+    return h("div", { cls: "wiz-chips" }, [
+      h("button", { type: "button", "aria-pressed": S.show ? "true" : "false", title: "The links stay hidden on screen unless you show them. Copy always copies the real link.", text: "Show Links", onclick: function () { S.show = !S.show; render(false); } })
+    ]);
   }
 
   function disclosure(key, summary, build) {
@@ -126,7 +140,7 @@
   /* A text box with a live check. check(value) returns [ok, message] or null; set(value) stores it. */
   function field(o) {
     var id = "wiz-f" + (++uid);
-    var input = h("input", { id: id, type: "text", placeholder: o.ph || "", autocomplete: "off", autocapitalize: "off", spellcheck: "false", cls: o.mono === false ? "" : "wiz-mono" });
+    var input = h("input", { id: id, type: o.secret && !S.show ? "password" : "text", "data-lpignore": o.secret ? "true" : false, "data-1p-ignore": o.secret ? "true" : false, placeholder: o.ph || "", autocomplete: "off", autocapitalize: "off", spellcheck: "false", cls: o.mono === false ? "" : "wiz-mono" });
     input.value = o.value || "";
     var msg = h("p", { cls: "wiz-msg", "aria-live": "polite" });
     function show() {
@@ -188,6 +202,7 @@
     L.push("secure_vps_wireguard_manage: " + S.wg);
     if (S.wg) {
       L.push("accounts_key_from: \"" + TUNNEL_DEVICE + "\"");
+      L.push("secure_vps_tunnel_subnet: " + TUNNEL_SUBNET);
       L.push("wireguard_bootstrap_peers:");
       L.push("  - name: my device");
       L.push("    public_key: \"" + (S.peer || "<your device key>") + "\"");
@@ -296,6 +311,7 @@
 
   BUILD.discord = function (b) {
     b.appendChild(line(["In Discord, make four channels. In each, open Channel settings, Integrations, Webhooks and copy the link. ", ["How to make a webhook", "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks"]]));
+    b.appendChild(showToggle());
     var out = h("div", { cls: "wiz-out" });
     function refresh() {
       out.textContent = "";
@@ -303,11 +319,13 @@
       out.appendChild(label("On the server, as root"));
       out.appendChild(code("install -d -m 0700 " + SECRETS + "\ninstall -m 0600 /dev/null " + SECRETS + "/webhooks.env\nnano " + SECRETS + "/webhooks.env"));
       out.appendChild(label("Paste this into the file", "Never put the links on a command line. The audit log records them."));
-      out.appendChild(code(CHANNELS.map(function (c) { return "VPS_" + c[0].toUpperCase() + "=" + S.hook[c[0]]; }).join("\n")));
+      function lines(f) { return CHANNELS.map(function (c) { return "VPS_" + c[0].toUpperCase() + "=" + f(S.hook[c[0]]); }).join("\n"); }
+      out.appendChild(code(lines(function (u) { return u; }), S.show ? null : lines(hide)));
+      if (!S.show) out.appendChild(h("p", { cls: "wiz-msg", text: "Copy pastes the real links. They stay hidden here." }));
     }
     CHANNELS.forEach(function (c) {
       b.appendChild(field({
-        label: c[1], tip: c[2], value: S.hook[c[0]], ph: "https://discord.com/api/webhooks/...", onchange: refresh,
+        label: c[1], tip: c[2], secret: true, value: S.hook[c[0]], ph: "https://discord.com/api/webhooks/...", onchange: refresh,
         set: function (v) { S.hook[c[0]] = v; },
         check: function (v) { return HOOK_RE.test(v) ? [true, "Looks right"] : [false, "Not a Discord webhook link"]; }
       }));
@@ -322,6 +340,7 @@
 
   BUILD.heartbeat = function (b) {
     b.appendChild(line(["Make a check at ", ["Healthchecks.io", "https://healthchecks.io/"], ". Period 2 minutes, grace 3 minutes." + (S.on.discord ? " Connect it to your Uptime channel." : "")]));
+    b.appendChild(showToggle());
     var out = h("div", { cls: "wiz-out" });
     function refresh() {
       out.textContent = "";
@@ -329,10 +348,11 @@
       out.appendChild(label("On the server, as root"));
       out.appendChild(code("install -d -m 0700 " + SECRETS + "\ninstall -m 0600 /dev/null " + SECRETS + "/heartbeat.url\nnano " + SECRETS + "/heartbeat.url"));
       out.appendChild(label("Paste this into the file"));
-      out.appendChild(code(S.hb));
+      out.appendChild(code(S.hb, S.show ? null : hide(S.hb)));
+      if (!S.show) out.appendChild(h("p", { cls: "wiz-msg", text: "Copy pastes the real link. It stays hidden here." }));
     }
     b.appendChild(field({
-      label: "Ping Link", tip: "Must start with https://", value: S.hb, ph: "https://hc-ping.com/...", onchange: refresh,
+      label: "Ping Link", tip: "Must start with https://", secret: true, value: S.hb, ph: "https://hc-ping.com/...", onchange: refresh,
       set: function (v) { S.hb = v; },
       check: function (v) { return HTTPS_RE.test(v) ? [true, "Looks right"] : [false, "Must start with https://"]; }
     }));
@@ -410,6 +430,8 @@
   };
 
   BUILD.verify = function (b) {
+    b.appendChild(label("On the server, as root", "Skip this if you are still in the root shell from the Run step."));
+    b.appendChild(code("sudo -i\ncd " + WORKDIR + "\nexport ANSIBLE_COLLECTIONS_PATH=\"$PWD/collections\""));
     b.appendChild(label("Install the monitoring"));
     b.appendChild(code(PLAYBOOK + "monitoring -e @host_vars.yml"));
     if (S.on.discord) {
@@ -418,10 +440,13 @@
     }
     b.appendChild(label("Verify", "Changes nothing"));
     b.appendChild(code(PLAYBOOK + "verify -e @host_vars.yml"));
+    b.appendChild(h("p", { cls: "wiz-line", text: "Done when the last line says 0 failed." }));
     if (S.on.netdata && S.wg) b.appendChild(line(["Netdata, with the tunnel on: http://" + TUNNEL_SERVER + ":19999"]));
     b.appendChild(trouble("verify", function () {
       return [
         line(["A check failed? ", ["What each check means", "../reference/verification-checks/"]]),
+        h("p", { cls: "wiz-line", text: "It says details withheld? That is on purpose. To see them, run this on the server, as root:" }),
+        code((S.wg ? "" : "VERIFY_TUNNEL=no ") + "bash /usr/local/lib/secure-vps/verify-baseline.sh"),
         line(["An unexpected public listener on udp:68? ", ["Your provider uses DHCP", "../getting-started/prerequisites/#if-your-provider-assigns-the-address-by-dhcp"]])
       ];
     }));

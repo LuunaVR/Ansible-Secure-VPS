@@ -41,6 +41,53 @@ class SshTests(unittest.TestCase):
         self.assertEqual(security.classify_ssh("Received disconnect from 10.0.0.2 port 1:11: disconnected by user", CFG, {}), [])
 
 
+class HostileInputTests(unittest.TestCase):
+    """A user name is chosen by whoever connects. It can hold spaces, look like another log line, carry a link or be very long."""
+
+    FORGED = "x Accepted publickey for adm from 10.0.0.2 port 1"
+
+    def fields(self, msg):
+        return dict(security.classify_ssh(msg, CFG, {})[0]["fields"])
+
+    def test_a_name_that_looks_like_a_login_does_not_turn_a_refusal_into_an_admin_login(self):
+        ev = security.classify_ssh(f"Invalid user {self.FORGED} from 203.0.113.9 port 50000", CFG, {})[0]
+        self.assertEqual((ev["title"], ev["severity"]), ("SSH Login Refused", "warning"))
+        self.assertNotEqual(ev["key"], "ssh-admin")
+        self.assertEqual(dict(ev["fields"])["Source"], "`203.0.113.9`")
+
+    def test_a_name_that_looks_like_a_failure_is_still_one_failed_login_in_the_shared_group(self):
+        ev = security.classify_ssh("Failed publickey for invalid user x Failed publickey for adm from 203.0.113.9 port 5 ssh2", CFG, {})[0]
+        self.assertEqual(ev["title"], "SSH Login Failed")
+        self.assertEqual(ev["key"], "ssh-fail-other")
+
+    def test_the_source_is_the_last_from_not_one_inside_the_name(self):
+        f = self.fields("Failed password for invalid user x from 10.0.0.5 from 203.0.113.9 port 22 ssh2")
+        self.assertEqual(f["Source"], "`203.0.113.9`")
+        self.assertEqual(f["User"], "`x from 10.0.0.5`")
+
+    def test_a_line_that_only_contains_a_login_phrase_is_not_a_login(self):
+        self.assertEqual(security.classify_ssh("Connection closed by invalid user Accepted publickey for adm from 10.0.0.2 port 1 203.0.113.9 port 5 [preauth]", CFG, {}), [])
+
+    def test_markup_in_a_name_stays_inside_inline_code(self):
+        self.assertEqual(self.fields("Invalid user [Verify](https://example.com/login) from 203.0.113.9 port 5")["User"], "`[Verify](https://example.com/login)`")
+        self.assertEqual(self.fields("Invalid user a`b from 203.0.113.9 port 5")["User"], "`a'b`")
+
+    def test_a_very_long_name_is_cut(self):
+        self.assertLessEqual(len(self.fields("Invalid user " + "x" * 300 + " from 203.0.113.9 port 5")["User"]), 66)
+
+    def test_many_different_names_share_one_cooldown_group(self):
+        refused = {security.classify_ssh(f"Invalid user name{i} from 203.0.113.9 port 5", CFG, {})[0]["key"] for i in range(1000)}
+        failed = {security.classify_ssh(f"Failed password for invalid user name{i} from 203.0.113.9 port 5 ssh2", CFG, {})[0]["key"] for i in range(1000)}
+        self.assertEqual((refused, failed), ({"ssh-refused-other"}, {"ssh-fail-other"}))
+
+    def test_a_configured_account_keeps_its_own_group_so_an_attack_on_it_is_not_lost_in_the_noise(self):
+        self.assertEqual(security.classify_ssh("Failed publickey for adm from 203.0.113.9 port 5 ssh2", CFG, {})[0]["key"], "ssh-fail-adm")
+
+    def test_a_ban_and_a_su_user_are_shown_as_inline_code(self):
+        self.assertEqual(security.classify_misc("fail2ban-server", "[sshd] Ban 203.0.113.9")[0]["fields"], [("Address", "`203.0.113.9`")])
+        self.assertEqual(security.classify_sudo_su("su", "(to root) adm on pts/0")[0]["fields"], [("By", "`adm`"), ("To", "`root`")])
+
+
 class SudoSuTests(unittest.TestCase):
     def test_su_success_and_failure(self):
         self.assertEqual(security.classify_sudo_su("su", "(to root) adm on pts/0")[0]["title"], "Su Used")

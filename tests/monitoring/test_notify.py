@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "roles", "monitoring_agent", "files"))
 from vpsmon import notify  # noqa: E402
@@ -59,6 +60,30 @@ class NotifyTests(unittest.TestCase):
     def test_discord_timestamp_markup(self):
         self.assertEqual(notify.when(1800000000.9), "<t:1800000000:R>")
         self.assertEqual(notify.when(1800000000, "f"), "<t:1800000000:f>")
+
+    def test_text_somebody_else_chose_is_shown_as_inline_code_without_links_or_control_characters(self):
+        self.assertEqual(notify.plain("[Verify](https://example.com/login)"), "`[Verify](https://example.com/login)`")
+        self.assertEqual(notify.plain("a`b\nc"), "`a'b c`")
+        self.assertEqual(notify.plain(""), "`-`")
+        long = notify.plain("x" * 500)
+        self.assertLessEqual(len(long), 66)
+        self.assertTrue(long.endswith("…`"))
+
+    def test_the_cooldown_records_cannot_grow_without_limit(self):
+        with mock.patch.object(notify, "EVENT_MAX", 20):  # a small cap keeps the test fast: the logic is the same
+            for i in range(70):
+                self.clock.t += 1
+                self.assertTrue(notify.notify("security", "info", "t", key=f"k{i}", cooldown=60, state=self.state, hooks=self.hooks))
+        events = self.state.update(lambda data: dict(data["events"]))
+        self.assertLessEqual(len(events), 21)
+        self.assertIn("k69", events)      # the newest is kept
+        self.assertNotIn("k0", events)    # the oldest went first
+
+    def test_cooldown_records_older_than_a_week_are_forgotten(self):
+        old, recent = self.clock.t - 8 * 86400, self.clock.t - 3600
+        self.state.update(lambda data: data.setdefault("events", {}).update({"old": {"last": old, "suppressed": 0}, "recent": {"last": recent, "suppressed": 0}}))
+        notify.notify("security", "info", "t", key="new", cooldown=60, state=self.state, hooks=self.hooks)
+        self.assertEqual(sorted(self.state.update(lambda data: dict(data["events"]))), ["new", "recent"])
 
     def test_an_unconfigured_channel_is_quiet_records_nothing_and_does_not_crash(self):
         # Discord is optional and can be set up later: a missing file or channel must not raise, must not repeat a warning on every event and must not mark

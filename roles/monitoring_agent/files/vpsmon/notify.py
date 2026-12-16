@@ -87,6 +87,15 @@ def _clip(text, limit):
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def plain(text, limit=64):
+    """Text that somebody else chose (a user name sent to sshd, an address) made safe to show in Discord: control characters become spaces, it is cut to
+    `limit` characters and shown as inline code, where Discord makes no link, mention or formatting out of it."""
+    text = "".join(ch if ch.isprintable() else " " for ch in str(text)).replace("`", "'").strip()
+    if len(text) > limit:
+        text = text[: limit - 1] + "…"
+    return f"`{text or '-'}`"
+
+
 def build_embed(severity, title, description="", fields=None, ts=None, footer=None):
     """Build one Discord embed. `fields` is a list of (name, value) or (name, value, inline)."""
     if severity not in COLORS:
@@ -143,6 +152,19 @@ def post(url, payload, retries=3, timeout=10):
 POST = post  # replaced in tests
 
 
+EVENT_KEEP = 7 * 86400  # a cooldown record older than this can no longer suppress anything (the longest cooldown is six hours)
+EVENT_MAX = 500         # hard cap, so a key that follows outside input can never grow the state file without limit
+
+
+def prune_events(events, current):
+    """Forget old cooldown records, and the oldest ones beyond EVENT_MAX."""
+    for key in [k for k, e in events.items() if current - e.get("last", 0) > EVENT_KEEP]:
+        del events[key]
+    if len(events) > EVENT_MAX:
+        for key in sorted(events, key=lambda k: events[k].get("last", 0))[: len(events) - EVENT_MAX]:
+            del events[key]
+
+
 class State:
     """Small JSON state file with an exclusive lock, shared by all monitors."""
 
@@ -186,7 +208,9 @@ def notify(channel, severity, title, description="", fields=None, key=None, cool
     state = state or State()
     if key and cooldown:
         def check(data):
-            entry = data.setdefault("events", {}).get(key)
+            events = data.setdefault("events", {})
+            prune_events(events, now())
+            entry = events.get(key)
             if entry and now() - entry["last"] < cooldown:
                 entry["suppressed"] = entry.get("suppressed", 0) + 1
                 return None

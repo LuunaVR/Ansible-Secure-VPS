@@ -132,19 +132,22 @@ def fmt_gb(bytes_):
     return f"{bytes_ / 1024 ** 3:.1f}"
 
 
-SSH_FAIL = re.compile(r"(Failed (?:publickey|password) for|Invalid user|User \S+ from \S+ not allowed because)")
+# Anchored at the start of the line, and the source is the LAST " from <address>": a user name is chosen by whoever connects and can hold spaces and text that
+# looks like another log line, which must neither add to the counts nor make an outside attempt look like it came from inside the tunnel.
+SSH_FAIL = re.compile(r"(Failed (?:publickey|password) for|Invalid user|User .+ from \S+ not allowed because)")
 SSH_SRC = re.compile(r"\bfrom (\S+)")
+SSH_ACCEPTED = re.compile(r"^Accepted publickey for (\S+) from", re.M)
 
 
 def ssh_failures(journal_text, tunnel_prefix="", allowed_sources=()):
     """Count failed or refused SSH attempts and how many came from outside the admin tunnel: (total, outside)."""
     total = outside = 0
     for line in journal_text.splitlines():
-        if not SSH_FAIL.search(line):
+        if not SSH_FAIL.match(line):
             continue
         total += 1
-        m = SSH_SRC.search(line)
-        src = m.group(1) if m else ""
+        found = SSH_SRC.findall(line)
+        src = found[-1] if found else ""
         inside = src in allowed_sources or (bool(tunnel_prefix) and src.startswith(tunnel_prefix))
         if not inside:
             outside += 1
@@ -286,7 +289,7 @@ def build():
         flags.append("Active alarms: " + ", ".join(f"{n} ({s})" for n, s in alarms[:5]))
     j = run(["journalctl", "-u", "ssh.service", "--since", "-24h", "-o", "cat", "--no-pager"])
     admins = set(cfg["admin_users"])
-    users = [mm.group(1) for mm in re.finditer(r"Accepted publickey for (\S+) from", j)]
+    users = [mm.group(1) for mm in SSH_ACCEPTED.finditer(j)]
     admin_n, agent_n = sum(1 for u in users if u in admins), sum(1 for u in users if u not in admins)
     bad, outside_all = ssh_failures(j, cfg.get("tunnel_prefix", ""), cfg.get("allowed_sources", []))
     inside = bad - outside_all

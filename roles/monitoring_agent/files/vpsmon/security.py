@@ -29,10 +29,13 @@ KEY_LABELS = {
 NOISE_PREFIXES = ("/root/.ansible/", "/tmp/", "/var/tmp/", "/run/", "/proc/", "/dev/")
 MAX_FILES = 6
 IGNORED_EXE = {"/usr/sbin/auditctl", "/usr/sbin/augenrules", "/usr/sbin/auditd"}
+# Every pattern is anchored at the start of the message (used with .match). A user name is chosen by whoever connects: it can hold spaces and look like another
+# log line ("x Accepted publickey for admin from ..."), so text inside a message must never decide what kind of message it is. Where a name can hold spaces,
+# the greedy group takes everything up to the LAST " from <address>", which is the part sshd wrote itself.
 SSH_OK = re.compile(r"Accepted (\S+) for (\S+) from (\S+) port \d+")
-SSH_BAD_KEY = re.compile(r"Failed (publickey|password) for (?:invalid user )?(\S+) from (\S+)")
-SSH_BAD_USER = re.compile(r"(?:Invalid user (\S+) from (\S+)|User (\S+) from (\S+) not allowed)")
-SSH_PREAUTH = re.compile(r"(Connection closed by authenticating user|Disconnected from authenticating user|maximum authentication attempts exceeded) (\S+) (\S+)")
+SSH_BAD_KEY = re.compile(r"Failed (publickey|password) for (?:invalid user )?(.+) from (\S+)")
+SSH_BAD_USER = re.compile(r"(?:Invalid user (.+) from (\S+)|User (.+) from (\S+) not allowed)")
+SSH_PREAUTH = re.compile(r"(?:error: )?(Connection closed by authenticating user|Disconnected from authenticating user|maximum authentication attempts exceeded) (\S+) (\S+)")
 SU_OK = re.compile(r"\(to (\S+)\) (\S+) on")
 AUTH_FAIL = re.compile(r"authentication failure|incorrect password|FAILED SU|NOT in sudoers|not in the sudoers|command not allowed", re.I)
 BAN = re.compile(r"\bBan (\S+)")
@@ -59,35 +62,42 @@ def event(channel, severity, title, desc="", fields=None, key=None, cooldown=0):
     return {"channel": channel, "severity": severity, "title": title, "desc": desc, "fields": fields or [], "key": key, "cooldown": cooldown}
 
 
+def bucket(user, cfg):
+    """The cooldown group of a failed login: one per configured account, and ONE shared by every other name, so an attacker who tries many different names
+    cannot make many messages or many state entries."""
+    return user if user in cfg["admin_users"] or user in cfg["agent_users"] else "other"
+
+
 def classify_ssh(msg, cfg, window):
-    """Return a list of events for one sshd log line. `window` is a dict used to count pre-auth failures."""
-    m = SSH_OK.search(msg)
+    """Return a list of events for one sshd log line. `window` is a dict used to count pre-auth failures. Names and addresses are shown as inline code."""
+    shown = notify.plain
+    m = SSH_OK.match(msg)
     if m:
         method, user, ip = m.groups()
         known_user = user in cfg["admin_users"] or user in cfg["agent_users"]
         known_src = not cfg["allowed_sources"] or ip in cfg["allowed_sources"]
         if not known_user or not known_src:
-            return [event("security", "critical", "Unexpected SSH Login", f"{user} logged in with {method}.", [("User", user), ("Source", ip)])]
+            return [event("security", "critical", "Unexpected SSH Login", f"{shown(user)} logged in with {shown(method)}.", [("User", shown(user)), ("Source", shown(ip))])]
         if user in cfg["admin_users"]:
-            return [event("security", "info", "Admin Login", "", [("User", user)], "ssh-admin", 1800)]
-        return [event("security", "info", "Agent Session", "", [("User", user)], "ssh-agent", 21600)]
-    m = SSH_BAD_KEY.search(msg)
+            return [event("security", "info", "Admin Login", "", [("User", shown(user))], "ssh-admin", 1800)]
+        return [event("security", "info", "Agent Session", "", [("User", shown(user))], "ssh-agent", 21600)]
+    m = SSH_BAD_KEY.match(msg)
     if m:
         method, user, ip = m.groups()
-        return [event("security", "warning", "SSH Login Failed", "", [("User", user), ("Method", method), ("Source", ip)], f"ssh-fail-{user}", 600)]
-    m = SSH_BAD_USER.search(msg)
+        return [event("security", "warning", "SSH Login Failed", "", [("User", shown(user)), ("Method", method), ("Source", shown(ip))], f"ssh-fail-{bucket(user, cfg)}", 600)]
+    m = SSH_BAD_USER.match(msg)
     if m:
         user = m.group(1) or m.group(3)
         ip = m.group(2) or m.group(4)
-        return [event("security", "warning", "SSH Login Refused", "", [("User", user), ("Source", ip)], f"ssh-refused-{user}", 600)]
-    m = SSH_PREAUTH.search(msg)
+        return [event("security", "warning", "SSH Login Refused", "", [("User", shown(user)), ("Source", shown(ip))], f"ssh-refused-{bucket(user, cfg)}", 600)]
+    m = SSH_PREAUTH.match(msg)
     if m:
         t = time.time()
         window["pre"] = [x for x in window.get("pre", []) if t - x < 600] + [t]
         if len(window["pre"]) >= 3:
             n = len(window["pre"])
             window["pre"] = []
-            return [event("security", "warning", "Repeated Aborted Connections", f"{n} in 10 minutes.", [("User", m.group(2)), ("Source", m.group(3))], "ssh-preauth", 1800)]
+            return [event("security", "warning", "Repeated Aborted Connections", f"{n} in 10 minutes.", [("User", shown(m.group(2))), ("Source", shown(m.group(3)))], "ssh-preauth", 1800)]
     return []
 
 
@@ -97,7 +107,7 @@ def classify_sudo_su(ident, msg):
     if ident.startswith("su"):
         m = SU_OK.search(msg)
         if m:
-            return [event("security", "info", "Su Used", "", [("By", m.group(2)), ("To", m.group(1))], "su-ok", 300)]
+            return [event("security", "info", "Su Used", "", [("By", notify.plain(m.group(2))), ("To", notify.plain(m.group(1)))], "su-ok", 300)]
     return []
 
 
@@ -110,7 +120,7 @@ def classify_misc(ident, msg):
     if ident.startswith("fail2ban"):
         m = BAN.search(msg)
         if m:
-            return [event("security", "critical", "Address Banned", "", [("Address", m.group(1))], "f2b-ban", 300)]
+            return [event("security", "critical", "Address Banned", "", [("Address", notify.plain(m.group(1)))], "f2b-ban", 300)]
     return []
 
 
