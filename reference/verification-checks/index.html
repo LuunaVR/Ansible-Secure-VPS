@@ -2950,7 +2950,7 @@
 <tbody>
 <tr>
 <td>only expected public listeners</td>
-<td>The only sockets that are neither loopback, link-local nor on the tunnel network are <code>tcp:22</code>, the WireGuard UDP port (with the tunnel), your declared public services, <code>secure_vps_extra_public_listeners</code>, <code>udp:68</code> when the system's own DHCP client holds it, and the UDP sockets of a program in <code>secure_vps_expected_udp_programs</code> while it runs as that entry's account</td>
+<td>No socket that is neither loopback, link-local nor on the tunnel network listens except <code>tcp:22</code>, the WireGuard UDP port (with the tunnel), your declared public services, <code>secure_vps_extra_public_listeners</code>, <code>udp:68</code> when the system's own DHCP client holds it, and the UDP sockets of a program in <code>secure_vps_expected_udp_programs</code> while it runs as that entry's account. <code>tcp:22</code> and the WireGuard port must be listening; a declared public service that is stopped is not a failure</td>
 </tr>
 </tbody>
 </table>
