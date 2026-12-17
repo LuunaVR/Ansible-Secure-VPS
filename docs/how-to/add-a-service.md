@@ -87,7 +87,7 @@ A UDP socket is then expected on any port when every process that holds it is th
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml
 ```
 
-The verification knows your declared services, because it reads the same `secure_vps_services` list (pass the same variables file). A `public` service is expected: its firewall rule and its listener are not reported. A `tunnel-only` service must stay on the tunnel interface, and a rule on the tunnel for a port nothing declares is reported as stale. Anything else that allows access from anywhere is reported as unexpected public exposure, which is the point of the check.
+The verification knows your declared services, because it reads the same `secure_vps_services` list (pass the same variables file). A `public` service is expected: its firewall rule and its listener are not reported, and it may also be stopped without failing the check. A `tunnel-only` service must stay on the tunnel interface, and a rule on the tunnel for a port nothing declares is reported as stale. Anything else that allows access from anywhere is reported as unexpected public exposure, which is the point of the check.
 
 Do not turn the failure off to get a green result: `-e verify_baseline_fail_on_failure=false` only collects a report, and a valid configuration does not need it. If a check fails for a service you declared, the declaration (port, protocol or exposure) does not match what the host really does; fix that.
 

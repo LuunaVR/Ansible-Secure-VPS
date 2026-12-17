@@ -78,7 +78,7 @@ Read from `sshd -T`, so they reflect what sshd really enforces, not just what a 
 
 | Check | Passes when |
 |---|---|
-| only expected public listeners | The only sockets that are neither loopback, link-local nor on the tunnel network are `tcp:22`, the WireGuard UDP port (with the tunnel), your declared public services, `secure_vps_extra_public_listeners`, `udp:68` when the system's own DHCP client holds it, and the UDP sockets of a program in `secure_vps_expected_udp_programs` while it runs as that entry's account |
+| only expected public listeners | No socket that is neither loopback, link-local nor on the tunnel network listens except `tcp:22`, the WireGuard UDP port (with the tunnel), your declared public services, `secure_vps_extra_public_listeners`, `udp:68` when the system's own DHCP client holds it, and the UDP sockets of a program in `secure_vps_expected_udp_programs` while it runs as that entry's account. `tcp:22` and the WireGuard port must be listening; a declared public service that is stopped is not a failure |
 
 ## WireGuard (only with the tunnel)
 

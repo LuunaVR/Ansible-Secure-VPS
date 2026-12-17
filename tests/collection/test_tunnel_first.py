@@ -126,10 +126,10 @@ class PreviewOnANewServerTests(unittest.TestCase):
 @unittest.skipUnless(BASH, "bash is not available")
 class DhcpListenerTests(unittest.TestCase):
     def expected(self, sockets):
-        """Run the verifier's own udp:68 line against a fake `ss` that lists these sockets, and return the expected listeners it leaves."""
+        """Run the verifier's own udp:68 line against a fake `ss` that lists these sockets, and return the allowed listeners it leaves."""
         script = read_text(os.path.join(ROOT, "roles", "verify_baseline", "files", "verify-baseline.sh"))
         line = next(l for l in script.splitlines() if l.startswith("ss -H -lunp 'sport = :68'"))
-        program = 'ss() { printf "%s\\n" "$FAKE"; }\nEXPECTED=" tcp:22"\n' + line + '\nprintf "%s" "$EXPECTED"'
+        program = 'ss() { printf "%s\\n" "$FAKE"; }\nALLOWED=" tcp:22"\n' + line + '\nprintf "%s" "$ALLOWED"'
         done = subprocess.run([BASH, "-c", program], env=dict(os.environ, FAKE=sockets), capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.split()

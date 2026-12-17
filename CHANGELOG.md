@@ -8,6 +8,10 @@ All notable changes are listed here, newest first. Sections: Added, Updated, Fix
 
 - `secure_vps_expected_udp_programs`: programs that open UDP sockets on ports they choose themselves, such as a game server whose Steam library opens random ones at every start. Their UDP sockets are expected by the security watcher and the verification while the program runs as the named account, instead of raising an Unexpected Public Listener alert at every start. The firewall is not changed.
 
+### Updated
+
+- The verification's public listener check fails only for a listener that is not allowed, or when SSH or the WireGuard port is not listening. A declared public service that is stopped, such as a game server between sessions, no longer fails it.
+
 ## 0.1.2
 
 ### Added

@@ -78,20 +78,52 @@ class VerifierTests(unittest.TestCase):
         'tcp LISTEN 0 128 0.0.0.0:8080 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=8)) uid:990 ino:10 sk:10',
     ])
 
-    def public_listeners(self, programs):
-        """The listener block of the real script, run with a fake ss (the fixture above) and a fake id (game is 990, other is 991, root is 0)."""
-        fakes = ("ss() { cat <<'SSEOF'\n" + self.SS + "\nSSEOF\n}\n"
-                 'id() { case "$2" in game) echo 990 ;; other) echo 991 ;; root) echo 0 ;; *) return 1 ;; esac; }\n')
-        script = fakes + f'TPFX="10.0.0."; VERIFY_UDP_PROGRAMS="{programs}"\n' + between("UDP_OWNERS=", 'EXPECTED=" tcp:22"') + '\nprintf "%s" "$PUBL"'
-        return self.run_bash(script).split()
+    GAME = "\n".join([
+        'tcp LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3)) ino:1 sk:1',
+        'udp UNCONN 0 0 0.0.0.0:51820 0.0.0.0:* ino:2 sk:2',
+        'udp UNCONN 0 0 [::]:2456 [::]:* users:(("gameserver.x86_",pid=4,fd=4)) uid:990 ino:3 sk:3',
+        'udp UNCONN 0 0 0.0.0.0:2457 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=5)) uid:990 ino:4 sk:4',
+        'udp UNCONN 0 0 0.0.0.0:40887 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=6)) uid:990 ino:5 sk:5',
+    ])
+
+    def listener_check(self, programs="", services="", ss=None, extra=""):
+        """The whole listener section of the real script, with a fake ss (the fixture) and a fake id (game is 990, other is 991, root is 0).
+        Returns (the public listeners it found, its PASS or FAIL line)."""
+        fakes = ("ss() { cat <<'SSEOF'\n" + (self.SS if ss is None else ss) + "\nSSEOF\n}\n"
+                 'id() { case "$2" in game) echo 990 ;; other) echo 991 ;; root) echo 0 ;; *) return 1 ;; esac; }\n'
+                 'ok() { echo "PASS $1"; }\nbad() { echo "FAIL $1 ($2)"; }\n')
+        script = (fakes + f'TPFX="10.0.0."; TUNNEL=yes; WGPORT=51820; SERVICES="{services}"; VERIFY_UDP_PROGRAMS="{programs}"; VERIFY_EXTRA_LISTENERS="{extra}"\n'
+                  + between('echo "== Listeners"', 'echo "== WireGuard"') + '\necho "PUBL $PUBL"')
+        lines = self.run_bash(script).splitlines()
+        found = next(line for line in lines if line.startswith("PUBL")).split()[1:]
+        result = next(line for line in lines if line.startswith(("PASS", "FAIL")))
+        return found, result
 
     def test_a_declared_programs_own_udp_sockets_are_expected_and_nothing_else(self):
         everything = ["tcp:22", "tcp:8080", "udp:40000", "udp:40001", "udp:40002", "udp:41234", "udp:51820", "udp:52345"]
-        self.assertEqual(self.public_listeners(""), everything)
+        self.assertEqual(self.listener_check()[0], everything)
         # Only the game account's sockets of the declared name, held by it alone; TCP, another account, root and a shared socket stay reported.
-        self.assertEqual(self.public_listeners("gameserver.x86_64:game steamcmd:game"), ["tcp:22", "tcp:8080", "udp:40000", "udp:40001", "udp:40002", "udp:51820"])
-        self.assertEqual(self.public_listeners("steamcmd:other"), [item for item in everything if item != "udp:40000"])
-        self.assertEqual(self.public_listeners("steamcmd:root gameserver.x86_64:nobody"), everything)
+        found, result = self.listener_check("gameserver.x86_64:game steamcmd:game")
+        self.assertEqual(found, ["tcp:22", "tcp:8080", "udp:40000", "udp:40001", "udp:40002", "udp:51820"])
+        self.assertTrue(result.startswith("FAIL") and "tcp:8080 udp:40000 udp:40001 udp:40002;" in result, result)
+        self.assertEqual(self.listener_check("steamcmd:other")[0], [item for item in everything if item != "udp:40000"])
+        self.assertEqual(self.listener_check("steamcmd:root gameserver.x86_64:nobody")[0], everything)
+
+    def test_a_program_holding_its_declared_ports_and_a_random_one_passes(self):
+        # The case found on a real host: the declared ports were hidden by the program rule and then counted as missing.
+        found, result = self.listener_check("gameserver.x86_64:game", "udp:2456:public udp:2457:public", ss=self.GAME)
+        self.assertEqual(found, ["tcp:22", "udp:2456", "udp:2457", "udp:51820"])
+        self.assertEqual(result, "PASS only expected public listeners")
+
+    def test_a_declared_public_service_that_is_stopped_does_not_fail(self):
+        stopped = "\n".join(self.GAME.splitlines()[:2])
+        self.assertEqual(self.listener_check("gameserver.x86_64:game", "udp:2456:public udp:2457:public", ss=stopped)[1], "PASS only expected public listeners")
+
+    def test_an_undeclared_public_listener_or_a_missing_ssh_still_fails(self):
+        self.assertIn("not allowed: udp:2456 udp:2457 udp:40887;", self.listener_check(ss=self.GAME)[1])
+        no_ssh = "\n".join(self.GAME.splitlines()[1:])
+        self.assertIn("not listening: tcp:22)", self.listener_check("gameserver.x86_64:game", "udp:2456:public udp:2457:public", ss=no_ssh)[1])
+        self.assertEqual(self.listener_check(ss=self.GAME, extra="udp:2456 udp:2457 udp:40887")[1], "PASS only expected public listeners")
 
     def test_every_branch_of_the_script_that_depends_on_a_feature_has_a_skip_message(self):
         text = read_text(SCRIPT)

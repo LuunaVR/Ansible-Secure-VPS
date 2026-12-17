@@ -117,16 +117,34 @@ else
 fi
 
 echo "== Listeners"
-# Some programs open UDP sockets on random ports for their own traffic (a game server's Steam library does this at every start). A UDP socket is expected
-# when every process that holds it is a declared program AND the socket belongs to that program's account: ss shows the process name cut to 15
-# characters and the socket's uid (left out for root, so root is never matched). A missing account matches nothing. The firewall checks are not changed.
+# What may listen on a public address (anything that is not loopback, link-local or on the tunnel network). SSH and, with the tunnel, the WireGuard
+# port belong to the baseline and must be listening. Declared public services, VERIFY_EXTRA_LISTENERS and the DHCP client's udp:68 may listen: a
+# declared service that is stopped is not a failure here (the watcher and the service checks are what report a stopped service).
+REQUIRED=" tcp:22"
+[ "$TUNNEL" = "yes" ] && REQUIRED="$REQUIRED udp:$WGPORT"
+ALLOWED="$REQUIRED"
+for s in $SERVICES; do
+  IFS=: read -r s_proto s_port s_exp <<EOF
+$s
+EOF
+  [ "$s_exp" = public ] && ALLOWED="$ALLOWED $s_proto:$s_port"
+done
+# A provider that assigns the address by DHCP leaves the system's DHCP client listening on udp:68. That port is allowed when, and only when, the
+# DHCP client itself holds it; anything else on udp:68 still fails the check.
+ss -H -lunp 'sport = :68' 2>/dev/null | grep -qE 'users:\(\("(systemd-network|dhclient|dhcpcd|NetworkManager)"' && ALLOWED="$ALLOWED udp:68"
+# shellcheck disable=SC2086  # VERIFY_EXTRA_LISTENERS and ALLOWED are space separated lists on purpose
+ALLOWED=" $(printf '%s\n' $ALLOWED ${VERIFY_EXTRA_LISTENERS:-} | sort -u | tr '\n' ' ')"
+# Some programs open UDP sockets on random ports for their own traffic (a game server's Steam library does this at every start). Such a socket is
+# allowed when every process that holds it is a declared program AND the socket belongs to that program's account: ss shows the process name cut to
+# 15 characters and the socket's uid (left out for root, so root is never matched). A missing account matches nothing. A socket on a port that is
+# already allowed is kept, so a program's own declared ports still count as listening. The firewall checks are not changed.
 UDP_OWNERS=""
 for e in ${VERIFY_UDP_PROGRAMS:-}; do
   e_uid=$(id -u "${e#*:}" 2>/dev/null) || continue
   [ "$e_uid" -gt 0 ] 2>/dev/null || continue
   UDP_OWNERS="$UDP_OWNERS $(printf '%.15s' "${e%%:*}"):$e_uid"
 done
-PUBL=$(ss -H -ltunpe | awk -v tp="$TPFX" -v owners="$UDP_OWNERS " '
+PUBL=$(ss -H -ltunpe | awk -v tp="$TPFX" -v owners="$UDP_OWNERS " -v allowed="$ALLOWED" '
   function expected_udp(line,   rest, uid, n, name) {
     if (owners == " ") return 0
     uid = 0
@@ -141,22 +159,13 @@ PUBL=$(ss -H -ltunpe | awk -v tp="$TPFX" -v owners="$UDP_OWNERS " '
   }
   { addr = $5; sub(/:[0-9]+$/, "", addr); gsub(/[\[\]]/, "", addr); port = $5; sub(/.*:/, "", port)
     if (addr ~ /^127\./ || addr == "::1" || addr ~ /^fe80/ || addr ~ ("^" tp)) next
-    if ($1 == "udp" && expected_udp($0)) next
+    if ($1 == "udp" && index(allowed, " udp:" port " ") == 0 && expected_udp($0)) next
     print $1 ":" port }' | sort -u | tr '\n' ' ' | sed 's/ $//')
-EXPECTED=" tcp:22"
-[ "$TUNNEL" = "yes" ] && EXPECTED="$EXPECTED udp:$WGPORT"
-for s in $SERVICES; do
-  IFS=: read -r s_proto s_port s_exp <<EOF
-$s
-EOF
-  [ "$s_exp" = public ] && EXPECTED="$EXPECTED $s_proto:$s_port"
-done
-# A provider that assigns the address by DHCP leaves the system's DHCP client listening on udp:68. That port is expected when, and only when, the
-# DHCP client itself holds it; anything else on udp:68 still fails the check.
-ss -H -lunp 'sport = :68' 2>/dev/null | grep -qE 'users:\(\("(systemd-network|dhclient|dhcpcd|NetworkManager)"' && EXPECTED="$EXPECTED udp:68"
-# shellcheck disable=SC2086  # VERIFY_EXTRA_LISTENERS and EXPECTED are space separated lists on purpose
-EXPECTED_PUBL=$(printf '%s\n' $EXPECTED ${VERIFY_EXTRA_LISTENERS:-} | sort -u | tr '\n' ' ' | sed 's/ $//')
-check "only expected public listeners" "$EXPECTED_PUBL" "$PUBL"
+UNEXPECTED=""; MISSING=""
+for l in $PUBL; do case "$ALLOWED" in *" $l "*) ;; *) UNEXPECTED="$UNEXPECTED $l" ;; esac; done
+for l in $REQUIRED; do case " $PUBL " in *" $l "*) ;; *) MISSING="$MISSING $l" ;; esac; done
+if [ -z "$UNEXPECTED$MISSING" ]; then ok "only expected public listeners"
+else bad "only expected public listeners" "not allowed:${UNEXPECTED:- none}; not listening:${MISSING:- none}"; fi
 
 echo "== WireGuard"
 if [ "$TUNNEL" = "yes" ]; then
