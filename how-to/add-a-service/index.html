@@ -980,6 +980,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3. What the security watcher expects">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#programs-that-open-their-own-udp-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Programs that open their own UDP ports
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2459,6 +2476,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3. What the security watcher expects">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#programs-that-open-their-own-udp-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Programs that open their own UDP ports
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2599,6 +2633,13 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 <div class="highlight"><pre><span></span><code><span class="nt">monitoring_agent_watched_services</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">auditd</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">fail2ban</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ufw</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ssh.socket</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">myapp.service</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>A stopped watched service raises a critical <strong>Security Service Down</strong> message.</p>
+<h3 id="programs-that-open-their-own-udp-ports">Programs that open their own UDP ports<a class="headerlink" href="#programs-that-open-their-own-udp-ports" title="Permanent link">&para;</a></h3>
+<p>Some programs open UDP sockets on ports they pick themselves, for their own outgoing traffic. A game server built on the Steam library does this at every start, on new random ports each time. Nothing has to reach those ports, so they stay closed in the firewall, but the watcher and the verification would report each one as an unexpected public listener.</p>
+<p>Declare the program and the account it runs as:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">secure_vps_expected_udp_programs</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">program</span><span class="p">:</span><span class="w"> </span><span class="nv">gameserver.x86_64</span><span class="p p-Indicator">,</span><span class="nt"> user</span><span class="p">:</span><span class="w"> </span><span class="nv">game</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<p>A UDP socket is then expected on any port when every process that holds it is that program and the socket belongs to that account. The same name under another account, a socket owned by root, a TCP socket and a socket shared with another program are still reported. <code>ss</code> shows process names cut to 15 characters, so only the first 15 are compared. The program's fixed ports still go in <code>secure_vps_services</code>, which is what opens the firewall for them. Run the monitoring playbook after a change, as for services.</p>
 <h2 id="4-verify">4. Verify<a class="headerlink" href="#4-verify" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
