@@ -2694,7 +2694,7 @@ python3<span class="w"> </span>tools/generate_reference.py<span class="w"> </spa
 <td>Other distributions, other providers' images, remote-controller mode</td>
 </tr>
 <tr>
-<td>Changes since that run (see the changelog's Unreleased section)</td>
+<td>The 0.1.2 changes (see the changelog)</td>
 <td>The same kind of freshly reinstalled server (Ubuntu 26.04.1, a provider that assigns the address by DHCP and ships ufw switched on), run as the setup page describes: the install commands, the <code>tunnel</code> playbook with a second machine connecting through it using the page's device lines, a preview with no errors, the apply, the confirmation through the tunnel, repeat runs settling at no changes, the monitoring playbook with Netdata and encrypted DNS, <code>verify</code> with 60 passed and 0 failed without any listener setting, the watcher leaving out the DHCP client's port, a rerun with another tunnel network stopping before any change, and <code>verify</code> after a reboot. The run found an unquoted condition in the new firewall step, fixed before the release</td>
 <td>The package lock wait (the server's own updates had already finished), the provider firewall step, and the verification script reading the tunnel network by itself when it is run by hand</td>
 </tr>
