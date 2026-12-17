@@ -670,10 +670,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#1-preview-with-check-mode" class="md-nav__link">
+  <a href="#1-bring-up-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        1. Preview with check mode
+        1. Bring up the tunnel
       </span>
     </span>
   </a>
@@ -681,10 +681,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-apply" class="md-nav__link">
+  <a href="#2-preview-with-check-mode" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        2. Apply
+        2. Preview with check mode
       </span>
     </span>
   </a>
@@ -692,10 +692,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-the-administrator-password" class="md-nav__link">
+  <a href="#3-apply" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        3. The administrator password
+        3. Apply
       </span>
     </span>
   </a>
@@ -703,10 +703,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-prove-the-tunnel-and-confirm" class="md-nav__link">
+  <a href="#4-the-administrator-password" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        4. Prove the tunnel and confirm
+        4. The administrator password
       </span>
     </span>
   </a>
@@ -714,10 +714,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-run-it-again-to-prove-idempotence" class="md-nav__link">
+  <a href="#5-confirm" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        5. Run it again to prove idempotence
+        5. Confirm
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-run-it-again-to-prove-idempotence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Run it again to prove idempotence
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-add-your-providers-firewall" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Add your provider's firewall
       </span>
     </span>
   </a>
@@ -2473,10 +2495,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#1-preview-with-check-mode" class="md-nav__link">
+  <a href="#1-bring-up-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        1. Preview with check mode
+        1. Bring up the tunnel
       </span>
     </span>
   </a>
@@ -2484,10 +2506,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-apply" class="md-nav__link">
+  <a href="#2-preview-with-check-mode" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        2. Apply
+        2. Preview with check mode
       </span>
     </span>
   </a>
@@ -2495,10 +2517,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-the-administrator-password" class="md-nav__link">
+  <a href="#3-apply" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        3. The administrator password
+        3. Apply
       </span>
     </span>
   </a>
@@ -2506,10 +2528,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-prove-the-tunnel-and-confirm" class="md-nav__link">
+  <a href="#4-the-administrator-password" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        4. Prove the tunnel and confirm
+        4. The administrator password
       </span>
     </span>
   </a>
@@ -2517,10 +2539,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-run-it-again-to-prove-idempotence" class="md-nav__link">
+  <a href="#5-confirm" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        5. Run it again to prove idempotence
+        5. Confirm
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-run-it-again-to-prove-idempotence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Run it again to prove idempotence
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-add-your-providers-firewall" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Add your provider's firewall
       </span>
     </span>
   </a>
@@ -2571,7 +2615,7 @@
 <li><strong>Your administrator key is checked first.</strong> The run stops before changing anything if the administrator's public key is missing or invalid, because the SSH hardening makes sshd read keys only from the root-owned key files.</li>
 <li><strong>A changed SSH hardening reverts by itself.</strong> If the run changed the SSH configuration and you do not confirm within the confirmation window (10 minutes by default), the previous SSH configuration is restored automatically. Only the SSH configuration is restored: the firewall is never touched, so a rollback cannot reopen public SSH.</li>
 </ol>
-<p>You finish the cutover yourself in step 4, from a <strong>new</strong> SSH session through the tunnel, with <code>sudo secure-vps-access confirm</code>.</p>
+<p>You bring up the tunnel first, in step 1, so you know your device connects before anything else changes. You finish the cutover yourself in step 5, from a <strong>new</strong> SSH session through the tunnel, with <code>sudo secure-vps-access confirm</code>.</p>
 <div class="diagram">
 <p><a class="diagram-light" href="../../assets/diagrams/staged-cutover-light.png"><img alt="On your server, a baseline run adds a temporary SSH rule, hardens SSH and starts a rollback timer. If the confirmation window expires, the previous SSH configuration is restored. From your admin laptop you open a new session and confirm access, which removes the temporary rule and cancels the rollback." src="../../assets/diagrams/staged-cutover-light.png" width="542" /></a>
 <a aria-hidden="true" class="diagram-dark" href="../../assets/diagrams/staged-cutover-dark.png" tabindex="-1"><img alt="" src="../../assets/diagrams/staged-cutover-dark.png" width="542" /></a></p>
@@ -2592,36 +2636,43 @@
 <li>[ ] Your <code>host_vars.yml</code> contains your administrator <strong>public key</strong> (required), your tunnel peer(s) and the settings from <a href="../configure/">Configure</a>.</li>
 <li>[ ] If your provider has a network firewall, UDP 51820 (the WireGuard port) is allowed there.</li>
 </ul>
-<h2 id="1-preview-with-check-mode">1. Preview with check mode<a class="headerlink" href="#1-preview-with-check-mode" title="Permanent link">&para;</a></h2>
-<p>Run as root from your working directory, with the collection path exported (see <a href="../install-the-collection/">Install the collection</a>):</p>
+<h2 id="1-bring-up-the-tunnel">1. Bring up the tunnel<a class="headerlink" href="#1-bring-up-the-tunnel" title="Permanent link">&para;</a></h2>
+<p>The tunnel comes first, on its own, so you prove that your device connects before the baseline changes how you log in. It checks your inputs like the baseline does, then changes nothing but the tunnel: SSH, the accounts and the other firewall rules stay as they are. Run as root from your working directory, with the collection path exported (see <a href="../install-the-collection/">Install the collection</a>):</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
-ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
+ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.tunnel<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
+<p>It creates <code>/etc/wireguard/wg0.conf</code> with a new server key (only if the file does not exist yet), starts the tunnel and, if a firewall is already on, opens the WireGuard port with the same rule the baseline adds. Show the server's public key:</p>
+<div class="highlight"><pre><span></span><code>cat<span class="w"> </span>/etc/wireguard/wg0.pub
+</code></pre></div>
+<p>Put it and the server's public address into the tunnel on your device and activate it (see <a href="../../how-to/connect-through-the-tunnel/">Connect through the tunnel</a> for the client configuration). Then, on your device, check that the server answers through the tunnel:</p>
+<div class="highlight"><pre><span></span><code>ping<span class="w"> </span><span class="m">10</span>.0.0.1
+</code></pre></div>
+<p>Go on only when it answers. If it does not, nothing else on the server has changed yet, so take your time with <a href="../../how-to/connect-through-the-tunnel/">Connect through the tunnel</a>.</p>
+<h2 id="2-preview-with-check-mode">2. Preview with check mode<a class="headerlink" href="#2-preview-with-check-mode" title="Permanent link">&para;</a></h2>
+<p>In the same root session:</p>
+<div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
 </code></pre></div>
 <p>Use <code>--check</code> without <code>--diff</code>: rendered files can contain values from your environment, and diff output would print them.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Check mode is a preview, not proof. On a brand-new host a few tasks need a package that a preview does not install (for example <code>auditd</code>); they show a red <code>fatal</code> line followed by <code>...ignoring</code>, which is expected. What counts in the preview is <code>failed=0</code> in the <code>PLAY RECAP</code>; after that, the changed results of a real run and the verification.</p>
+<p>Check mode is a preview, not proof. On a brand-new host a few tasks need a package that a preview does not install (for example <code>auditd</code>); they are shown as skipped. What counts in the preview is <code>failed=0</code> in the <code>PLAY RECAP</code>; after that, the changed results of a real run and the verification.</p>
 </div>
-<h2 id="2-apply">2. Apply<a class="headerlink" href="#2-apply" title="Permanent link">&para;</a></h2>
+<h2 id="3-apply">3. Apply<a class="headerlink" href="#3-apply" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Apply starts the confirmation window</p>
+<p>A run that changes the SSH configuration starts a 10-minute window. Keep this root session open and go straight on to step 5 when the run ends.</p>
+</div>
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
 <p>The first thing the run does is check your inputs and the host (the <code>preflight</code> role), and it stops with a plain message, without changing anything, if something is wrong: an unsupported system, an sshd that does not listen on port 22, an invalid account name, a tunnel network that is not a private <code>/24</code>, a malformed peer, a missing administrator key. Fix the variable and run again; every task is safe to repeat.</p>
 <p>When it ends, look at the <code>PLAY RECAP</code>: <code>failed=0</code> and <code>unreachable=0</code> is what you want. The last message tells you the cutover is still pending, which is expected at this point.</p>
 <p>If you run as a normal user rather than root, add <code>--ask-become-pass</code>; the playbooks use sudo.</p>
-<h2 id="3-the-administrator-password">3. The administrator password<a class="headerlink" href="#3-the-administrator-password" title="Permanent link">&para;</a></h2>
-<p>There is nothing to do now. The administrator account is created without a password, and <code>sudo</code> asks for one, so <code>sudo secure-vps-access confirm</code> asks you to choose it in the next step, in your own terminal session on the server. Until the cutover is confirmed, a narrow sudo rule lets the administrator run only <code>secure-vps-access confirm</code> and <code>secure-vps-access status</code> without a password; <code>confirm</code> removes that rule. Nothing has to be prepared on your device, and no root session has to stay open.</p>
+<h2 id="4-the-administrator-password">4. The administrator password<a class="headerlink" href="#4-the-administrator-password" title="Permanent link">&para;</a></h2>
+<p>There is nothing to do now. The administrator account is created without a password, and <code>sudo</code> asks for one, so <code>sudo secure-vps-access confirm</code> asks you to choose it in the next step, in your own terminal session on the server. Until the cutover is confirmed, a narrow sudo rule lets the administrator run only <code>secure-vps-access confirm</code> and <code>secure-vps-access status</code> without a password; <code>confirm</code> removes that rule. Nothing has to be prepared for it.</p>
 <p>The password is used for <code>sudo</code> and for the console, not for SSH (password login over SSH is off). Choose a long passphrase.</p>
-<h2 id="4-prove-the-tunnel-and-confirm">4. Prove the tunnel and confirm<a class="headerlink" href="#4-prove-the-tunnel-and-confirm" title="Permanent link">&para;</a></h2>
-<p>Do this from your own device, in a <strong>new</strong> terminal, while your first SSH session is still open:</p>
-<ol>
-<li>Put the server's public key (shown by <code>sudo secure-vps-access status</code> on the server, which the administrator can run without a password until the cutover is confirmed) and its endpoint into the WireGuard tunnel on your device and activate it. See <a href="../../how-to/connect-through-the-tunnel/">Connect through the tunnel</a> for the client configuration.</li>
-<li>Check that a handshake happened:</li>
-</ol>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>wg<span class="w"> </span>show
-</code></pre></div>
-<p>On the server, your peer should show a recent <code>latest handshake</code>.
-3. Connect through the tunnel, check that sudo works, and confirm:</p>
+<h2 id="5-confirm">5. Confirm<a class="headerlink" href="#5-confirm" title="Permanent link">&para;</a></h2>
+<p>Your tunnel works since step 1. From your own device, in a <strong>new</strong> terminal, while your root session is still open, connect through the tunnel and confirm:</p>
 <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>admin@10.0.0.1
 sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
 </code></pre></div>
@@ -2635,14 +2686,17 @@ sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
 <p><code>sudo secure-vps-access status</code> shows where things stand at any time.</p>
 <div class="admonition danger">
 <p class="admonition-title">If you cannot confirm</p>
-<p>Do not close your first SSH session and do not delete firewall rules by hand. Use <a href="../../how-to/connect-through-the-tunnel/">Connect through the tunnel</a> to troubleshoot. If you give up, <code>sudo secure-vps-access rollback</code> (or the console) restores the previous SSH configuration at once; otherwise it happens by itself when the window ends. See <a href="../../how-to/recover-from-a-lockout/">Recover from a lockout</a>.</p>
+<p>Do not close your root session and do not delete firewall rules by hand. Run <code>secure-vps-access rollback</code> in that session (or use the console): it restores the previous SSH configuration at once. Do not wait for the window to end; the automatic rollback is a safety net, not the way back. Then fix the cause with <a href="../../how-to/connect-through-the-tunnel/">Connect through the tunnel</a> and run the baseline again. See <a href="../../how-to/recover-from-a-lockout/">Recover from a lockout</a>.</p>
 </div>
-<h2 id="5-run-it-again-to-prove-idempotence">5. Run it again to prove idempotence<a class="headerlink" href="#5-run-it-again-to-prove-idempotence" title="Permanent link">&para;</a></h2>
+<h2 id="6-run-it-again-to-prove-idempotence">6. Run it again to prove idempotence<a class="headerlink" href="#6-run-it-again-to-prove-idempotence" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
-<p>The second run must report <code>changed=0</code>, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.</p>
+<p>The first run after the confirmation records the confirmed SSH configuration as the rollback point for later changes, so it reports one or two changes. Run it once more: that run must report <code>changed=0</code>, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.</p>
 <p>The firewall keeps every rule it added marked with a <code>secure-vps:</code> comment, and removes only such rules, and only when they are no longer wanted. Rules you added yourself, for example a <code>ufw allow 22/tcp</code> you made earlier, are never removed. If one of them still allows SSH from anywhere, the run reports how many such rules exist and the verification flags them; delete them yourself with <code>ufw status numbered</code> and <code>ufw delete</code>, highest number first.</p>
 <p>Finally, confirm that port 22 from the public side is closed (from a machine outside the tunnel, a connection attempt should time out) and that your tunnel connection still works.</p>
+<h2 id="7-add-your-providers-firewall">7. Add your provider's firewall<a class="headerlink" href="#7-add-your-providers-firewall" title="Permanent link">&para;</a></h2>
+<p>If your provider offers a network firewall, add it now, as the outer layer (see <a href="../../concepts/security-layers/">Security layers</a>). It comes after the confirmation, because until then you still needed public SSH. In the provider's panel, make a firewall with one inbound rule, UDP 51820 (the WireGuard port) from anywhere, or TCP 22 if you run without the tunnel, plus any public port of your own services. Leave outbound open and attach it to this server only.</p>
+<p>Then check that the tunnel still answers (<code>ping 10.0.0.1</code> from your device). If it does not, detach the firewall in the panel, check the rule and attach it again. The reboot in <a href="../verify-and-reboot/">Verify and reboot</a> proves that the server comes back up through it.</p>
 <h2 id="what-changed-on-the-host">What changed on the host<a class="headerlink" href="#what-changed-on-the-host" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2777,6 +2831,8 @@ sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

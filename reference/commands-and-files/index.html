@@ -2876,7 +2876,7 @@
 </tr>
 <tr>
 <td><code>/etc/systemd/resolved.conf.d/</code>, <code>/etc/systemd/network/10-netplan-&lt;interface&gt;.network.d/</code></td>
-<td><code>0755</code> (the network one)</td>
+<td><code>0755</code></td>
 <td>Encrypted DNS drop-ins (only with <code>secure_vps_dns_dot_enabled</code>).</td>
 </tr>
 <tr>
@@ -3019,7 +3019,7 @@
 <td><code>/etc/wireguard/&lt;interface&gt;.conf</code></td>
 <td><code>0600</code></td>
 <td><code>wireguard_bootstrap</code></td>
-<td>Created once on the first run. Contains the server private key and the peers. Never rewritten.</td>
+<td>Created once, by the <code>tunnel</code> playbook or the first baseline run. Contains the server private key and the peers. Never rewritten.</td>
 </tr>
 <tr>
 <td><code>/etc/wireguard/&lt;interface&gt;.pub</code></td>
@@ -3186,7 +3186,7 @@
 <tr>
 <td><code>allow &lt;wireguard port&gt;/udp</code></td>
 <td><code>secure-vps: wireguard</code></td>
-<td>with the tunnel</td>
+<td>with the tunnel (the <code>tunnel</code> playbook adds the same rule early when the firewall is already on)</td>
 </tr>
 <tr>
 <td><code>allow in on &lt;tunnel interface&gt; to any port 22 proto tcp</code></td>
@@ -3320,6 +3320,8 @@
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

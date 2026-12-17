@@ -2639,7 +2639,7 @@
 </tbody>
 </table>
 <p>Variables that hold keys (<code>accounts_admin_pubkey</code>, <code>wireguard_bootstrap_peers</code>) accept public keys only. Never put a private key in a variable.</p>
-<p>All real values belong in files that are not tracked by Git: your own host variables, your inventory and the secret files above. The repository contains placeholders only (documentation addresses such as <code>203.0.113.10</code>, the example tunnel network <code>10.0.0.0/24</code>, <code>example.com</code>).</p>
+<p>All real values belong in files that are not tracked by Git: your own host variables, your inventory and the secret files above. The repository contains placeholders only (documentation addresses such as <code>203.0.113.10</code>, <code>example.com</code> and an example tunnel network, which the website shows as a random private network on each visit).</p>
 <h2 id="never-on-a-command-line">Never on a command line<a class="headerlink" href="#never-on-a-command-line" title="Permanent link">&para;</a></h2>
 <p>Auditd records the arguments of every command run by a logged-in account, and process lists expose them to other users. A secret passed as an argument would therefore end up in the audit log and in the process table. The collection avoids this:</p>
 <ul>
@@ -2758,6 +2758,8 @@
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

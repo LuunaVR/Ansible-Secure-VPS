@@ -2574,10 +2574,8 @@
 sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>git
 </code></pre></div>
 <h3 id="if-your-provider-assigns-the-address-by-dhcp">If your provider assigns the address by DHCP<a class="headerlink" href="#if-your-provider-assigns-the-address-by-dhcp" title="Permanent link">&para;</a></h3>
-<p>Many VPS images configure the public address with DHCP, which leaves the DHCP client listening on <code>udp:68</code>. The verification and the security watcher treat any public listener other than SSH and WireGuard as unexpected, so declare it:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">secure_vps_extra_public_listeners</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"udp:68"</span><span class="p p-Indicator">]</span>
-</code></pre></div>
-<p>Without it, the verification reports "only expected public listeners" and the watcher raises a critical "unexpected public listener" alert. Check what your host listens on with <code>ss -H -ltun</code> before the first run.</p>
+<p>Many VPS images configure the public address with DHCP, which leaves the DHCP client listening on <code>udp:68</code>. Nothing needs to be declared for it: the verification and the security watcher expect <code>udp:68</code> when, and only when, the system's own DHCP client holds it (<code>systemd-networkd</code>, <code>dhclient</code>, <code>dhcpcd</code> or NetworkManager). Anything else listening there is still reported.</p>
+<p>If your provider's network firewall is stateful (most are), the DHCP replies to the server's own requests pass without a rule of their own. To be sure before you reboot, attach the firewall, then renew the address on the server with <code>sudo networkctl renew &lt;interface&gt;</code>: <code>ls -l --time-style=full-iso /run/systemd/netif/leases/</code> should show the lease file rewritten at that moment.</p>
 <h2 id="the-controller">The controller<a class="headerlink" href="#the-controller" title="Permanent link">&para;</a></h2>
 <p>In the tested setup the controller is the server itself (local mode), so you need Ansible on the server:</p>
 <ul>
@@ -2682,6 +2680,8 @@ sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

@@ -59,7 +59,7 @@
 .wizard .wiz-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 1rem;
 }
 
@@ -68,10 +68,122 @@
   outline: none;
 }
 
-.wizard .wiz-count {
-  font-size: 0.7rem;
+/* Save your steps: a quiet download icon that opens a small menu. */
+.wizard .wiz-save-wrap {
+  position: relative;
+}
+
+.wizard .wiz-save {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.2rem;
+  background: none;
   color: var(--md-default-fg-color--light);
+}
+
+.wizard .wiz-save:hover,
+.wizard .wiz-save[aria-expanded="true"] {
+  color: var(--md-accent-fg-color);
+  background: var(--md-code-bg-color);
+}
+
+.wizard .wiz-save svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: currentColor;
+}
+
+.wizard .wiz-menu {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  right: 0;
+  z-index: 3;
+  min-width: 11rem;
+  padding: 0.25rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.3rem;
+  background: var(--md-default-bg-color);
+  box-shadow: var(--md-shadow-z2);
+}
+
+.wizard .wiz-menu[hidden],
+.wizard .wiz-partial[hidden] {
+  display: none;
+}
+
+.wizard .wiz-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 0.2rem;
+  background: none;
+  font-size: 0.7rem;
+  text-align: left;
   white-space: nowrap;
+}
+
+.wizard .wiz-menu button:hover,
+.wizard .wiz-menu button:focus-visible {
+  background: var(--md-code-bg-color);
+}
+
+.wizard .wiz-partial {
+  margin: -0.6rem 0 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.3rem;
+  background: var(--md-code-bg-color);
+  font-size: 0.7rem;
+}
+
+.wizard .wiz-partial p {
+  margin: 0 0 0.5rem;
+}
+
+.wizard .wiz-partial button {
+  margin-right: 0.4rem;
+  padding: 0.2rem 0.9rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+  font-size: 0.7rem;
+}
+
+.wizard .wiz-partial .wiz-next {
+  border-color: var(--md-accent-fg-color);
+  background: var(--md-accent-fg-color);
+  color: var(--md-accent-bg-color, #fff);
+}
+
+/* "Not your IP": under the commands that hold tunnel addresses, on the setup page and the guide pages (example-addresses.js). Quiet, with an info icon. */
+.wizard .wiz-note,
+.md-typeset .example-ip-note {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.65rem;
+}
+
+.wizard .wiz-note {
+  margin: -0.3rem 0 0.7rem;
+}
+
+.md-typeset .example-ip-note {
+  margin: -0.6em 0 1em;
+}
+
+.wizard .wiz-note::before,
+.md-typeset .example-ip-note::before {
+  content: "";
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  background-color: currentColor;
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 9h2V7h-2m1 13c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8m0-18A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2m-1 15h2v-6h-2v6z"/></svg>') center / contain no-repeat; /* privacy:allow the standard SVG namespace */
+  mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 9h2V7h-2m1 13c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8m0-18A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2m-1 15h2v-6h-2v6z"/></svg>') center / contain no-repeat; /* privacy:allow the standard SVG namespace */
 }
 
 .wizard .wiz-bar {
@@ -326,4 +438,38 @@
 
 .md-typeset .wizard details.wiz-details > summary::marker {
   color: var(--md-typeset-a-color);
+}
+
+/* The site title sits in the middle of the header bar, on every page. Material places the two header topics (the site name, and the page title that
+   replaces it on scroll) on top of each other with absolute positions, so each one is stretched across its box and centres its text. On a wide screen
+   that box is the whole bar, so the title is in the middle of the page; the buttons on the right keep their place. On a narrower screen the search
+   and the repository link would reach the middle, so the title is centred in the space between the logo and them. */
+.md-header__topic {
+  right: 0;
+  left: 0;
+  justify-content: center;
+}
+
+@media screen and (min-width: 76.25em) {
+  .md-header__inner {
+    position: relative;
+  }
+
+  .md-header__title {
+    position: absolute;
+    right: 0;
+    left: 0;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .md-header__option {
+    margin-left: auto;
+  }
+}
+
+/* No search on the setup page: nobody searches halfway through a setup. */
+body:has(#setup-wizard) .md-search,
+body:has(#setup-wizard) .md-header__button[for="__search"] {
+  display: none;
 }

@@ -2459,8 +2459,8 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 <p>Pass the same variables file you used for the baseline: it tells the checks your account names, tunnel subnet and which optional features (encrypted DNS, Netdata, monitoring) to expect.</p>
 <p>The play prints only the failing checks, the checks that were skipped on purpose (<code>SKIP</code>) and a final line such as <code>RESULT: N passed, 0 failed</code>. When a check fails, the play fails and the failed task shows the script output.</p>
 <p>Expectations follow what you enabled: the <code>agent</code> account, the tunnel, encrypted DNS, Netdata and each monitoring component are only checked when they are on, services you declared in <code>secure_vps_services</code> are expected rather than reported, and Discord webhooks or a heartbeat URL you have not configured yet are skipped, not failed.</p>
-<p>To see every <code>PASS</code> line, run the script by hand with the same values as environment variables. The defaults are the generic ones (<code>admin</code>, <code>agent</code>, tunnel prefix <code>10.0.0.</code>):</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>env<span class="w"> </span><span class="nv">VERIFY_TUNNEL_PREFIX</span><span class="o">=</span><span class="m">10</span>.0.0.<span class="w"> </span>bash<span class="w"> </span>/usr/local/lib/secure-vps/verify-baseline.sh
+<p>To see every <code>PASS</code> line, run the script by hand. It reads the tunnel network from the server's tunnel configuration. Anything else that differs from its generic defaults (<code>admin</code>, <code>agent</code>, no optional feature) goes in environment variables, which are listed at the top of the script. For example, with monitoring and Netdata on:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>env<span class="w"> </span><span class="nv">VERIFY_EXPECT_MONITORING</span><span class="o">=</span>yes<span class="w"> </span><span class="nv">VERIFY_EXPECT_NETDATA</span><span class="o">=</span>yes<span class="w"> </span>bash<span class="w"> </span>/usr/local/lib/secure-vps/verify-baseline.sh
 </code></pre></div>
 <p>Save the output before and after a change and compare. The meaning of every check is in <a href="../../reference/verification-checks/">Verification checks</a>.</p>
 <h2 id="common-failures-on-a-first-run">Common failures on a first run<a class="headerlink" href="#common-failures-on-a-first-run" title="Permanent link">&para;</a></h2>
@@ -2474,7 +2474,7 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 <tbody>
 <tr>
 <td><code>access cutover confirmed</code></td>
-<td>You have not run <code>sudo secure-vps-access confirm</code> yet; see <a href="../first-run/">First run</a>, step 4.</td>
+<td>You have not run <code>sudo secure-vps-access confirm</code> yet; see <a href="../first-run/">First run</a>, step 5.</td>
 </tr>
 <tr>
 <td><code>no unexpected public allow rules</code></td>
@@ -2592,6 +2592,8 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

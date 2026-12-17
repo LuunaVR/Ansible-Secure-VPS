@@ -2543,9 +2543,10 @@
 </tr>
 </tbody>
 </table>
-<p>Three playbooks tie the roles together:</p>
+<p>Four playbooks tie the roles together:</p>
 <ul>
 <li><code>luunavr.secure_vps.baseline</code> checks the inputs, then applies access, network and host hardening. Order matters: inputs first, the cutover tool before the SSH hardening, accounts (groups and keys) before it, firewall last.</li>
+<li><code>luunavr.secure_vps.tunnel</code> sets up only the WireGuard tunnel, before the baseline, so your device is proven to connect before the access cutover starts.</li>
 <li><code>luunavr.secure_vps.monitoring</code> installs the monitoring agent and, optionally, Netdata.</li>
 <li><code>luunavr.secure_vps.verify</code> runs the read-only checks and fails when one check fails.</li>
 </ul>
@@ -2684,6 +2685,8 @@
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

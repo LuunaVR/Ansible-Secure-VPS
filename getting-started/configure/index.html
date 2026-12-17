@@ -2599,7 +2599,7 @@ chmod<span class="w"> </span><span class="m">0600</span><span class="w"> </span>
 </code></pre></div>
 <ul>
 <li>Generate each device's key pair <strong>on the device</strong> (the WireGuard app does this for you, or <code>wg genkey | tee privatekey | wg pubkey &gt; publickey</code>). Only the public key goes in the variables.</li>
-<li><code>secure_vps_tunnel_subnet</code> must be a <strong>private <code>/24</code> network address</strong>, and no other interface of the host may already use it. The server takes the <code>.1</code> address. The run checks this, and the peers, before it changes anything.</li>
+<li><code>secure_vps_tunnel_subnet</code> must be a <strong>private <code>/24</code> network address</strong>, and no other interface of the host may already use it. The server takes the <code>.1</code> address. The run checks this, and the peers, before it changes anything. Pick an uncommon network: many home routers and VPN apps use the <code>10.0.x.x</code> range, which would clash with the tunnel on your device. The <a href="../../setup/">setup page</a> picks one at random, and so do the examples on these pages. Once the tunnel exists, a run with a different network stops before it changes anything, because the tunnel configuration is never rewritten.</li>
 <li><code>address</code> is the device's address inside the tunnel, a <code>/32</code> between <code>.2</code> and <code>.254</code> of that network. Names are plain text, and addresses and public keys must be unique.</li>
 <li><code>psk_file</code> is optional. It names a file on the controller that holds a preshared key (create one with <code>wg genpsk</code>). Its content is never logged. Use an absolute path.</li>
 <li><strong>The first run on a fresh host needs at least one peer</strong> so the tunnel configuration can be created; without it the run stops with an explicit message. If <code>/etc/wireguard/wg0.conf</code> already exists, it is never rewritten (so keys cannot change by accident) and <code>wireguard_bootstrap_peers</code> is not needed. Later changes to this list do not touch an existing configuration; see <a href="../../how-to/add-or-replace-a-wireguard-device/">Add or replace a WireGuard device</a>.</li>
@@ -2724,6 +2724,8 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</s
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

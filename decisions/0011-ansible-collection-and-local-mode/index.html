@@ -2476,7 +2476,7 @@
 
 <h1 id="0011-ansible-collection-and-local-mode">0011 Ansible Collection and Local Mode<a class="headerlink" href="#0011-ansible-collection-and-local-mode" title="Permanent link">&para;</a></h1>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
-<p>The baseline is an Ansible collection (<code>luunavr.secure_vps</code>) of small roles with three playbooks (<code>baseline</code>, <code>monitoring</code>, <code>verify</code>), using built-in modules and ansible-core only. Everything environment-specific is a variable. The mode in regular use is local mode on the server itself: <code>ansible-playbook -i 'localhost,' -c local ...</code>.</p>
+<p>The baseline is an Ansible collection (<code>luunavr.secure_vps</code>) of small roles with four playbooks (<code>tunnel</code>, <code>baseline</code>, <code>monitoring</code>, <code>verify</code>), using built-in modules and ansible-core only. Everything environment-specific is a variable. The mode in regular use is local mode on the server itself: <code>ansible-playbook -i 'localhost,' -c local ...</code>.</p>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>A hardening baseline must be repeatable, reviewable and safe to re-run. Ansible does not run on Windows as a controller, and a freshly provisioned server may be reachable only through the tunnel that the baseline itself creates.</p>
 <h2 id="reasoning">Reasoning<a class="headerlink" href="#reasoning" title="Permanent link">&para;</a></h2>
@@ -2561,6 +2561,8 @@
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>

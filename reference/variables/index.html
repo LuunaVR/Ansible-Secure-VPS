@@ -2818,7 +2818,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_tunnel_subnet</code></td>
 <td>str</td>
 <td><code>""</code></td>
-<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
+<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.x.y.0/24 with your own x and y: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
 </tr>
 <tr>
 <td><code>ssh_hardening_service</code></td>
@@ -3032,7 +3032,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_tunnel_subnet</code></td>
 <td>str</td>
 <td>required</td>
-<td>CIDR of the private administrator network (WireGuard), for example 10.0.0.0/24.</td>
+<td>CIDR of the private administrator network (WireGuard), for example 10.x.y.0/24 with your own x and y.</td>
 </tr>
 </tbody>
 </table>
@@ -3061,7 +3061,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_extra_public_listeners</code></td>
 <td>list</td>
 <td><code>[]</code></td>
-<td>Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert.</td>
+<td>Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:5353". The DHCP client's "udp:68" needs no entry: it is expected when, and only when, the system's own DHCP client holds it.</td>
 </tr>
 <tr>
 <td><code>monitoring_agent_components</code></td>
@@ -3307,7 +3307,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_tunnel_subnet</code></td>
 <td>str</td>
 <td><code>""</code></td>
-<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
+<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.x.y.0/24 with your own x and y: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
 </tr>
 <tr>
 <td><code>secure_vps_tunnel_iface</code></td>
@@ -3431,7 +3431,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_tunnel_subnet</code></td>
 <td>str</td>
 <td><code>""</code></td>
-<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.0.0.0/24: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
+<td>CIDR of the private administrator network. Required when WireGuard is managed. It must be a private /24 network address, for example 10.x.y.0/24 with your own x and y: the server takes the .1 address, and the peers, the key restriction and the monitoring all rely on this shape.</td>
 </tr>
 <tr>
 <td><code>secure_vps_wireguard_port</code></td>
@@ -3683,7 +3683,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_extra_public_listeners</code></td>
 <td>list</td>
 <td><code>[]</code></td>
-<td>Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:68". A provider that assigns the server's address by DHCP needs "udp:68" (the DHCP client). Without it the verifier fails and the security watcher raises a critical "unexpected public listener" alert.</td>
+<td>Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:5353". The DHCP client's "udp:68" needs no entry: it is expected when, and only when, the system's own DHCP client holds it.</td>
 </tr>
 <tr>
 <td><code>secure_vps_no_log</code></td>
@@ -3867,7 +3867,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_tunnel_subnet</code></td>
 <td>str</td>
 <td>required</td>
-<td>CIDR of the private administrator network, for example 10.0.0.0/24.</td>
+<td>CIDR of the private administrator network, for example 10.x.y.0/24 with your own x and y.</td>
 </tr>
 <tr>
 <td><code>secure_vps_wireguard_port</code></td>
@@ -3988,6 +3988,8 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
         <script src="../../assets/javascripts/setup-release.js"></script>
       
         <script src="../../assets/javascripts/setup.js"></script>
+      
+        <script src="../../assets/javascripts/example-addresses.js"></script>
       
     
   </body>
