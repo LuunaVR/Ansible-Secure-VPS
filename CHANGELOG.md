@@ -2,7 +2,7 @@
 
 All notable changes are listed here, newest first. Sections: Added, Updated, Fixed, Removed.
 
-## Unreleased
+## 0.1.2
 
 ### Added
 
