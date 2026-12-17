@@ -45,6 +45,11 @@ class ConfigurationTests(unittest.TestCase):
         self.assertIn("tcp:5432", config["expected_tunnel_listeners"])
         self.assertFalse([item for item in config["expected_public_listeners"] + config["expected_tunnel_listeners"] if item.endswith(":9")])
 
+    def test_programs_with_expected_udp_sockets_reach_the_watcher(self):
+        self.assertEqual(render_config()["expected_udp_programs"], [])
+        entries = [{"program": "gameserver.x86_64", "user": "game"}]
+        self.assertEqual(render_config(secure_vps_expected_udp_programs=entries)["expected_udp_programs"], entries)
+
     def test_the_health_check_watches_the_selected_components_and_netdata_but_not_itself_or_the_boot_one_shot(self):
         units = render_config(secure_vps_netdata_enabled=True)["monitoring_units"]
         self.assertEqual(sorted(units), ["netdata.service", "vpsmon-digest.timer", "vpsmon-heartbeat.timer", "vpsmon-security.service"])

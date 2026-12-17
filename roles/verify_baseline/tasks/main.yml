@@ -1,5 +1,18 @@
 ---
 # Runs the read-only baseline verification on the host and fails when a check fails. Output contains only check names and PASS or FAIL.
+- name: Validate the programs whose own UDP sockets are expected
+  ansible.builtin.assert:
+    that:
+      - item.program is defined and item.program is match('^[A-Za-z0-9._+-]{1,64}$')
+      - item.user is defined and item.user is match('^[a-z_][a-z0-9_-]{0,31}$') and item.user != 'root'
+    fail_msg: >-
+      secure_vps_expected_udp_programs entry {{ item.program | default('?') }} is invalid (program: letters, digits and . _ + - only; user: an account
+      name other than root)
+    quiet: true
+  loop: "{{ secure_vps_expected_udp_programs }}"
+  loop_control:
+    label: "{{ item.program | default('?') }}"
+
 - name: Verification script directory
   ansible.builtin.file:
     path: "{{ verify_baseline_dir }}"
@@ -30,6 +43,7 @@
     VERIFY_WG_PORT: "{{ secure_vps_wireguard_port }}"
     VERIFY_EXTRA_LISTENERS: "{{ secure_vps_extra_public_listeners | join(' ') }}"
     VERIFY_SERVICES: "{{ verify_baseline__service_list | trim }}"
+    VERIFY_UDP_PROGRAMS: "{{ verify_baseline__udp_programs | trim }}"
     VERIFY_STATE_DIR: "{{ secure_vps_access_state_dir }}"
     VERIFY_KEY_FROM: "{{ accounts_key_from }}"
     VERIFY_BASE_PACKAGES: "{{ 'yes' if base_packages_install | bool else 'no' }}"
@@ -41,6 +55,8 @@
   vars:
     verify_baseline__service_list: >-
       {% for service in secure_vps_services %}{{ service.protocol | default('tcp') }}:{{ service.port }}:{{ service.exposure | default('tunnel-only') }} {% endfor %}
+    verify_baseline__udp_programs: >-
+      {% for entry in secure_vps_expected_udp_programs %}{{ entry.program }}:{{ entry.user }} {% endfor %}
   register: verify_baseline__result
   changed_when: false
   check_mode: false

@@ -7,6 +7,7 @@
 #   VERIFY_MONITORING_COMPONENTS (space separated: security boot digest heartbeat freeze)
 #   VERIFY_EXTRA_LISTENERS (space separated proto:port entries that are expected publicly besides SSH and WireGuard, for example udp:68 on a DHCP host)
 #   VERIFY_SERVICES (space separated proto:port:exposure entries, the services this host declares; a public one is expected, a tunnel-only one is expected on the tunnel)
+#   VERIFY_UDP_PROGRAMS (space separated program:user entries: UDP sockets that program holds while it runs as that account are expected on any port)
 #   VERIFY_TUNNEL (yes/no: WireGuard managed) VERIFY_AGENT_ENABLED (yes/no) VERIFY_BASE_PACKAGES (yes/no) VERIFY_STATE_DIR VERIFY_KEY_FROM
 # Exit code: 0 when every check passes, 1 otherwise.
 set -u
@@ -116,7 +117,32 @@ else
 fi
 
 echo "== Listeners"
-PUBL=$(ss -H -ltun | awk '{split($5,a,":"); addr=$5; sub(/:[0-9]+$/,"",addr); gsub(/[\[\]]/,"",addr); port=$5; sub(/.*:/,"",port); if (addr !~ /^127\./ && addr != "::1" && addr !~ /^fe80/ && addr !~ "^'"$TPFX"'") print $1":"port}' | sort -u | tr '\n' ' ' | sed 's/ $//')
+# Some programs open UDP sockets on random ports for their own traffic (a game server's Steam library does this at every start). A UDP socket is expected
+# when every process that holds it is a declared program AND the socket belongs to that program's account: ss shows the process name cut to 15
+# characters and the socket's uid (left out for root, so root is never matched). A missing account matches nothing. The firewall checks are not changed.
+UDP_OWNERS=""
+for e in ${VERIFY_UDP_PROGRAMS:-}; do
+  e_uid=$(id -u "${e#*:}" 2>/dev/null) || continue
+  [ "$e_uid" -gt 0 ] 2>/dev/null || continue
+  UDP_OWNERS="$UDP_OWNERS $(printf '%.15s' "${e%%:*}"):$e_uid"
+done
+PUBL=$(ss -H -ltunpe | awk -v tp="$TPFX" -v owners="$UDP_OWNERS " '
+  function expected_udp(line,   rest, uid, n, name) {
+    if (owners == " ") return 0
+    uid = 0
+    if (match(line, /uid:[0-9]+/)) uid = substr(line, RSTART + 4, RLENGTH - 4)
+    rest = line; n = 0
+    while (match(rest, /\("[^"]+",pid=/)) {
+      name = substr(rest, RSTART + 2, RLENGTH - 8)
+      if (index(owners, " " name ":" uid " ") == 0) return 0
+      n++; rest = substr(rest, RSTART + RLENGTH)
+    }
+    return n > 0
+  }
+  { addr = $5; sub(/:[0-9]+$/, "", addr); gsub(/[\[\]]/, "", addr); port = $5; sub(/.*:/, "", port)
+    if (addr ~ /^127\./ || addr == "::1" || addr ~ /^fe80/ || addr ~ ("^" tp)) next
+    if ($1 == "udp" && expected_udp($0)) next
+    print $1 ":" port }' | sort -u | tr '\n' ' ' | sed 's/ $//')
 EXPECTED=" tcp:22"
 [ "$TUNNEL" = "yes" ] && EXPECTED="$EXPECTED udp:$WGPORT"
 for s in $SERVICES; do

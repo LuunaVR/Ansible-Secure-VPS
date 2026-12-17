@@ -137,6 +137,9 @@ Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run 
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:5353". The DHCP client's "udp:68" needs no entry: it is expected when, and only when, the system's own DHCP client holds it. |
+| `secure_vps_expected_udp_programs` | list | `[]` | Programs that open UDP sockets on ports they choose themselves (a game server's Steam library opens random ones at every start). A UDP socket is expected on any port when every process holding it is one of these programs AND the socket belongs to that entry's account, so another account cannot borrow the name. TCP sockets are not covered; declare those in secure_vps_services. The firewall is not changed: such ports stay closed unless a service opens them. |
+| &nbsp;&nbsp;`program` | str | required | The process name (letters, digits and . _ + - only). ss shows it cut to 15 characters, so only the first 15 are compared; the full name can be given. |
+| &nbsp;&nbsp;`user` | str | required | The account the program runs as. Not root. An account that does not exist yet matches nothing. |
 | `monitoring_agent_components` | list (security, boot, digest, heartbeat, health, freeze) | `["security", "boot", "digest", "heartbeat", "health"]` | Which components run. freeze needs a QEMU/KVM guest agent and is off by default. |
 | `monitoring_agent_start_watchers` | bool | `true` | Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards. |
 | `monitoring_agent_webhooks_file` | path | `""` | Controller-side file with the notification webhook URLs, one NAME=URL line per channel (VPS_UPTIME, VPS_SYSTEM, VPS_SECURITY, VPS_DIGEST). Empty leaves an installed file alone. |
@@ -321,6 +324,9 @@ It changes nothing on the host apart from placing the script.
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `secure_vps_extra_public_listeners` | list | `[]` | Listeners that are expected on a public address besides SSH (tcp:22) and the WireGuard port, written as protocol:port, for example "udp:5353". The DHCP client's "udp:68" needs no entry: it is expected when, and only when, the system's own DHCP client holds it. |
+| `secure_vps_expected_udp_programs` | list | `[]` | Programs that open UDP sockets on ports they choose themselves (a game server's Steam library opens random ones at every start). A UDP socket is expected on any port when every process holding it is one of these programs AND the socket belongs to that entry's account, so another account cannot borrow the name. TCP sockets are not covered; declare those in secure_vps_services. The firewall checks are not changed. |
+| &nbsp;&nbsp;`program` | str | required | The process name (letters, digits and . _ + - only). ss shows it cut to 15 characters, so only the first 15 are compared; the full name can be given. |
+| &nbsp;&nbsp;`user` | str | required | The account the program runs as. Not root. An account that does not exist yet matches nothing. |
 | `secure_vps_no_log` | bool | `true` | Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys) from the output and from the target's log. Leave it on. Turn it off only to debug on a disposable host, never on a real one. |
 | `verify_baseline_expect_monitoring` | bool | `false` | Also verify the monitoring agent (units, secret file permissions). |
 | `verify_baseline_fail_on_failure` | bool | `true` | Fail the play when a check fails. Set to false only to collect a report on a host you are still setting up; a valid configuration, including declared public services, does not need it. |

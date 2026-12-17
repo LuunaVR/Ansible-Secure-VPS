@@ -1,4 +1,17 @@
 ---
+- name: Validate the programs whose own UDP sockets are expected
+  ansible.builtin.assert:
+    that:
+      - item.program is defined and item.program is match('^[A-Za-z0-9._+-]{1,64}$')
+      - item.user is defined and item.user is match('^[a-z_][a-z0-9_-]{0,31}$') and item.user != 'root'
+    fail_msg: >-
+      secure_vps_expected_udp_programs entry {{ item.program | default('?') }} is invalid (program: letters, digits and . _ + - only; user: an account
+      name other than root)
+    quiet: true
+  loop: "{{ secure_vps_expected_udp_programs }}"
+  loop_control:
+    label: "{{ item.program | default('?') }}"
+
 - name: Monitoring agent directories
   ansible.builtin.file:
     path: "{{ item.path }}"

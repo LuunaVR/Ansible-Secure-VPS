@@ -68,6 +68,19 @@ monitoring_agent_watched_services: [auditd, fail2ban, ufw, ssh.socket, myapp.ser
 
 A stopped watched service raises a critical **Security Service Down** message.
 
+### Programs that open their own UDP ports
+
+Some programs open UDP sockets on ports they pick themselves, for their own outgoing traffic. A game server built on the Steam library does this at every start, on new random ports each time. Nothing has to reach those ports, so they stay closed in the firewall, but the watcher and the verification would report each one as an unexpected public listener.
+
+Declare the program and the account it runs as:
+
+```yaml
+secure_vps_expected_udp_programs:
+  - {program: gameserver.x86_64, user: game}
+```
+
+A UDP socket is then expected on any port when every process that holds it is that program and the socket belongs to that account. The same name under another account, a socket owned by root, a TCP socket and a socket shared with another program are still reported. `ss` shows process names cut to 15 characters, so only the first 15 are compared. The program's fixed ports still go in `secure_vps_services`, which is what opens the firewall for them. Run the monitoring playbook after a change, as for services.
+
 ## 4. Verify
 
 ```bash

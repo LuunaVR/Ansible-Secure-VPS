@@ -243,5 +243,49 @@ class ListenerTests(unittest.TestCase):
         self.assertEqual(public, {"udp:5000"})
 
 
+class ExpectedUdpProgramTests(unittest.TestCase):
+    """A game server's Steam library opens UDP sockets on random ports at every start. Declared program + account pairs make those expected; nothing else."""
+
+    PROGRAMS = [{"program": "gameserver.x86_64", "user": "game"}, {"program": "steamcmd", "user": "game"}]
+    UIDS = {"game": 990, "other": 991, "root": 0}
+
+    def listeners(self, text, programs=PROGRAMS):
+        class Done:
+            stdout = text
+        return security.public_listeners("10.0.0.", run=lambda *a, **k: Done(), udp_programs=programs, uid_of=self.UIDS.get)[0]
+
+    def line(self, port, name="gameserver.x86_", uid=990, proto="udp", addr="0.0.0.0"):
+        owner = f' uid:{uid}' if uid else ''
+        return f'{proto} UNCONN 0 0 {addr}:{port} 0.0.0.0:* users:(("{name}",pid=4000,fd=40)){owner} ino:123 sk:1'
+
+    def test_the_programs_random_udp_ports_are_expected_on_any_address(self):
+        text = "\n".join([self.line(41234, name="gameserver.x86_"), self.line(52345, name="gameserver.x86_", addr="[::]"), self.line(40000, name="steamcmd")])
+        self.assertEqual(self.listeners(text), set())
+
+    def test_the_name_is_compared_as_ss_shows_it_cut_to_15_characters(self):
+        self.assertEqual(self.listeners(self.line(41234, name="gameserver.x86_")), set())
+        self.assertEqual(security.udp_owners(self.PROGRAMS, self.UIDS.get), {("gameserver.x86_", 990), ("steamcmd", 990)})
+
+    def test_the_same_name_under_another_account_is_still_reported(self):
+        self.assertEqual(self.listeners(self.line(41234, name="steamcmd", uid=991)), {"udp:41234"})
+
+    def test_a_root_owned_socket_is_never_matched(self):
+        self.assertEqual(self.listeners(self.line(41234, name="steamcmd", uid=0)), {"udp:41234"})
+        self.assertEqual(security.udp_owners([{"program": "steamcmd", "user": "root"}], self.UIDS.get), set())
+
+    def test_an_account_that_does_not_exist_matches_nothing(self):
+        self.assertEqual(self.listeners(self.line(41234, name="steamcmd", uid=990), programs=[{"program": "steamcmd", "user": "nobody-here"}]), {"udp:41234"})
+
+    def test_tcp_from_the_same_program_is_still_reported(self):
+        self.assertEqual(self.listeners(self.line(8080, name="steamcmd", proto="tcp").replace("UNCONN", "LISTEN")), {"tcp:8080"})
+
+    def test_a_socket_shared_with_an_undeclared_program_is_still_reported(self):
+        shared = 'udp UNCONN 0 0 0.0.0.0:41234 0.0.0.0:* users:(("steamcmd",pid=1,fd=3),("nc",pid=2,fd=3)) uid:990 ino:1 sk:1'
+        self.assertEqual(self.listeners(shared), {"udp:41234"})
+
+    def test_without_declared_programs_nothing_changes(self):
+        self.assertEqual(self.listeners(self.line(41234, name="steamcmd"), programs=[]), {"udp:41234"})
+
+
 if __name__ == "__main__":
     unittest.main()

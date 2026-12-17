@@ -2,6 +2,12 @@
 
 All notable changes are listed here, newest first. Sections: Added, Updated, Fixed, Removed.
 
+## Unreleased
+
+### Added
+
+- `secure_vps_expected_udp_programs`: programs that open UDP sockets on ports they choose themselves, such as a game server whose Steam library opens random ones at every start. Their UDP sockets are expected by the security watcher and the verification while the program runs as the named account, instead of raising an Unexpected Public Listener alert at every start. The firewall is not changed.
+
 ## 0.1.2
 
 ### Added

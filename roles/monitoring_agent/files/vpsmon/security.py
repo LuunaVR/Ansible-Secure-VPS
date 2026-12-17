@@ -52,6 +52,7 @@ def load_config(path=None):
     cfg.setdefault("allowed_sources", [])
     cfg.setdefault("expected_public_listeners", [])
     cfg.setdefault("expected_tunnel_listeners", [])
+    cfg.setdefault("expected_udp_programs", [])
     cfg.setdefault("tunnel_prefix", "")
     cfg.setdefault("tunnel_iface", "wg0")
     cfg.setdefault("services", ["auditd", "fail2ban", "ufw", "ssh.socket"])
@@ -320,9 +321,46 @@ def is_dhcp_client_socket(proto, port, line):
     return proto == "udp" and port == "68" and owner is not None and owner.group(1) in DHCP_CLIENTS
 
 
-def public_listeners(prefix, run=subprocess.run):
-    """Set of 'proto:port' for sockets reachable from outside the VM (not loopback, not the admin tunnel, not the system's DHCP client)."""
-    out = run(["ss", "-H", "-ltunp"], capture_output=True, text=True).stdout
+# Some programs open UDP sockets on random ports for their own traffic (a game server's Steam library does this at every start). A UDP socket is expected
+# when every process that holds it is a declared program AND the socket belongs to that program's account: ss shows the process name cut to 15
+# characters and the socket's uid (left out for root, so root is never matched). An account that does not exist matches nothing.
+_HOLDER_RE = re.compile(r'\("([^"]+)",pid=')
+_UID_RE = re.compile(r"\buid:(\d+)")
+
+
+def _uid_of(user):
+    try:
+        import pwd  # Linux only; the watcher runs there
+        return pwd.getpwnam(user).pw_uid
+    except (ImportError, KeyError):
+        return None
+
+
+def udp_owners(programs, uid_of=_uid_of):
+    """The (name as ss shows it, uid) pairs whose UDP sockets are expected, from [{"program": ..., "user": ...}]. Root and unknown accounts are left out."""
+    owners = set()
+    for entry in programs or []:
+        uid = uid_of(entry.get("user", ""))
+        if uid:
+            owners.add((str(entry.get("program", ""))[:15], uid))
+    return owners
+
+
+def is_expected_udp_socket(proto, line, owners):
+    """True for a UDP socket that only declared programs hold, each running as its declared account."""
+    if proto != "udp" or not owners:
+        return False
+    holders = _HOLDER_RE.findall(line)
+    uid = _UID_RE.search(line)
+    uid = int(uid.group(1)) if uid else 0
+    return bool(holders) and all((name, uid) in owners for name in holders)
+
+
+def public_listeners(prefix, run=subprocess.run, udp_programs=(), uid_of=_uid_of):
+    """Set of 'proto:port' for sockets reachable from outside the VM (not loopback, not the admin tunnel, not the system's DHCP client, not a declared
+    program's own UDP sockets)."""
+    owners = udp_owners(udp_programs, uid_of)
+    out = run(["ss", "-H", "-ltunpe"], capture_output=True, text=True).stdout
     public, tunnel = set(), set()
     for line in out.splitlines():
         parts = line.split()
@@ -333,7 +371,7 @@ def public_listeners(prefix, run=subprocess.run):
         addr = addr.strip("[]").split("%")[0]
         if addr.startswith("127.") or addr in ("::1", "") or addr.startswith("fe80"):
             continue
-        if is_dhcp_client_socket(proto, port, line):
+        if is_dhcp_client_socket(proto, port, line) or is_expected_udp_socket(proto, line, owners):
             continue
         item = f"{proto}:{port}"
         (tunnel if prefix and addr.startswith(prefix) else public).add(item)
@@ -359,7 +397,7 @@ def periodic_loop(cfg):
                     notify.resolve(key, "security", f"{svc} is running again")
                 else:
                     notify.alert(key, "security", "critical", f"Security service down: {svc}", "A protection layer is not running.", [("Service", svc)], renotify=3600)
-            public, tunnel = public_listeners(cfg["tunnel_prefix"])
+            public, tunnel = public_listeners(cfg["tunnel_prefix"], udp_programs=cfg["expected_udp_programs"])
             for label, found, expected in (("public", public, set(cfg["expected_public_listeners"])), ("tunnel", tunnel, set(cfg["expected_tunnel_listeners"]))):
                 for item in sorted(found - expected):
                     notify.alert(f"listener-{label}-{item}", "security", "critical" if label == "public" else "warning", f"Unexpected {label} listener {item}", "A service started listening on an address that is not in the approved list.", [("Listener", item)], renotify=3600)

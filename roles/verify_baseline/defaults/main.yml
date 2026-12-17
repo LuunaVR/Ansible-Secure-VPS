@@ -24,3 +24,5 @@ base_packages_install: true
 secure_vps_no_log: true
 # Listeners that are expected on a public address besides SSH and the WireGuard port. A provider that assigns the address by DHCP needs "udp:68" (the DHCP client).
 secure_vps_extra_public_listeners: []
+# Programs whose own UDP sockets are expected on any port while they run as the named account, for example [{program: gameserver, user: game}].
+secure_vps_expected_udp_programs: []

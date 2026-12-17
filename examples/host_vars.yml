@@ -42,3 +42,7 @@ secure_vps_services: []
 
 # A listener that is not a service you run but is expected on a public interface
 # secure_vps_extra_public_listeners: ["udp:68"]   # needed when the provider assigns the address by DHCP (the DHCP client listens on udp:68)
+
+# A program that opens UDP sockets on random ports of its own (for example a game server's Steam library), expected while it runs as that account
+# secure_vps_expected_udp_programs:
+#   - {program: gameserver.x86_64, user: game}

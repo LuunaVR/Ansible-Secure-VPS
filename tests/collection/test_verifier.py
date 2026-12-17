@@ -65,6 +65,34 @@ class VerifierTests(unittest.TestCase):
         self.assertEqual(sorted(self.stale("tcp:5432:tunnel-only")), ["19999", "9999"])
         self.assertEqual(sorted(self.stale("tcp:5432:tunnel-only", netdata="yes")), ["9999"])
 
+    SS = "\n".join([
+        'tcp LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3)) ino:1 sk:1',
+        'udp UNCONN 0 0 0.0.0.0:51820 0.0.0.0:* ino:2 sk:2',
+        'udp UNCONN 0 0 10.0.0.1:5353 0.0.0.0:* users:(("resolver",pid=9,fd=3)) uid:995 ino:3 sk:3',
+        'udp UNCONN 0 0 127.0.0.1:41000 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=4)) uid:990 ino:4 sk:4',
+        'udp UNCONN 0 0 [::]:41234 [::]:* users:(("gameserver.x86_",pid=4,fd=5)) uid:990 ino:5 sk:5',
+        'udp UNCONN 0 0 0.0.0.0:52345 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=6)) uid:990 ino:6 sk:6',
+        'udp UNCONN 0 0 0.0.0.0:40000 0.0.0.0:* users:(("steamcmd",pid=5,fd=3)) uid:991 ino:7 sk:7',
+        'udp UNCONN 0 0 0.0.0.0:40001 0.0.0.0:* users:(("steamcmd",pid=6,fd=3)) ino:8 sk:8',
+        'udp UNCONN 0 0 0.0.0.0:40002 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=7),("nc",pid=7,fd=3)) uid:990 ino:9 sk:9',
+        'tcp LISTEN 0 128 0.0.0.0:8080 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=8)) uid:990 ino:10 sk:10',
+    ])
+
+    def public_listeners(self, programs):
+        """The listener block of the real script, run with a fake ss (the fixture above) and a fake id (game is 990, other is 991, root is 0)."""
+        fakes = ("ss() { cat <<'SSEOF'\n" + self.SS + "\nSSEOF\n}\n"
+                 'id() { case "$2" in game) echo 990 ;; other) echo 991 ;; root) echo 0 ;; *) return 1 ;; esac; }\n')
+        script = fakes + f'TPFX="10.0.0."; VERIFY_UDP_PROGRAMS="{programs}"\n' + between("UDP_OWNERS=", 'EXPECTED=" tcp:22"') + '\nprintf "%s" "$PUBL"'
+        return self.run_bash(script).split()
+
+    def test_a_declared_programs_own_udp_sockets_are_expected_and_nothing_else(self):
+        everything = ["tcp:22", "tcp:8080", "udp:40000", "udp:40001", "udp:40002", "udp:41234", "udp:51820", "udp:52345"]
+        self.assertEqual(self.public_listeners(""), everything)
+        # Only the game account's sockets of the declared name, held by it alone; TCP, another account, root and a shared socket stay reported.
+        self.assertEqual(self.public_listeners("gameserver.x86_64:game steamcmd:game"), ["tcp:22", "tcp:8080", "udp:40000", "udp:40001", "udp:40002", "udp:51820"])
+        self.assertEqual(self.public_listeners("steamcmd:other"), [item for item in everything if item != "udp:40000"])
+        self.assertEqual(self.public_listeners("steamcmd:root gameserver.x86_64:nobody"), everything)
+
     def test_every_branch_of_the_script_that_depends_on_a_feature_has_a_skip_message(self):
         text = read_text(SCRIPT)
         for message in ("agent account not enabled", "WireGuard is not managed", "encrypted DNS not expected", "Discord webhooks are not configured yet",
