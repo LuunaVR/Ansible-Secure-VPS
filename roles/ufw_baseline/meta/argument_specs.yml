@@ -7,7 +7,7 @@ argument_specs:
         tunnel (secure_vps_wireguard_manage off), SSH is allowed from anywhere but rate limited ("ufw limit"); key-only login and fail2ban do the rest.
       - Optionally opens the local-only Netdata dashboard port on the tunnel interface, and adds rules for the services declared in secure_vps_services
         (public ports, or tunnel-only ports; local services need no rule).
-      - While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, or a rule for it), a temporary public SSH rule is
+      - While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, one that lets everything in by default, or a rule for it), a temporary public SSH rule is
         kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.
       - Every rule it adds has a comment that starts with "secure-vps:". It removes only such rules, and only when they are no longer wanted (a changed port, a
         removed service, the closed temporary rule). Rules it does not own are kept; those that allow access from anywhere are reported.
@@ -48,7 +48,7 @@ argument_specs:
         type: list
         elements: dict
         default: []
-        description: Services this host runs, normally generated from a service registry.
+        description: Services this host runs, normally generated from a service registry. Two entries with the same port, protocol and exposure are refused.
         options:
           id:
             type: str

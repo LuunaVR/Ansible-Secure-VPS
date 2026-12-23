@@ -14,7 +14,8 @@
   var WG_PORT = 51820;
   var APT = "sudo apt-get -o DPkg::Lock::Timeout=900 ";
 
-  var KEY_RE = /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+) [A-Za-z0-9+\/=]+( [^\x00-\x1f"\\]*)?$/;
+  /* The same rule the accounts role applies to a public key line: the type, the body and any comment. */
+  var KEY_RE = /^((?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519[@]openssh\.com|sk-ecdsa-sha2-nistp256[@]openssh\.com) [A-Za-z0-9+\/]{40,}={0,3})(?: (.*))?$/;
   var WG_RE = /^[A-Za-z0-9+\/]{43}=$/;
   var HOOK_RE = /^https:\/\/(ptb\.|canary\.)?(discord|discordapp)\.com\/api\/webhooks\/\S+$/;
   var HTTPS_RE = /^https:\/\/\S+$/;
@@ -91,8 +92,7 @@
   }
 
   function link(text, href) {
-    var external = /^https?:/.test(href);
-    return h("a", { href: href, rel: external ? "noopener" : false, text: text });
+    return h("a", { href: href, target: "_blank", rel: "noopener", title: "Opens in a new tab", text: text });
   }
 
   /* A sentence with links: strings stay text, [text, href] pairs become links. */
@@ -205,16 +205,27 @@
 
   function isKey(v) { return KEY_RE.test(v) && !/PRIVATE KEY/.test(v); }
 
+  /* The same key in both boxes, whatever the comments say. */
+  function sameKey(a, b) { return isKey(a) && isKey(b) && KEY_RE.exec(a)[1] === KEY_RE.exec(b)[1]; }
+
+  /* The key as it goes into the variables file. The comment is only a label, and Windows writes a backslash into it for a domain account: one with
+     anything but plain characters is left out, so it cannot break the file. Empty when the box does not hold a key. */
+  function keyLine(v) {
+    var m = isKey(v) ? KEY_RE.exec(v) : null;
+    return !m ? "" : /^[A-Za-z0-9@._-]+$/.test(m[2] || "") ? m[0] : m[1];
+  }
+
   /* ---------- the help panels ---------- */
 
-  function keyHelp() {
-    var win = S.os === "Windows";
+  /* `file` is the name of the key file. Without one ssh-keygen picks its usual name; the dev account's key needs its own, or it replaces the reader's. */
+  function keyHelp(file) {
+    var win = S.os === "Windows", dir = win ? "$env:USERPROFILE\\.ssh\\" : "~/.ssh/";
     return [
       osBar(),
       h("p", { cls: "wiz-line", text: (win ? "Open PowerShell" : (S.os === "macOS" ? "Open Terminal" : "Open a terminal")) + " on your computer and run:" }),
-      code("ssh-keygen -t ed25519"),
-      h("p", { cls: "wiz-line", text: "Keep the default file location. Set a passphrase when asked. Then show your public key:" }),
-      code(win ? "Get-Content $env:USERPROFILE\\.ssh\\id_ed25519.pub" : "cat ~/.ssh/id_ed25519.pub"),
+      code("ssh-keygen -t ed25519" + (file ? " -f " + dir + file : "")),
+      h("p", { cls: "wiz-line", text: file ? "Set a passphrase when asked. Then show its public key:" : "Keep the default file location. Set a passphrase when asked. Then show your public key:" }),
+      code((win ? "Get-Content " : "cat ") + dir + (file || "id_ed25519") + ".pub"),
       h("p", { cls: "wiz-line", text: "Paste the line it prints." })
     ];
   }
@@ -238,7 +249,7 @@
 
   function config() {
     var L = [];
-    L.push("accounts_admin_pubkey: \"" + (S.key || "<your SSH public key>") + "\"");
+    L.push("accounts_admin_pubkey: \"" + (keyLine(S.key) || "<your SSH public key>") + "\"");
     L.push("secure_vps_wireguard_manage: " + S.wg);
     if (S.wg) {
       L.push("accounts_key_from: \"" + tunnelDevice() + "\"");
@@ -261,7 +272,7 @@
     if (S.on.devacct) {
       L.push("accounts_agent_enabled: true");
       L.push("accounts_agent_user: " + S.devUser);
-      L.push("accounts_agent_pubkey: \"" + (S.devKey || "<the dev account's SSH public key>") + "\"");
+      L.push("accounts_agent_pubkey: \"" + (keyLine(S.devKey) || "<the dev account's SSH public key>") + "\"");
       L.push("accounts_agent_passwordless_sudo: " + S.devSudo);
       L.push("monitoring_agent_agent_users: [" + S.devUser + "]");
     }
@@ -324,7 +335,7 @@
 
   BUILD.keys = function (b) {
     b.appendChild(field({ label: "SSH Key", tip: false, value: S.key, ph: "ssh-ed25519 AAAA...", check: keyCheck, set: function (v) { S.key = v; } }));
-    b.appendChild(disclosure("keyhelp", "Don't have one?", keyHelp));
+    b.appendChild(disclosure("keyhelp", "Don't have one?", function () { return keyHelp(); }));
     if (S.wg) {
       b.appendChild(field({
         label: "WireGuard Key", value: S.peer, ph: "Public key from the app", set: function (v) { S.peer = v; },
@@ -425,8 +436,9 @@
       label: "Account Name", value: S.devUser, ph: "agent", mono: false, set: function (v) { S.devUser = v; },
       check: function (v) { return USER_RE.test(v) && v !== "admin" ? [true, ""] : [false, "Lowercase letters and digits, and not admin"]; }
     }));
-    b.appendChild(field({ label: "Its SSH Key", tip: "Use a different key than your own", value: S.devKey, ph: "ssh-ed25519 AAAA...", check: keyCheck, set: function (v) { S.devKey = v; } }));
-    b.appendChild(disclosure("devkeyhelp", "Don't have one?", keyHelp));
+    b.appendChild(field({ label: "Its SSH Key", tip: "Use a different key than your own", value: S.devKey, ph: "ssh-ed25519 AAAA...",
+      check: function (v) { return sameKey(v, S.key) ? [false, "Same key as yours. Make a second one."] : keyCheck(v); }, set: function (v) { S.devKey = v; } }));
+    b.appendChild(disclosure("devkeyhelp", "Don't have one?", function () { return keyHelp("dev_ed25519"); }));
     b.appendChild(h("div", { cls: "wiz-chips", role: "group", "aria-label": "Dev account options" }, [
       h("button", { type: "button", "aria-pressed": S.devSudo ? "true" : "false", title: "Permanent root without a password. Leave off unless you need it.", text: "Passwordless Sudo", onclick: function () { S.devSudo = !S.devSudo; render(false); } })
     ]));
@@ -469,6 +481,7 @@
   };
 
   BUILD.run = function (b) {
+    b.appendChild(h("p", { cls: "wiz-line", text: "First open your provider's console once, so you know it works." }));
     b.appendChild(h("p", { cls: "wiz-warn", role: "note", text: "Apply starts a 10-minute timer. Keep this session open and go straight to Confirm." }));
     b.appendChild(label("Preview", "Changes nothing. Look for failed=0 in the recap."));
     b.appendChild(code("cd " + WORKDIR + "\nexport ANSIBLE_COLLECTIONS_PATH=\"$PWD/collections\"\n" + PLAYBOOK + "baseline -e @host_vars.yml --check"));
@@ -493,18 +506,22 @@
     }
     b.appendChild(label("In that session", "Asks you to choose the admin password"));
     b.appendChild(code("sudo secure-vps-access confirm"));
-    b.appendChild(trouble("confirm", function () {
+    function undo() {
       return [
         h("p", { cls: "wiz-line", text: "Can't connect? Undo it now, in the root session from the Run step:" }),
         code("secure-vps-access rollback"),
         line([["Recover from a lockout", "../how-to/recover-from-a-lockout/"]])
       ];
-    }));
+    }
+    /* Help panels stay out of a saved file, but not this one: it may be all the reader has at hand. */
+    if (EXPORTING) undo().forEach(function (n) { b.appendChild(n); });
+    else b.appendChild(trouble("confirm", undo));
   };
 
   BUILD.verify = function (b) {
     b.appendChild(label("On the server, as root", "Skip this if you are still in the root shell from the Run step."));
-    b.appendChild(code("sudo -i\ncd " + WORKDIR + "\nexport ANSIBLE_COLLECTIONS_PATH=\"$PWD/collections\""));
+    b.appendChild(code("sudo -i"));
+    b.appendChild(code("cd " + WORKDIR + "\nexport ANSIBLE_COLLECTIONS_PATH=\"$PWD/collections\""));
     b.appendChild(label("Install the monitoring"));
     b.appendChild(code(PLAYBOOK + "monitoring -e @host_vars.yml"));
     if (S.on.discord) {
@@ -547,7 +564,8 @@
     b.appendChild(label("On the server"));
     b.appendChild(code("sudo reboot"));
     b.appendChild(h("p", { cls: "wiz-line", text: (S.wg ? "Reconnect through the tunnel" : "Reconnect over SSH") + ", then verify again:" }));
-    b.appendChild(code("sudo -i\ncd " + WORKDIR + "\nexport ANSIBLE_COLLECTIONS_PATH=\"$PWD/collections\"\n" + PLAYBOOK + "verify -e @host_vars.yml"));
+    b.appendChild(code("sudo -i"));
+    b.appendChild(code("cd " + WORKDIR + "\nexport ANSIBLE_COLLECTIONS_PATH=\"$PWD/collections\"\n" + PLAYBOOK + "verify -e @host_vars.yml"));
     b.appendChild(trouble("reboot", function () {
       return S.on.firewall
         ? [h("p", { cls: "wiz-line", text: "Not back after 2 minutes? Detach the provider firewall in the panel, then restart the server from the panel." })]
@@ -580,6 +598,7 @@
     if (id === "devacct") {
       if (!USER_RE.test(S.devUser) || S.devUser === "admin") return "Enter a valid account name.";
       if (!isKey(S.devKey)) return "Paste the dev account's public key.";
+      if (sameKey(S.devKey, S.key)) return "Same key as yours. Make a second one.";
     }
     return "";
   }
@@ -647,10 +666,11 @@
     }
   }
 
-  function stepsDoc() {
+  function stepsDoc(kind) {
     var list = steps(), out = [{ t: "h1", text: "My Secure VPS Setup" }];
     out.push({ t: "p", runs: [{ text: REL.tag ? "Release " + REL.tag + " · " : "" }, { text: "Setup page", link: location.href.split(/[?#]/)[0] }] });
     if (S.wg) out.push({ t: "p", runs: [{ text: IP_NOTE }] });
+    if (kind === "pdf") out.push({ t: "p", runs: [{ text: "Long commands are cut into lines here. Copy those from the Markdown file." }] });
     EXPORTING = true;
     try {
       list.forEach(function (id, n) {
@@ -866,7 +886,7 @@
   }
 
   function save(kind) {
-    var doc = stepsDoc();
+    var doc = stepsDoc(kind);
     if (kind === "md") download("my-secure-vps-steps.md", "text/markdown", toMarkdown(doc));
     else download("my-secure-vps-steps.pdf", "application/pdf", toPdf(doc));
   }
@@ -942,7 +962,13 @@
     if (moved) title.focus();
   }
 
-  root.addEventListener("input", function () { err.textContent = ""; });
+  var typed = false;
+  root.addEventListener("input", function () { err.textContent = ""; typed = true; });
+
+  /* Nothing is stored, so leaving loses the answers: the browser asks first, in its own words. */
+  window.addEventListener("beforeunload", function (e) {
+    if (typed && S.i < steps().length - 1) { e.preventDefault(); e.returnValue = ""; }
+  });
 
   next.addEventListener("click", function () {
     var list = steps();

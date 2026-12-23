@@ -15,12 +15,12 @@ secure_vps_services:
 
 | Field | Meaning |
 |---|---|
-| `id` | Short unique name: lowercase letters, digits, hyphen and underscore, starting with a letter or digit. It appears in the firewall rule comment. |
+| `id` | Short unique name: lowercase letters, digits, hyphen and underscore, starting with a letter or digit. It appears in the firewall rule comment. You can rename it later: the rule stays and only its comment changes. |
 | `protocol` | `tcp` (default) or `udp`. |
 | `port` | 1 to 65535. |
 | `exposure` | `public` (open to everyone), `tunnel-only` (the default; reachable only through the tunnel) or `local` (loopback only, no rule needed). |
 
-An invalid entry stops the play with a message naming the entry and the allowed values; no firewall rule is added until the list is valid.
+An invalid entry, or two entries with the same port, protocol and exposure, stops the run before anything is changed. Port `22/tcp` is not allowed here, because the baseline manages SSH itself.
 
 ## 2. Apply
 
@@ -28,6 +28,11 @@ The firewall comes from the baseline, and the list of expected listeners comes f
 
 ```bash
 sudo -i
+```
+
+In the root shell:
+
+```bash
 cd /opt/secure-vps
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml --check
@@ -39,8 +44,8 @@ The baseline adds one rule per service, each only when its exact command is abse
 
 | Exposure | Rule added |
 |---|---|
-| `public` | `ufw allow 443/tcp comment 'web'` |
-| `tunnel-only` | `ufw allow in on wg0 to any port 80 proto tcp comment 'dashboard via tunnel'` |
+| `public` | `ufw allow 443/tcp comment 'secure-vps: web'` |
+| `tunnel-only` | `ufw allow in on wg0 to any port 80 proto tcp comment 'secure-vps: dashboard via tunnel'` |
 | `local` | none |
 
 If your provider has a network firewall, open public ports there as well. To open a port, do UFW first and then the provider; to close one, the provider first and then UFW.

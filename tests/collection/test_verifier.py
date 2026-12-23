@@ -42,9 +42,9 @@ class VerifierTests(unittest.TestCase):
         done = subprocess.run([BASH, "-n", SCRIPT.replace("\\", "/")], capture_output=True, text=True, timeout=30)
         self.assertEqual(done.returncode, 0, done.stderr)
 
-    def exposure(self, services):
-        script = f'WGPORT=51820; TIF=wg0; SERVICES="{services}"\n' + between("PUB=$(", '[ -z "$PUB" ]') + '\nprintf "%s" "$PUB"'
-        return [" ".join(line.split()) for line in self.run_bash(script).splitlines()]
+    def exposure(self, services, status=STATUS, tunnel="yes", port=51820):
+        script = f'WGPORT={port}; TIF=wg0; TUNNEL={tunnel}; SERVICES="{services}"\n' + between("PUB=$(", '[ -z "$PUB" ]') + '\nprintf "%s" "$PUB"'
+        return [" ".join(line.split()) for line in self.run_bash(script, status).splitlines()]
 
     def test_a_declared_public_service_is_expected_and_everything_else_public_is_still_reported(self):
         self.assertEqual(self.exposure(""), ["443/tcp ALLOW IN Anywhere", "443/tcp (v6) ALLOW IN Anywhere (v6)", "80/tcp on eth0 ALLOW IN Anywhere", "8080/tcp ALLOW IN Anywhere"])
@@ -55,6 +55,22 @@ class VerifierTests(unittest.TestCase):
 
     def test_a_declared_port_on_another_protocol_is_not_excused(self):
         self.assertIn("443/tcp ALLOW IN Anywhere", self.exposure("udp:443:public"))
+
+    def test_a_limit_rule_is_public_too_except_the_baselines_own_ssh_rule_without_a_tunnel(self):
+        status = "22/tcp                     LIMIT IN    Anywhere\n22/tcp (v6)                LIMIT IN    Anywhere (v6)\n3306/tcp                   LIMIT IN    Anywhere"
+        self.assertEqual(self.exposure("", status), ["22/tcp LIMIT IN Anywhere", "22/tcp (v6) LIMIT IN Anywhere (v6)", "3306/tcp LIMIT IN Anywhere"])
+        self.assertEqual(self.exposure("", status, tunnel="no"), ["3306/tcp LIMIT IN Anywhere"])
+        self.assertEqual(self.exposure("", "22/tcp                     ALLOW IN    Anywhere", tunnel="no"), ["22/tcp ALLOW IN Anywhere"])
+
+    def test_a_rule_for_one_address_is_not_public_but_one_for_any_sender_from_a_port_is(self):
+        status = ("5432/tcp                   ALLOW IN    203.0.113.5\n5432/tcp                   LIMIT IN    203.0.113.0/24             # office\n"
+                  "5432/tcp (v6)              ALLOW IN    2001:db8::/32\nAnywhere                   ALLOW IN    53/udp")
+        self.assertEqual(self.exposure("", status), ["Anywhere ALLOW IN 53/udp"])
+
+    def test_only_the_tunnel_port_itself_and_only_real_tunnel_rules_are_left_out(self):
+        status = ("443/udp                    ALLOW IN    Anywhere\n8443/udp                   ALLOW IN    Anywhere\n"
+                  "9000/tcp                   ALLOW IN    Anywhere                   # reached on wg0 only\n9001/tcp on wg0            ALLOW IN    Anywhere")
+        self.assertEqual(self.exposure("", status, port=443), ["8443/udp ALLOW IN Anywhere", "9000/tcp ALLOW IN Anywhere # reached on wg0 only"])
 
     def stale(self, services, netdata="no"):
         script = (f'TIF=wg0; SERVICES="{services}"; NETDATA={netdata}\n' + between('  EXPECT_TP=" 22 "', '  [ -z "$STALE" ]') + '\nprintf "%s" "$STALE"')
@@ -109,6 +125,18 @@ class VerifierTests(unittest.TestCase):
         self.assertEqual(self.listener_check("steamcmd:other")[0], [item for item in everything if item != "udp:40000"])
         self.assertEqual(self.listener_check("steamcmd:root gameserver.x86_64:nobody")[0], everything)
 
+    def test_a_process_name_cannot_borrow_the_account_of_a_declared_program(self):
+        # A root process whose own name holds a quote and a uid: the socket is root's, and the second holder cannot be read as one.
+        line = 'udp UNCONN 0 0 0.0.0.0:40003 0.0.0.0:* users:(("gameserver.x86_",pid=4,fd=9),("a"uid:990",pid=8,fd=3)) ino:11 sk:11'
+        self.assertIn("udp:40003", self.listener_check("gameserver.x86_64:game", ss=self.SS + "\n" + line)[0])
+        line = line.replace(")) ino", ")) uid:990 ino")  # even when the socket really is the program's own, a holder that cannot be read is reported
+        self.assertIn("udp:40003", self.listener_check("gameserver.x86_64:game", ss=self.SS + "\n" + line)[0])
+
+    def test_an_ipv4_address_on_a_dual_stack_socket_is_that_address(self):
+        lines = [f'tcp LISTEN 0 50 [::ffff:{address}]:{port} *:* users:(("java",pid=9,fd=9)) uid:990 ino:12 sk:12'
+                 for address, port in (("127.0.0.1", 25575), ("10.0.0.1", 25565), ("203.0.113.5", 25566), ("10.0.10.1", 25567))]  # privacy:allow a made-up private address just outside the test tunnel
+        self.assertEqual([item for item in self.listener_check(ss="\n".join(lines))[0]], ["tcp:25566", "tcp:25567"])
+
     def test_a_program_holding_its_declared_ports_and_a_random_one_passes(self):
         # The case found on a real host: the declared ports were hidden by the program rule and then counted as missing.
         found, result = self.listener_check("gameserver.x86_64:game", "udp:2456:public udp:2457:public", ss=self.GAME)
@@ -128,7 +156,8 @@ class VerifierTests(unittest.TestCase):
     def test_every_branch_of_the_script_that_depends_on_a_feature_has_a_skip_message(self):
         text = read_text(SCRIPT)
         for message in ("agent account not enabled", "WireGuard is not managed", "encrypted DNS not expected", "Discord webhooks are not configured yet",
-                        "the heartbeat URL is not configured yet", "provided another way"):
+                        "the heartbeat URL is not configured yet", "provided another way", "monitoring not expected", "Netdata not expected",
+                        "no ssh client on this host"):
             self.assertIn(message, text)
 
     def test_the_cutover_and_the_administrator_checks_exist(self):

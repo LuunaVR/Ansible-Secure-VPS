@@ -1,0 +1,3 @@
+# Installed by the monitoring_agent role: the security watcher and the daily digest read bans from the systemd journal.
+[Definition]
+logtarget = SYSOUT

@@ -9,7 +9,7 @@ The safe order for the first run on a fresh host. The baseline changes how you l
 
 The baseline does not close the way you are using now until you have proven the new one:
 
-1. **Public SSH stays reachable** while the cutover is unconfirmed, if it was reachable before (a fresh image with no firewall, or a firewall rule for SSH). The firewall keeps one temporary rule for it, marked `secure-vps: transitional ssh`.
+1. **Public SSH stays reachable** while the cutover is unconfirmed, if it was reachable before (a fresh image with no firewall, a firewall that lets everything in by default, or a firewall rule for SSH). The firewall keeps one temporary rule for it, marked `secure-vps: transitional ssh`.
 2. **The key source restriction is not applied yet.** `accounts_key_from` only takes effect after you confirm, so a restriction can never lock out a path that was not proven.
 3. **Your administrator key is checked first.** The run stops before changing anything if the administrator's public key is missing or invalid, because the SSH hardening makes sshd read keys only from the root-owned key files.
 4. **A changed SSH hardening reverts by itself.** If the run changed the SSH configuration and you do not confirm within the confirmation window (10 minutes by default), the previous SSH configuration is restored automatically. Only the SSH configuration is restored: the firewall is never touched, so a rollback cannot reopen public SSH.
@@ -25,7 +25,7 @@ You bring up the tunnel first, in step 1, so you know your device connects befor
     The SSH hardening was changed but the rollback timer could not be started, so the previous SSH configuration was put back and the run stopped. Your access is as it was before the run. Check `systemctl status secure-vps-access-rollback.timer` on the server, fix the cause, and run the baseline again.
 
 !!! note "Status of this mechanism"
-    The staged cutover and its rollback are covered by tests that run the tool against simulated system commands. They have not yet been run on a real server, so treat the first run as supervised: console open, snapshot taken.
+    The staged cutover has been run on real Ubuntu 26.04 servers at two providers, and the automatic rollback on a real server too. Your image can still differ, so treat the first run as supervised: console open, snapshot taken.
 
 ## Before you start
 
@@ -36,6 +36,8 @@ You bring up the tunnel first, in step 1, so you know your device connects befor
 - [ ] If your provider has a network firewall, UDP 51820 (the WireGuard port) is allowed there.
 
 ## 1. Bring up the tunnel
+
+Without the tunnel (`secure_vps_wireguard_manage: false`), skip this step and connect to the server's public address in step 5.
 
 The tunnel comes first, on its own, so you prove that your device connects before the baseline changes how you log in. It checks your inputs like the baseline does, then changes nothing but the tunnel: SSH, the accounts and the other firewall rules stay as they are. Run as root from your working directory, with the collection path exported (see [Install the collection](install-the-collection.md)):
 
@@ -81,7 +83,7 @@ Use `--check` without `--diff`: rendered files can contain values from your envi
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
 ```
 
-The first thing the run does is check your inputs and the host (the `preflight` role), and it stops with a plain message, without changing anything, if something is wrong: an unsupported system, an sshd that does not listen on port 22, an invalid account name, a tunnel network that is not a private `/24`, a malformed peer, a missing administrator key. Fix the variable and run again; every task is safe to repeat.
+The first thing the run does is check your inputs and the host (the `preflight` role), and it stops with a plain message, without changing anything, if something is wrong: an unsupported system, an sshd that does not listen on port 22 or also uses another port, an invalid account name, a tunnel network that is not a private `/24`, a malformed peer, no peer for a new tunnel, a WireGuard port that is not the one an existing tunnel uses, an `accounts_key_from` that sshd would refuse or that allows none of your peers, a wrong or doubled entry in `secure_vps_services`, a missing administrator key. Fix the variable and run again; every task is safe to repeat.
 
 When it ends, look at the `PLAY RECAP`: `failed=0` and `unreachable=0` is what you want. The last message tells you the cutover is still pending, which is expected at this point.
 
@@ -94,14 +96,19 @@ The password is used for `sudo` and for the console, not for SSH (password login
 
 ## 5. Confirm
 
-Your tunnel works since step 1. From your own device, in a **new** terminal, while your root session is still open, connect through the tunnel and confirm:
+Your tunnel works since step 1. From your own device, in a **new** terminal, while your root session is still open, connect through the tunnel:
 
 ```bash
 ssh admin@10.0.0.1
+```
+
+In that new session, confirm:
+
+```bash
 sudo secure-vps-access confirm
 ```
 
-`confirm` checks that you are the administrator, running through sudo in a real terminal session that came in through the tunnel network (and from an address your key restriction allows). If it refuses, it says why and changes nothing; fix that and run it again. When it succeeds it:
+`confirm` checks that you are the administrator, running through sudo in a real terminal session that came in through the tunnel network (and from an address your key restriction allows). If it refuses, it says why and changes nothing; fix that and run it again. It also refuses when the window has ended and the SSH hardening was rolled back: run the baseline again (step 3), then confirm. When it succeeds it:
 
 - asks you to choose the administrator's password (twice), if the account has none yet;
 - removes the temporary public SSH rule, so public SSH is closed;
@@ -119,9 +126,9 @@ sudo secure-vps-access confirm
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
 ```
 
-The first run after the confirmation records the confirmed SSH configuration as the rollback point for later changes, so it reports one or two changes. Run it once more: that run must report `changed=0`, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.
+This run must report `changed=0`, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.
 
-The firewall keeps every rule it added marked with a `secure-vps:` comment, and removes only such rules, and only when they are no longer wanted. Rules you added yourself, for example a `ufw allow 22/tcp` you made earlier, are never removed. If one of them still allows SSH from anywhere, the run reports how many such rules exist and the verification flags them; delete them yourself with `ufw status numbered` and `ufw delete`, highest number first.
+The firewall keeps every rule it added marked with a `secure-vps:` comment, and removes only such rules, and only when they are no longer wanted. Rules you added yourself, for example a `ufw allow 22/tcp` you made earlier, are never removed. If one of them still allows SSH from anywhere (`ufw limit` counts too), the run reports how many such rules exist and the verification flags them; delete them yourself with `ufw status numbered` and `ufw delete`, highest number first.
 
 Finally, confirm that port 22 from the public side is closed (from a machine outside the tunnel, a connection attempt should time out) and that your tunnel connection still works.
 
@@ -136,13 +143,13 @@ Then check that the tunnel still answers (`ping 10.0.0.1` from your device). If 
 | Area | What the baseline did |
 |---|---|
 | Checks | Validated the inputs and the host before changing anything (`preflight`). |
-| Packages | Installed `fail2ban`, `chrony` and `unattended-upgrades` and made sure they run. |
+| Packages | Installed `fail2ban`, `chrony` and `unattended-upgrades`, made sure they run, switched automatic security updates on, and made fail2ban's SSH jail read the systemd journal. |
 | Access cutover | Installed `secure-vps-access` and the units behind its automatic rollback; recorded the state under `/var/lib/secure-vps`. |
 | Accounts | Created the login group, the `su` group and the administrator (sudo, SSH and `su` groups); wrote its root-owned key file after checking the key. The automation (`agent`) account only if you turned it on. |
 | SSH | Installed `/etc/ssh/sshd_config.d/00-hardening.conf` (key-only, group allow-list, no root login) and reloaded sshd. On cloud-init hosts, stopped cloud-init from re-enabling password login. |
 | `su` | Limited `su` to members of the `su` group. |
 | Kernel | Added `/etc/sysctl.d/60-hardening.conf`. |
-| DNS | Only if enabled: strict DNS-over-TLS through systemd-resolved, checked with a real lookup and rolled back if names stop resolving. |
+| DNS | Only if enabled: strict DNS-over-TLS through systemd-resolved, checked with a real lookup and rolled back if names stop resolving or programs would skip it. |
 | Auditing | Installed auditd with a focused rule set and log rotation limits. |
 | fail2ban | Added the tunnel network to its ignore list. |
 | WireGuard | Installed `wireguard-tools`, created `/etc/wireguard/wg0.conf` once, enabled `wg-quick@wg0`. |

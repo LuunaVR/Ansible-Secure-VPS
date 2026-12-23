@@ -9,6 +9,8 @@ argument_specs:
       - After a change the role checks that names actually resolve (retrying while the resolver settles). If they do not, the change made by that run is
         rolled back to the previous resolvers and the run fails with a message. A host that was already configured is never downgraded because of a failed
         lookup, the run only fails.
+      - It also checks that /etc/resolv.conf names only the local resolver (127.0.0.53 or 127.0.0.54), because programs that read another resolver from it
+        would skip encrypted DNS. Anything else fails the run in the same way. The file itself is never changed.
     options:
       secure_vps_primary_iface:
         type: str

@@ -29,18 +29,18 @@ The default is `tunnel-only`: forgetting to say who may connect leaves the port 
 
 | Exposure | Firewall rule | Expected listener |
 |---|---|---|
-| `public` | `ufw allow <port>/<protocol>` with the id as comment, open to everyone | Expected on a non-tunnel, non-loopback address |
-| `tunnel-only` | `ufw allow in on <tunnel interface> to any port <port> proto <protocol>`, comment `<id> via tunnel` | Expected on the tunnel network |
+| `public` | `ufw allow <port>/<protocol>` with the comment `secure-vps: <id>`, open to everyone | Expected on a non-tunnel, non-loopback address |
+| `tunnel-only` | `ufw allow in on <tunnel interface> to any port <port> proto <protocol>`, comment `secure-vps: <id> via tunnel` | Expected on the tunnel network |
 | `local` | None | Not expected on any network address (loopback is ignored) |
 
 The service itself must bind to the right address. A tunnel-only service should listen on the tunnel address or loopback, not on every address.
 
 ## How the firewall rules are derived
 
-The `ufw_baseline` role validates every entry first (identifier pattern, protocol, port range, exposure) and fails before changing anything if one is invalid. It then builds one list of rules: the baseline rules, followed by one rule per `public` or `tunnel-only` service. Each rule is added only when its exact command is not already present in `ufw show added`, so repeated runs change nothing.
+Every entry is checked before the run changes anything (identifier pattern, protocol, port range, exposure, and no two entries with the same port, protocol and exposure). The `ufw_baseline` role then builds one list of rules: the baseline rules, followed by one rule per `public` or `tunnel-only` service. Each rule is added only when its exact command is not already present in `ufw show added`, so repeated runs change nothing.
 
 !!! note "Which rules does the role own?"
-    Every rule the role adds carries a comment that starts with `secure-vps:`. The role removes only such rules, and only when they are no longer wanted: a changed WireGuard port, a service you removed from the list, or the temporary SSH rule of the access cutover. It never removes a rule without that comment, for example one you added yourself, and it tells you how many such rules allow access from anywhere. Rules from a pre-release build of the collection have no such comment and are not managed; delete them by hand once with `ufw delete`.
+    Every rule the role adds carries a comment that starts with `secure-vps:`. The role removes only such rules, and only when they are no longer wanted: a changed WireGuard port, a service you removed from the list, or the temporary SSH rule of the access cutover. Renaming a service `id` is safe: the rule stays and only its comment changes. It never removes a rule without that comment, for example one you added yourself, and it tells you how many such rules allow access from anywhere, with `allow` or with `limit`. Rules from a pre-release build of the collection have no such comment. One that is identical to a rule the baseline wants takes the comment on the next run; any other is not managed, so delete it by hand once with `ufw delete`.
 
 The provider firewall is separate and is not managed by the collection. Keep it in step by hand: open a port in UFW first and then in the provider's panel, and close it in the panel first and then in UFW.
 

@@ -92,6 +92,11 @@ class ExistingTunnelNetworkTests(unittest.TestCase):
         self.assertIn("Nothing has been changed", task_named("preflight", "The existing tunnel is on the configured tunnel network")["ansible.builtin.assert"]["fail_msg"])
 
 
+def handlers(role):
+    path = os.path.join(ROOT, "roles", role, "handlers", "main.yml")
+    return yaml.safe_load(read_text(path)) if os.path.exists(path) else []
+
+
 class PreviewOnANewServerTests(unittest.TestCase):
     def test_no_baseline_task_hides_a_preview_error(self):
         for role in BASELINE_ROLES:
@@ -121,6 +126,9 @@ class PreviewOnANewServerTests(unittest.TestCase):
             self.assertTrue(runs(False, True), f"{role}: '{name}' is skipped in a real run")
             apt = next(t for t in flatten(role_tasks(role)) if "ansible.builtin.apt" in t)
             self.assertEqual(apt.get("register"), registered, f"{role}: the apt task does not register {registered}")
+            # A handler that touches the package's units is notified in a preview too, because its drop-in "would change".
+            for handler in [h for h in handlers(role) if h.get("ansible.builtin.systemd_service", {}).get("state") == "restarted" and role == "sysstat_tuning"]:
+                self.assertEqual(handler.get("when"), guard, handler["name"])
 
 
 @unittest.skipUnless(BASH, "bash is not available")

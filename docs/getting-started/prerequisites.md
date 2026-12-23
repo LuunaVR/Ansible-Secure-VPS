@@ -18,7 +18,7 @@ You only need `git` (to fetch the collection) and Ansible itself (see below) bef
 
 | Package or service | Who installs it | Why |
 |---|---|---|
-| OpenSSH server | Already on the image | The baseline hardens it. It may run socket-activated (`ssh.socket`) or as a plain `ssh.service`, depending on the image; the verification and the security watcher accept either. It must listen on port 22; the run checks this first and stops if it does not. |
+| OpenSSH server | Already on the image | The baseline hardens it. It may run socket-activated (`ssh.socket`) or as a plain `ssh.service`, depending on the image; the verification and the security watcher accept either. It must listen on port 22 and on no other port; the run checks this first and stops if it does not. |
 | `ufw`, `auditd`, `wireguard-tools`, `sysstat` | The collection | Firewall, audit logging, the tunnel, resource history. |
 | `fail2ban`, `chrony`, `unattended-upgrades` | The collection (`base_packages` role) | Banning, time synchronisation, automatic security updates. Set `base_packages_install: false` only if you provide the same protections another way; the verification then skips the checks for them. |
 | `git` | You | Needed to install the collection from a git commit. |

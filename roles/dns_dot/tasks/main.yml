@@ -46,11 +46,22 @@
         mode: "0644"
       register: dns_dot__link
 
+    # A run that was interrupted before the next step leaves the files in place, so "nothing changed" does not say that the resolver uses them.
+    - name: What does the running resolver use?
+      ansible.builtin.command: resolvectl status
+      environment:
+        LC_ALL: C
+      register: dns_dot__running
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Apply the change to the network and the resolver
       # Must happen now, before the check below; a handler would run too late, so the no-handler rule does not fit here.
       ansible.builtin.shell: networkctl reload && systemctl restart systemd-resolved  # noqa: no-handler
       changed_when: true
-      when: dns_dot__global is changed or dns_dot__link is changed
+      register: dns_dot__applied
+      when: dns_dot__global is changed or dns_dot__link is changed or '+DNSOverTLS' not in dns_dot__running.stdout.split('Link ')[0]
 
     - name: Names resolve over encrypted DNS (retried while the resolver settles)
       ansible.builtin.command: resolvectl query --legend=no example.com
@@ -58,6 +69,18 @@
       until: dns_dot__lookup.rc == 0
       retries: 6
       delay: 5
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode
+
+    # The lookup above asks systemd-resolved directly. Programs read /etc/resolv.conf instead, and one that names another resolver sends their lookups past
+    # systemd-resolved in plaintext. Checked after the change, because the change can switch on the local resolver that the file points to. Prints no address.
+    - name: Programs use the encrypted resolver (/etc/resolv.conf names only 127.0.0.53 or 127.0.0.54)
+      ansible.builtin.command:
+        argv:
+          - awk
+          - '$1 == "nameserver" { n++; if ($2 != "127.0.0.53" && $2 != "127.0.0.54") other = 1 } END { exit !(n && !other) }'
+          - /etc/resolv.conf
       changed_when: false
       check_mode: false
       when: not ansible_check_mode
@@ -71,16 +94,18 @@
       loop:
         - /etc/systemd/resolved.conf.d/10-secure-vps-dot.conf
         - "/etc/systemd/network/10-netplan-{{ secure_vps_primary_iface }}.network.d/10-secure-vps-dns-link.conf"
-      when: (dns_dot__global | default({})) is changed or (dns_dot__link | default({})) is changed
+      when: (dns_dot__global | default({})) is changed or (dns_dot__link | default({})) is changed or (dns_dot__applied | default({})) is changed
 
     - name: Apply the rollback to the network and the resolver
       ansible.builtin.shell: networkctl reload && systemctl restart systemd-resolved
       changed_when: true
-      when: (dns_dot__global | default({})) is changed or (dns_dot__link | default({})) is changed
+      when: (dns_dot__global | default({})) is changed or (dns_dot__link | default({})) is changed or (dns_dot__applied | default({})) is changed
 
     - name: Stop, encrypted DNS is not working
       ansible.builtin.fail:
         msg: >-
           Encrypted DNS did not complete; the step that failed was "{{ ansible_failed_task.name | default('unknown') }}". A change made by this run was
           rolled back to the previous resolvers; on a host that was already configured nothing was changed. If that step was the name lookup, check that
-          outbound TCP 853 is allowed (see the Recover DNS guide). Then run again.
+          outbound TCP 853 is allowed (see the Recover DNS guide). If it was the /etc/resolv.conf check, that file names a resolver other than the local one
+          (127.0.0.53), so programs would skip encrypted DNS; this role does not rewrite it. Usually it should be a symbolic link to
+          /run/systemd/resolve/stub-resolv.conf. Then run again.

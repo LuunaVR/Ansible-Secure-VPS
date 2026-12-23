@@ -15,8 +15,8 @@ What the monitoring agent sends, where, and how it keeps the channels quiet. For
 | Channel | Webhook name | Carries |
 |---|---|---|
 | uptime | `VPS_UPTIME` | The boot notice **Back Online**. Silence alerts from your external heartbeat service arrive here when you connect that service to this channel. |
-| system | `VPS_SYSTEM` | **Server Started** or **Unexpected Reboot**, filesystem freeze alerts, Netdata alarms. |
-| security | `VPS_SECURITY` | SSH logins and failures, `sudo` and `su` use, bans, changes to watched files, listener and service problems, kill switch use. |
+| system | `VPS_SYSTEM` | **Server Started** or **Unexpected Reboot**, filesystem freeze alerts, Netdata alarms, problems of the monitoring itself. |
+| security | `VPS_SECURITY` | SSH logins and failures, `sudo` and `su` use, bans, changes to watched files, listener and service problems, kill switch use, a confirmed or rolled back SSH hardening. |
 | digest | `VPS_DIGEST` | One **Daily Digest** per day. |
 
 ## Severities and colours
@@ -44,13 +44,22 @@ What the monitoring agent sends, where, and how it keeps the channels quiet. For
 | Sudo Failed, Su Failed | warning | A failed authentication, a wrong password, or a user who may not use it | none |
 | Su Used | info | A successful `su` | By, To |
 | Agent Access Revoked, Agent Access Restored | warning, info | The [kill switch](../how-to/use-the-agent-kill-switch.md) was used | none |
-| Address Banned | critical | fail2ban banned an address | Address |
+| Address Banned | critical (without the tunnel: warning, at most every 6 hours) | fail2ban banned an address | Address |
 | *Area* Changed | warning or info | A watched file changed (see below) | By, Tool |
-| Security Service Down: *unit* | critical | A unit in `monitoring_agent_watched_services` is not active | Service |
+| Security Service Down: *unit* | critical | A unit in `monitoring_agent_watched_services` is not active. For `ufw`, also when the firewall was switched off with `ufw disable` | Service |
 | Unexpected Public Listener *proto:port* | critical | A socket listens outside the tunnel network and is not expected | Listener |
 | Unexpected Tunnel Listener *proto:port* | warning | A socket on a tunnel address is not expected | Listener |
 
 **Configuration changes.** The audit log is watched, and changes are grouped into one message after a 90-second quiet period. The title names the area, for example **SSH Config Changed**. Areas that raise a **warning**: SSH Config, SSH Keys, Sudo Rules, Accounts, PAM Config, WireGuard Config. Areas that raise **info**: Firewall Config, Fail2ban Config, Audit Config, Scheduled Jobs, Services (systemd units), Admin Tools (`/usr/local/sbin`), Kernel Modules. The description lists up to six files as bullets, each marked created, modified or deleted when the audit record says so, followed by "and N more". Tool working files (for example Ansible's temporary files) are hidden, and automatic kernel module loads by the system are not reported.
+
+### Access cutover (channel: security)
+
+Sent by `secure-vps-access` once the monitoring agent is installed.
+
+| Title | Severity | When |
+|---|---|---|
+| Access Cutover Confirmed | info | `sudo secure-vps-access confirm` succeeded |
+| SSH Hardening Rolled Back | warning | The SSH hardening was put back to what it was, by hand or because the time ran out |
 
 ### Boot notice (channels: system and uptime)
 
@@ -75,12 +84,14 @@ For QEMU/KVM guests whose host periodically freezes the filesystem. Only abnorma
 
 ### Monitoring health (channel: system)
 
-Sent by the health check, which runs from its own timer and does not depend on the security watcher or the heartbeat.
+Sent by the health check, which runs from its own timer and does not depend on the security watcher or the heartbeat. It looks again after 30 seconds before it reports a service, so a restart is not reported.
 
 | Title | Severity | When |
 |---|---|---|
 | Monitoring Service Down: *unit* | critical | A monitoring unit that should be running is not (repeated every six hours while it stays down). Field: Service |
 | *unit* Is Running Again | ok | The unit is back, with Duration |
+| Monitoring Cannot Save Its State | critical | `/var/lib/vpsmon` cannot be written, for example because the disk is full. Alerts are still sent, but some may be repeated |
+| Monitoring Can Save Its State Again | ok | It can be written again, with Duration |
 
 ### Netdata (channel: system, optional)
 
@@ -118,6 +129,15 @@ Two mechanisms keep the channels quiet.
 - When the condition clears, a green **recovery message** is sent with a **Duration** field, for example how long a service was down. A recovery is only sent for a problem that was actually announced.
 
 Deleting `state.json` is safe. Open problems are announced once more, and no recovery is sent for problems that were open at the time.
+
+## Late messages
+
+A message that cannot be delivered, for example during a network outage or because the server restarts while it is being sent, is not lost:
+
+- **One-off messages** (logins, bans, file changes, the boot notice, the digest) and Netdata alarms are kept in `/var/lib/vpsmon/undelivered.json`. The health check tries again every five minutes, oldest first, so this needs the `health` component. A message whose sender was stopped halfway waits five minutes first, because it could still be on its way. A late message has "(Late)" in its title, and its description starts with the time (UTC) at which the event happened.
+- **Other stateful problems** are not kept: the next check announces a problem that is still there.
+
+At most 50 messages are kept, for at most two days. A message that Discord refuses, for example because the webhook was deleted, is dropped.
 
 ## Example embeds, in words
 

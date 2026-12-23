@@ -6,8 +6,8 @@ monitoring_agent_components:
   - digest
   - heartbeat
   - health
-# Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role
-# again with true afterwards.
+# Start and restart the watchers (security, freeze). False leaves them as they are: it does not stop a watcher that is already running (stop it with
+# systemctl for a quiet maintenance), and the health check stops expecting it. Run the role again with true afterwards.
 monitoring_agent_start_watchers: true
 # Controller-side file with the notification webhook URLs (one NAME=URL line per channel). Empty leaves an installed file alone. The value is never logged.
 monitoring_agent_webhooks_file: ""
@@ -36,7 +36,8 @@ secure_vps_wireguard_manage: true
 secure_vps_wireguard_port: 51820
 secure_vps_netdata_enabled: false
 secure_vps_services: []
-# Listeners that are expected on a public address besides SSH and the WireGuard port. A provider that assigns the address by DHCP needs "udp:68" (the DHCP client).
+# Listeners that are expected on a public address besides SSH and the WireGuard port, for example ["udp:5353"]. The DHCP client's udp:68 is recognised and
+# needs no entry.
 secure_vps_extra_public_listeners: []
 # Programs whose own UDP sockets are expected on any port while they run as the named account, for example [{program: gameserver, user: game}].
 secure_vps_expected_udp_programs: []

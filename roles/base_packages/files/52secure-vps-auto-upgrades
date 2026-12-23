@@ -1,0 +1,5 @@
+// Automatic security updates: refresh the package lists and run unattended-upgrades every day.
+// Sorts after the distribution's 20auto-upgrades, which an image can ship switched off. "Enable" is APT's main switch for all of this.
+APT::Periodic::Enable "1";
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";

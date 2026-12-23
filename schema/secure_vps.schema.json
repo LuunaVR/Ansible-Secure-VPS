@@ -115,7 +115,7 @@
     },
     "base_packages_install": {
       "type": "boolean",
-      "description": "Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing).",
+      "description": "Install and start the packages, and switch automatic security updates on. Turn off only on a host that provides the same protections another way: the verification then skips the checks for these services and for automatic updates, so it does not tell you when one is missing.",
       "default": true,
       "x-used-by-roles": [
         "base_packages",
@@ -124,7 +124,7 @@
     },
     "base_packages_names": {
       "type": "array",
-      "description": "Packages to install. Each is also the name of the service that is enabled and started.",
+      "description": "Packages to install. Each is also the name of the service that is enabled and started. With fail2ban, python3-systemd is installed too (fail2ban needs it to read the journal).",
       "default": [
         "fail2ban",
         "chrony",
@@ -182,16 +182,16 @@
         "heartbeat",
         "health"
       ],
-      "enum": [
-        "security",
-        "boot",
-        "digest",
-        "heartbeat",
-        "health",
-        "freeze"
-      ],
       "items": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "security",
+          "boot",
+          "digest",
+          "heartbeat",
+          "health",
+          "freeze"
+        ]
       },
       "x-used-by-roles": [
         "monitoring_agent",
@@ -301,7 +301,7 @@
     },
     "monitoring_agent_start_watchers": {
       "type": "boolean",
-      "description": "Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards.",
+      "description": "Start and restart the watchers (security, freeze). False leaves them as they are: it does not stop a watcher that is already running (stop it with systemctl for a quiet maintenance), and the health check stops expecting it, so a stopped watcher is not reported. Run the role again with true afterwards.",
       "default": true,
       "x-used-by-roles": [
         "monitoring_agent"
@@ -503,6 +503,7 @@
       "default": false,
       "x-used-by-roles": [
         "monitoring_agent",
+        "preflight",
         "ufw_baseline",
         "verify_baseline"
       ]
@@ -572,6 +573,7 @@
       },
       "x-used-by-roles": [
         "monitoring_agent",
+        "preflight",
         "ufw_baseline",
         "verify_baseline"
       ]

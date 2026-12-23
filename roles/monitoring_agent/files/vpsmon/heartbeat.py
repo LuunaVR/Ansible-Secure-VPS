@@ -1,11 +1,14 @@
 """Heartbeat client: pings an external dead-man's-switch URL (for example a Healthchecks.io check) once per run.
 
-The URL is read from a root-only file and never appears on a command line. If the file does not exist yet, this does nothing.
+The URL is read from a root-only file and never appears on a command line. If the file does not exist yet, this does nothing; a URL that is not a plain https
+link is refused without printing it.
 """
 import os
 import sys
 import urllib.error
 import urllib.request
+
+from vpsmon.notify import plain_link
 
 URL_FILE = os.environ.get("VPSMON_HEARTBEAT_URL_FILE", "/etc/vpsmon/heartbeat.url")
 
@@ -16,7 +19,10 @@ def read_url(path=None):
             url = fh.read().strip()
     except FileNotFoundError:
         return None
-    return url if url.startswith("https://") else None
+    if url and not plain_link(url):
+        sys.stderr.write(f"vpsmon-heartbeat: the content of {path or URL_FILE} is not one plain https link and is ignored\n")
+        return None
+    return url or None
 
 
 def ping(url, timeout=10, opener=urllib.request.urlopen):

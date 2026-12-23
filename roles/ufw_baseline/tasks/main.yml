@@ -19,6 +19,17 @@
   loop_control:
     label: "{{ item.id | default('?') }}"
 
+# UFW keeps one rule per port, protocol and interface, so two entries for the same one would take the rule from each other at every run.
+- name: No two declared services share a port, protocol and exposure
+  ansible.builtin.assert:
+    that: >-
+      secure_vps_services | map(attribute='port') | map('int')
+      | zip(secure_vps_services | map(attribute='protocol', default='tcp'), secure_vps_services | map(attribute='exposure', default='tunnel-only'))
+      | map('join', '/') | unique | list | length == secure_vps_services | length
+    fail_msg: >-
+      Two entries of secure_vps_services have the same port, protocol and exposure. Keep one entry for each. No firewall rule has been changed.
+    quiet: true
+
 - name: UFW installed
   ansible.builtin.apt:
     name: ufw
@@ -31,6 +42,7 @@
   register: ufw_baseline__ufw_added
   changed_when: false
   check_mode: false
+  failed_when: ufw_baseline__ufw_added.rc != 0 and not (ansible_check_mode and ufw_baseline__installed is changed)  # a preview on a new server has no ufw yet
   no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
 
 - name: Current status and default policies
@@ -38,6 +50,7 @@
   register: ufw_baseline__ufw_status
   changed_when: false
   check_mode: false
+  failed_when: ufw_baseline__ufw_status.rc != 0 and not (ansible_check_mode and ufw_baseline__installed is changed)
   no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
 
 - name: Has the access cutover been confirmed?
@@ -45,22 +58,16 @@
     path: "{{ secure_vps_access_state_dir }}/access-confirmed"
   register: ufw_baseline__access_marker
 
-- name: Was SSH reachable from the internet before this run? (no firewall, a rule for it, or the temporary rule of an earlier run)
+# A rule that allows SSH from one address only is not public: it stays as it is, and the temporary rule must not open SSH to everyone beside it. A firewall
+# that lets everything in by default has SSH open without a rule for it, unless a rule closes it to everyone.
+- name: Was SSH reachable from the internet before this run? (no firewall, an open default, a rule for it, or the temporary rule of an earlier run)
   ansible.builtin.set_fact:
     ufw_baseline__ssh_public_before: >-
       {{ 'Status: active' not in ufw_baseline__ufw_status.stdout
-      or ufw_baseline__ufw_status.stdout is search('(?m)^(22(/tcp)?|OpenSSH)( +[(]v6[)])? +(ALLOW|LIMIT)')
+      or ufw_baseline__ufw_status.stdout is search('(?m)^(22(/tcp)?( +[(]OpenSSH( [(]v6[)])?[)])?|OpenSSH)( +[(]v6[)])? +(ALLOW|LIMIT)( +IN)? +Anywhere')
+      or ('allow (incoming)' in ufw_baseline__ufw_status.stdout
+          and ufw_baseline__ufw_status.stdout is not search('(?m)^22(/tcp)?( +[(]OpenSSH[)])? +(DENY|REJECT)( +IN)? +Anywhere'))
       or 'secure-vps: transitional ssh' in ufw_baseline__ufw_added.stdout }}
-
-- name: Default policy for incoming traffic
-  ansible.builtin.command: ufw default deny incoming
-  changed_when: true  # runs only when the policy is not already deny, so it always changes something
-  when: "'deny (incoming)' not in ufw_baseline__ufw_status.stdout"
-
-- name: Default policy for outgoing traffic
-  ansible.builtin.command: ufw default allow outgoing
-  changed_when: true  # runs only when the policy is not already allow, so it always changes something
-  when: "'allow (outgoing)' not in ufw_baseline__ufw_status.stdout"
 
 - name: IPv6 rules are enforced too (UFW ignores IPv6 entirely when this is off)
   ansible.builtin.lineinfile:
@@ -116,11 +123,48 @@
       secure_vps_no_log to false on a disposable host to see the command output.
     quiet: true
 
+- name: Rules in place after the additions, as commands
+  ansible.builtin.command: ufw show added
+  register: ufw_baseline__ufw_after
+  changed_when: false
+  check_mode: false
+  failed_when: ufw_baseline__ufw_after.rc != 0 and not (ansible_check_mode and ufw_baseline__installed is changed)
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
+
+# ufw can accept a rule and still not store it: a kernel without the module behind `limit` prints "Skipping unsupported rule" and exits 0. With the
+# default policy deny, a missing SSH rule would then lock the administrator out, so every wanted rule has to be seen in the listing before a rule is removed,
+# a default policy is changed or the firewall is enabled.
+- name: Every wanted rule is really in place
+  ansible.builtin.assert:
+    that: ufw_baseline__missing | length == 0
+    fail_msg: >-
+      {{ ufw_baseline__missing | length }} wanted firewall rule(s) are not in place although ufw accepted the commands (a kernel that does not support a
+      rule type, such as the rate limit for SSH, is the usual cause). No rule was removed and the firewall was not enabled by this run. Run
+      'ufw show added' and 'ufw status verbose' on the server to see what is in place.
+    quiet: true
+  vars:
+    ufw_baseline__missing: "{{ ufw_baseline__ufw_rules | map('regex_replace', '^', 'ufw ') | reject('in', ufw_baseline__ufw_after.stdout) | list }}"
+  when: not ansible_check_mode
+
+# From here on access can be taken away, so it comes after the check above: a run that stops before this point has only added rules, and whoever could
+# connect before still can. The default policies matter on a firewall that is already on; one that is off is switched on last.
+- name: Default policy for incoming traffic
+  ansible.builtin.command: ufw default deny incoming
+  changed_when: true  # runs only when the policy is not already deny, so it always changes something
+  when: "'deny (incoming)' not in ufw_baseline__ufw_status.stdout"
+
+- name: Default policy for outgoing traffic
+  ansible.builtin.command: ufw default allow outgoing
+  changed_when: true  # runs only when the policy is not already allow, so it always changes something
+  when: "'allow (outgoing)' not in ufw_baseline__ufw_status.stdout"
+
+# Compared without the comments: for a service whose id changed, UFW has only updated the comment of the same rule, and a delete ignores comments, so
+# deleting the "old" rule would close the port that is still wanted.
 - name: Managed rules that earlier runs added and that are no longer wanted (a changed port, a removed service, a closed temporary rule)
   ansible.builtin.set_fact:
     ufw_baseline__obsolete: >-
       {{ ufw_baseline__ufw_added.stdout_lines | select('search', "comment 'secure-vps: ")
-      | reject('in', ufw_baseline__ufw_rules | map('regex_replace', '^', 'ufw ') | list) | list }}
+      | reject('search', '^ufw (' ~ (ufw_baseline__ufw_rules | map('regex_replace', " comment '.*'$", '') | map('regex_escape') | join('|')) ~ ") comment 'secure-vps: ") | list }}
 
 - name: Remove the obsolete managed rules (rules without the secure-vps comment are never touched)
   ansible.builtin.command: "ufw --force delete {{ item | regex_replace('^ufw ', '') | regex_replace(\" comment '.*'$\", '') }}"
@@ -140,27 +184,6 @@
       not be removed. The details are hidden because they carry ports and the tunnel interface. Run 'ufw status numbered' on the server to see them.
     quiet: true
 
-- name: Rules in place after the changes, as commands
-  ansible.builtin.command: ufw show added
-  register: ufw_baseline__ufw_after
-  changed_when: false
-  check_mode: false
-  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
-
-# ufw can accept a rule and still not store it: a kernel without the module behind `limit` prints "Skipping unsupported rule" and exits 0. With the
-# default policy deny, a missing SSH rule would then lock the administrator out, so every wanted rule has to be seen in the listing before the firewall is enabled.
-- name: Every wanted rule is really in place
-  ansible.builtin.assert:
-    that: ufw_baseline__missing | length == 0
-    fail_msg: >-
-      {{ ufw_baseline__missing | length }} wanted firewall rule(s) are not in place although ufw accepted the commands (a kernel that does not support a
-      rule type, such as the rate limit for SSH, is the usual cause). The firewall was not enabled by this run. Run 'ufw show added' and 'ufw status verbose'
-      on the server to see what is in place.
-    quiet: true
-  vars:
-    ufw_baseline__missing: "{{ ufw_baseline__ufw_rules | map('regex_replace', '^', 'ufw ') | reject('in', ufw_baseline__ufw_after.stdout) | list }}"
-  when: not ansible_check_mode
-
 - name: Enable ufw
   ansible.builtin.command: ufw --force enable
   changed_when: true  # runs only while the firewall is not active
@@ -171,12 +194,16 @@
   register: ufw_baseline__final
   changed_when: false
   check_mode: false
+  failed_when: ufw_baseline__final.rc != 0 and not (ansible_check_mode and ufw_baseline__installed is changed)
   no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds ports and the tunnel interface
 
+# A "limit" rule lets everyone in too, only more slowly. A rule for one address or network is not public, but one for "any address, source port 53" is: a sender
+# chooses its own port. The collection's own limit rule (SSH without a tunnel) carries the ownership comment.
 - name: Rules this collection does not own that allow access from anywhere (reported, never removed)
   vars:
     ufw_baseline__unmanaged: >-
-      {{ ufw_baseline__final.stdout_lines | select('search', 'ALLOW IN') | reject('search', ' on ' ~ secure_vps_tunnel_iface ~ ' ')
+      {{ ufw_baseline__final.stdout_lines | select('search', '(ALLOW|LIMIT) IN ')
+      | reject('search', ' IN +([0-9]{1,3}([.][0-9]{1,3}){3}|[0-9a-fA-F]*:[0-9a-fA-F:.]*)(/[0-9]+)?( |$)') | reject('search', ' on ' ~ secure_vps_tunnel_iface ~ ' +(ALLOW|LIMIT) IN')
       | reject('search', '# secure-vps: ') | list }}
   ansible.builtin.debug:
     msg: >-

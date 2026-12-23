@@ -142,11 +142,15 @@ def read_rows(path=None, since_ts=0.0):
     path = path or CSV_PATH
     rows = []
     try:
-        with open(path, newline="", encoding="utf-8") as fh:
+        with open(path, newline="", encoding="utf-8", errors="replace") as fh:
             for r in csv.DictReader(fh):
-                ts = dt.datetime.strptime(r["ts_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp()
+                try:
+                    ts = dt.datetime.strptime(r["ts_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp()
+                    row = {"ts": ts, "freeze_ms": float(r["freeze_ms"]), "probe_ms": float(r["probe_ms"]) if r["probe_ms"] else None, "load1": float(r["load1"] or 0)}
+                except (ValueError, KeyError, TypeError):
+                    continue  # a line cut off by a crash; it must not stop the daily digest
                 if ts >= since_ts:
-                    rows.append({"ts": ts, "freeze_ms": float(r["freeze_ms"]), "probe_ms": float(r["probe_ms"]) if r["probe_ms"] else None, "load1": float(r["load1"] or 0)})
+                    rows.append(row)
     except FileNotFoundError:
         pass
     return rows
@@ -171,12 +175,15 @@ def read_lag(path=None, since_ts=0.0):
     path = path or LAG_CSV
     out = []
     try:
-        with open(path, newline="", encoding="utf-8") as fh:
+        with open(path, newline="", encoding="utf-8", errors="replace") as fh:
             for r in csv.DictReader(fh):
-                ts = dt.datetime.strptime(r["ts_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp()
-                if ts >= since_ts:
-                    out.append((ts, r["event"], float(r["lag_s"])))
-    except (FileNotFoundError, ValueError, KeyError):
+                try:
+                    row = (dt.datetime.strptime(r["ts_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp(), r["event"], float(r["lag_s"]))
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if row[0] >= since_ts:
+                    out.append(row)
+    except FileNotFoundError:
         pass
     return out
 

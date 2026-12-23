@@ -30,6 +30,11 @@ Reinstall over the old version:
 
 ```bash
 sudo -i
+```
+
+In the root shell:
+
+```bash
 cd /opt/secure-vps
 ansible-galaxy collection install -r requirements.yml -p collections --force
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
@@ -45,6 +50,8 @@ ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_v
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml --check
 ```
 
+The run checks your variables first. A newer release can check more, so it may stop at a value that an older one accepted; it names the variable, and nothing has been changed.
+
 Read what would change and ask whether each change is expected for the release you read. Use `--check` without `--diff`, because rendered files may contain values from your environment.
 
 !!! note
@@ -54,12 +61,20 @@ Read what would change and ask whether each change is expected for the release y
 
 ```bash
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
+```
+
+!!! warning "Confirm again if the SSH settings changed"
+    If the update changed the SSH hardening, the run ends with a message that says so. The change reverts by itself after 10 minutes unless you confirm it, also on a server you confirmed before. Keep this session open, connect through the tunnel in a **new** terminal, and run `sudo secure-vps-access confirm` there. If the new session does not work, `sudo secure-vps-access rollback` in the open one goes back at once.
+
+`sudo secure-vps-access status` shows whether a rollback is still waiting. Then apply the monitoring:
+
+```bash
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml
 ```
 
 New monitoring code restarts the watchers on its own. If you want a quiet window, see [Operate notifications](operate-notifications.md#pause-the-watchers-for-maintenance).
 
-Run the baseline once more: the second run must report `changed=0`.
+The first run after an update reports changes for every new or changed file. Run the baseline once more: this second run must report `changed=0`.
 
 !!! note "Firewall rules from a pre-release build"
     Rules that an earlier build added carry no `secure-vps:` comment. A rule that is identical to one the baseline wants takes the comment on the next run and is managed from then on. Any other such rule is not managed: the baseline keeps it and reports the ones that allow access from anywhere, so delete the ones you do not need by hand. See [firewall rule ownership](../decisions/0014-firewall-rule-ownership.md).
@@ -72,6 +87,8 @@ Run the baseline once more: the second run must report `changed=0`.
 ```bash
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.verify -e @host_vars.yml
 ```
+
+A newer release can also check more here, so a server that passed before can now fail a check. The usual causes are in [Verify and reboot](../getting-started/verify-and-reboot.md#common-failures-on-a-first-run).
 
 If the update changed something that needs a reboot (a kernel setting, a unit), reboot and verify again, as in [Verify and reboot](../getting-started/verify-and-reboot.md). Send a test notification with `sudo vpsmon-notify test`.
 

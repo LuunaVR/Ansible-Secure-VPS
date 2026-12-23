@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -29,6 +30,7 @@ SENSITIVE = [
     ("access_cutover", "Access cutover tool", "diff"), ("access_cutover", "Current firewall status", "no_log_var"),
     ("ufw_baseline", "Remove the obsolete managed rules", "no_log_var"), ("ufw_baseline", "Firewall status after the changes", "no_log_var"),
     ("preflight", "Effective SSH configuration", "no_log_var"),
+    ("verify_baseline", "Verification settings", "no_log_var"), ("verify_baseline", "Verification settings", "diff"),
 ]
 
 
@@ -102,8 +104,12 @@ class VerifierRedactionTests(unittest.TestCase):
     SCRIPT = "roles/verify_baseline/files/verify-baseline.sh"
 
     def run_script(self, redact):
-        env = dict(os.environ, VERIFY_REDACT=redact, VERIFY_ADMIN_USER="zebra-" + "admin-9", VERIFY_WG_PORT="40123", VERIFY_TUNNEL_PREFIX="198.51.100.")
-        return subprocess.run([BASH, self.SCRIPT], capture_output=True, text=True, env=env, cwd=ROOT, timeout=300).stdout
+        with tempfile.TemporaryDirectory() as folder:
+            fakes = os.path.join(folder, "fakes.sh").replace("\\", "/")
+            with open(fakes, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("ssh() { return 255; }\nfind() { :; }\n")  # no login attempt on the machine that runs the tests, and no search of its disk
+            env = dict(os.environ, BASH_ENV=fakes, VERIFY_REDACT=redact, VERIFY_ADMIN_USER="zebra-" + "admin-9", VERIFY_WG_PORT="40123", VERIFY_TUNNEL_PREFIX="198.51.100.")
+            return subprocess.run([BASH, self.SCRIPT], capture_output=True, text=True, env=env, cwd=ROOT, timeout=300).stdout
 
     def test_failure_details_are_withheld_when_redacting(self):
         out = self.run_script("yes")

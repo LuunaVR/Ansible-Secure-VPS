@@ -16,6 +16,7 @@ argument_specs:
         security watcher and of the heartbeat, because a stopped watcher does not mean the host is offline.
       - The optional freeze monitor records periodic filesystem freezes of a QEMU/KVM guest agent and the journal delivery delays, and alerts only on abnormal behaviour.
       - Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files and installed root-only; they are never logged or put on a command line.
+      - Where fail2ban is installed, makes it write its log to the systemd journal, because the watcher and the digest read its bans there.
       - Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run as root. It can post to the system channel only, with Netdata-specific
         problem keys.
     options:
@@ -55,7 +56,10 @@ argument_specs:
       monitoring_agent_start_watchers:
         type: bool
         default: true
-        description: Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards.
+        description: >-
+          Start and restart the watchers (security, freeze). False leaves them as they are: it does not stop a watcher that is already running (stop it with
+          systemctl for a quiet maintenance), and the health check stops expecting it, so a stopped watcher is not reported. Run the role again with true
+          afterwards.
       monitoring_agent_webhooks_file:
         type: path
         default: ""

@@ -176,7 +176,7 @@ class AdministratorKeyPreflightTests(unittest.TestCase):
 
 
 class FirewallRuleCheckTests(unittest.TestCase):
-    """The verification reports every allow-in rule that is not bound to the tunnel interface, including one bound to a public interface."""
+    """The verification reports every rule that lets everyone in and is not bound to the tunnel interface, including one bound to a public interface."""
 
     STATUS = "\n".join([
         "51820/udp                  ALLOW IN    Anywhere",
@@ -203,9 +203,9 @@ class FirewallRuleCheckTests(unittest.TestCase):
             self.skipTest("bash cannot run here")
         return [" ".join(part.split()) for part in done.stdout.splitlines()]
 
-    def test_public_rules_are_flagged_whatever_their_interface_and_tunnel_rules_are_not(self):
+    def test_public_rules_are_flagged_whatever_their_interface_but_not_tunnel_rules_or_a_rule_for_one_address(self):
         flagged = self.flagged()
-        self.assertEqual(flagged, ["22/tcp ALLOW IN 203.0.113.7", "80/tcp on eth0 ALLOW IN Anywhere", "8080/tcp (v6) on eth0 ALLOW IN Anywhere (v6)"])
+        self.assertEqual(flagged, ["80/tcp on eth0 ALLOW IN Anywhere", "8080/tcp (v6) on eth0 ALLOW IN Anywhere (v6)"])
 
 
 if __name__ == "__main__":

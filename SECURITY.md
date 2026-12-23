@@ -4,10 +4,6 @@
 
 Please do not open a public issue for a security problem. Use GitHub's private vulnerability reporting: on the repository's Security tab choose "Report a vulnerability". Include what you found, how to reproduce it, and which version or commit you tested. Do not include real server addresses, keys or credentials.
 
-Private vulnerability reporting is available to outside reporters once the repository is public. While the repository is private there is no outside reporting channel.
-
-If the "Report a vulnerability" button is missing, open a public issue that says only that you have a security report and asks for a private channel. Do not put any details in it.
-
 You can expect an acknowledgement, and a fix or a decision as soon as the maintainer is able to provide one. This is a one-person project without a service-level commitment.
 
 ## Scope

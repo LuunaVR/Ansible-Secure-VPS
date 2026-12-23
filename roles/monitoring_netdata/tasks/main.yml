@@ -156,7 +156,17 @@
     mode: "0640"
   notify: Restart netdata
 
-- name: Ping collector (internet and gateway)
+# Some providers' gateways never answer a ping. Watching one of those would raise a critical alarm that never clears.
+- name: Does the gateway answer a ping?
+  ansible.builtin.command: "ping -c 3 -W 1 -q {{ ansible_facts.default_ipv4.gateway }}"
+  register: monitoring_netdata__gateway_ping
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true  # the address identifies the provider
+  when: ansible_facts.default_ipv4.gateway is defined
+
+- name: Ping collector (internet, and the gateway when it answers)
   diff: false  # the rendered file holds environment-specific values
   ansible.builtin.template:
     src: ping.conf.j2

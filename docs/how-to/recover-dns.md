@@ -8,31 +8,46 @@ This page applies only if you enabled it.
 
 Names do not resolve, for example `resolvectl query example.com` fails or `apt` cannot find its mirrors, but connections to raw IP addresses work. The tunnel keeps working, because it uses addresses, not names. The console always works without DNS.
 
+The baseline can also stop with **Encrypted DNS did not complete**. The message names the step that failed: the name lookup, or the check of `/etc/resolv.conf` (step 2 of [Diagnose](#diagnose)). A file that names another resolver already stops the run at its start, before anything is changed.
+
 ## Diagnose
 
 Connect through the tunnel (or use the console) and work through these:
 
 1. **What is resolved using?** The servers should be the encrypted ones, with DNS-over-TLS on:
 
-   ```bash
-   resolvectl status
-   ```
+    ```bash
+    resolvectl status
+    ```
 
-2. **Is TCP 853 reachable?** The resolver addresses are in the managed drop-in. Test the first one:
+2. **Do programs use it?** `/etc/resolv.conf` must name only the local resolver, `127.0.0.53` or `127.0.0.54`:
 
-   ```bash
-   resolver=$(awk -F'[= #]' '/^DNS=/{print $2}' /etc/systemd/resolved.conf.d/10-secure-vps-dot.conf)
-   timeout 5 bash -c "</dev/tcp/$resolver/853" && echo open
-   ```
+    ```bash
+    grep ^nameserver /etc/resolv.conf
+    ```
 
-   If it does not print `open`, your network or provider blocks port 853, or the resolver is down.
-3. **What does the resolver log say?**
+    If it names another address, programs skip encrypted DNS. The baseline then stops and rolls back a DNS change it made in that run, and the verification reports `programs use the encrypted resolver`. Neither changes the file. Usually it should be this link; set it and run the baseline again:
 
-   ```bash
-   journalctl -u systemd-resolved --since -15min
-   ```
+    ```bash
+    sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+    ```
 
-4. **Is it one name or everything?** A DNSSEC validation failure affects only the one failing domain (that is DNSSEC working). If every name fails, look at the connection (step 2).
+3. **Is TCP 853 reachable?** The resolver addresses are in the managed drop-in. Test the first one:
+
+    ```bash
+    resolver=$(awk -F'[= #]' '/^DNS=/{print $2}' /etc/systemd/resolved.conf.d/10-secure-vps-dot.conf)
+    timeout 5 bash -c "</dev/tcp/$resolver/853" && echo open
+    ```
+
+    If it does not print `open`, your network or provider blocks port 853, or the resolver is down.
+
+4. **What does the resolver log say?**
+
+    ```bash
+    journalctl -u systemd-resolved --since -15min
+    ```
+
+5. **Is it one name or everything?** A DNSSEC validation failure affects only the one failing domain (that is DNSSEC working). If every name fails, look at the connection (step 3).
 
 ## Temporary relief
 
@@ -81,19 +96,24 @@ resolvectl query example.com
 
 1. Remove the relief file and restart the resolver:
 
-   ```bash
-   sudo rm /etc/systemd/resolved.conf.d/90-temporary-relief.conf
-   sudo systemctl restart systemd-resolved
-   ```
+    ```bash
+    sudo rm /etc/systemd/resolved.conf.d/90-temporary-relief.conf
+    sudo systemctl restart systemd-resolved
+    ```
 
 2. If you changed the managed files by hand instead, run the baseline again. The `dns_dot` role puts them back, and the play reloads the network configuration and restarts the resolver:
 
-   ```bash
-   sudo -i
-   cd /opt/secure-vps
-   export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
-   ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
-   ```
+    ```bash
+    sudo -i
+    ```
+
+    In the root shell:
+
+    ```bash
+    cd /opt/secure-vps
+    export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
+    ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.baseline -e @host_vars.yml
+    ```
 
 3. Confirm with `resolvectl status` and run the [verification](../getting-started/verify-and-reboot.md).
 

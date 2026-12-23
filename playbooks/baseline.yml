@@ -6,6 +6,7 @@
 - name: Secured baseline
   hosts: all
   become: true
+  force_handlers: true  # a run that stops halfway still reloads what it changed, so no service keeps running on settings the files no longer hold
   roles:
     - role: luunavr.secure_vps.preflight
     - role: luunavr.secure_vps.base_packages

@@ -3,14 +3,15 @@ argument_specs:
   main:
     short_description: Read-only verification of the host against the secured baseline
     description:
-      - Copies the verification script to the host, runs it as root and fails when a check fails. About 60 checks cover the effective SSH configuration,
-        accounts and su restriction, the administrator's key and sudo password, the access cutover, the firewall (including IPv6, stale tunnel rules and
-        unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, sysstat, audit rules, fail2ban,
-        monitoring and Netdata exposure, setuid hygiene and secret file permissions.
+      - Copies the verification script to the host, runs it as root and fails when a check fails. About 75 checks cover the effective SSH configuration, what
+        the running sshd offers, accounts and su restriction, the administrator's key and sudo password, the access cutover and a pending SSH rollback, the
+        firewall (including IPv6, stale tunnel rules and unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS,
+        services, automatic updates, sysstat, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.
       - Expectations follow the selected features. The agent account, the tunnel, the base packages, encrypted DNS, Netdata and each monitoring component are
         only checked when they are enabled, a declared public service is expected rather than reported, and Discord webhooks and the heartbeat URL
         that are not configured yet are skipped, not failed.
-      - It changes nothing on the host apart from placing the script.
+      - It changes nothing on the host apart from placing the script and its settings (/var/lib/secure-vps/verify.env), which the script reads again when
+        it is run by hand.
     options:
       secure_vps_extra_public_listeners:
         type: list

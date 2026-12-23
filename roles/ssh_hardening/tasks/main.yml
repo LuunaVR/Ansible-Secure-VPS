@@ -27,7 +27,16 @@
     path: /etc/ssh/sshd_config.d/00-hardening.conf
   register: ssh_hardening__dropin_before
 
-- name: Rollback point is the drop-in as it is now (kept unchanged while a rollback is armed)
+- name: Would this run change the drop-in? (nothing is written here; only a real change gets a new rollback point and a confirmation window)
+  # No mode on purpose: a file that only has the wrong mode or owner is repaired below, without a new rollback point.
+  ansible.builtin.template:  # noqa: risky-file-permissions
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+  check_mode: true
+  diff: false  # the task that writes the file shows it
+  register: ssh_hardening__planned
+
+- name: Rollback point is the drop-in as it is now (kept unchanged while a rollback is armed, and by a run that changes nothing)
   ansible.builtin.copy:
     src: /etc/ssh/sshd_config.d/00-hardening.conf
     remote_src: true
@@ -36,6 +45,7 @@
     group: root
     mode: "0600"
   when:
+    - ssh_hardening__planned is changed
     - ssh_hardening__tool.stat.exists
     - not ssh_hardening__armed.stat.exists
     - ssh_hardening__dropin_before.stat.exists
@@ -49,6 +59,7 @@
     group: root
     mode: "0600"
   when:
+    - ssh_hardening__planned is changed
     - ssh_hardening__tool.stat.exists
     - not ssh_hardening__armed.stat.exists
     - not ssh_hardening__dropin_before.stat.exists
@@ -59,6 +70,17 @@
     path: "{{ secure_vps_access_state_dir }}/rollback/00-hardening.conf.{{ 'absent' if ssh_hardening__dropin_before.stat.exists else 'prev' }}"
     state: absent
   when:
+    - ssh_hardening__planned is changed
+    - ssh_hardening__tool.stat.exists
+    - not ssh_hardening__armed.stat.exists
+    - not ansible_check_mode
+
+# Armed before the file is written, so a run that is interrupted at any point never leaves a new configuration behind that nothing will revert.
+- name: Arm the automatic rollback (the hardening is about to change; the new access path has to be confirmed within the confirmation window)
+  ansible.builtin.command: /usr/local/sbin/secure-vps-access arm
+  changed_when: true
+  when:
+    - ssh_hardening__planned is changed
     - ssh_hardening__tool.stat.exists
     - not ssh_hardening__armed.stat.exists
     - not ansible_check_mode
@@ -74,14 +96,17 @@
   register: ssh_hardening__dropin
   notify: Reload ssh
 
-- name: Arm the automatic rollback (the hardening changed; the new access path has to be confirmed within the confirmation window)
-  ansible.builtin.command: /usr/local/sbin/secure-vps-access arm
-  changed_when: true
+- name: Reload sshd now (a run that stops in a later role would otherwise leave sshd on the old settings while the file says it is hardened)
+  ansible.builtin.meta: flush_handlers
+
+- name: Reload sshd while a rollback is armed (an earlier run may have been interrupted between writing the drop-in and reloading sshd)
+  ansible.builtin.systemd_service:
+    name: "{{ ssh_hardening_service }}"
+    state: reloaded
+  changed_when: false  # sshd reads the files again, nothing on the host changes
   when:
-    - ssh_hardening__dropin is changed
-    - ssh_hardening__tool.stat.exists
-    - not ssh_hardening__armed.stat.exists
-    - not ansible_check_mode
+    - ssh_hardening__armed.stat.exists
+    - ssh_hardening__dropin is not changed
 
 - name: Does this host use cloud-init?
   ansible.builtin.stat:

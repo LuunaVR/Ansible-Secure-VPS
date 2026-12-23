@@ -35,12 +35,45 @@
   check_mode: false
   no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds the host's SSH settings
 
-- name: The sshd service listens on port 22 (the firewall rules and the monitoring assume it)
+# `sshd -T` shows only what sshd's own files say. With socket activation the port comes from ssh.socket, and a service that was not reloaded still
+# listens on its old port, so the sockets are asked too (only read; no module reports them). Sockets of single sessions (forwarded ports) belong to other
+# processes and do not count.
+- name: Listening addresses of the SSH socket unit
+  ansible.builtin.command: systemctl show --property=ActiveState --property=Listen ssh.socket  # noqa: command-instead-of-module
+  register: preflight__ssh_socket
+  changed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing can hold addresses
+
+- name: Main process of the SSH service
+  ansible.builtin.command: systemctl show --property=MainPID ssh.service  # noqa: command-instead-of-module
+  register: preflight__ssh_service
+  changed_when: false
+  check_mode: false
+
+- name: Listening TCP sockets and the processes that hold them
+  ansible.builtin.command: ss -Hltnp
+  register: preflight__listeners
+  changed_when: false
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the listing holds addresses and ports
+
+- name: Ports that sshd is configured for or listens on
+  ansible.builtin.set_fact:
+    preflight__ssh_ports: >-
+      {{ (preflight__sshd_config.stdout | regex_findall('(?m)^port ([0-9]+)$'))
+      + ((preflight__ssh_socket.stdout | regex_findall('(?m)^Listen=.*:([0-9]+) [(]Stream[)]$')) if 'ActiveState=active' in preflight__ssh_socket.stdout else [])
+      + (preflight__listeners.stdout_lines | select('search', 'pid=' ~ (preflight__ssh_service.stdout | regex_findall('[0-9]+') | first | default('0')) ~ ',')
+      | map('split') | map(attribute=3) | map('regex_findall', ':([0-9]+)$') | flatten) }}
+  no_log: "{{ secure_vps_no_log | bool }}"
+
+- name: The sshd service listens on port 22 and on no other port (the firewall rules and the monitoring assume it)
   ansible.builtin.assert:
-    that: "'22' in (preflight__sshd_config.stdout | regex_findall('(?m)^port ([0-9]+)$'))"
+    that: preflight__ssh_ports | unique | list == ['22']
     fail_msg: >-
-      sshd is not configured for port 22. The firewall rules and the monitoring assume port 22; a different port would lock you out once the firewall is on.
-      Nothing has been changed.
+      sshd is configured for, or listens on, a port other than 22. The firewall rules and the monitoring assume port 22; a different port would lock you out
+      once the firewall is on. Check Port in sshd's configuration and ListenStream in ssh.socket (systemctl cat ssh.socket), set them to 22, restart that
+      unit and run again. Nothing has been changed.
     quiet: true
 
 - name: Account and group names are plain lowercase Linux names, and not root
@@ -69,6 +102,52 @@
       accounts_key_from may contain only digits, hexadecimal letters and the characters . : , * ? / ! - (an OpenSSH address list).
       Nothing has been changed.
     quiet: true
+
+# The firewall role opens the ports of these services and runs last: a mistake found there would stop the run after SSH was already changed.
+- name: The declared services are valid
+  ansible.builtin.assert:
+    that:
+      - item.id is defined and item.id is match('^[a-z0-9][a-z0-9_-]*$')
+      - item.protocol | default('tcp') in ['tcp', 'udp']
+      - item.port is defined and (item.port | int) >= 1 and (item.port | int) <= 65535
+      - item.exposure | default('tunnel-only') in ['public', 'tunnel-only', 'local']
+      - (item.port | default(0) | int) != 22 or (item.protocol | default('tcp')) != 'tcp'
+      - (item.exposure | default('tunnel-only')) != 'tunnel-only' or (secure_vps_wireguard_manage | bool)
+    fail_msg: >-
+      An entry of secure_vps_services is not valid (id, protocol tcp|udp, port 1-65535 and not tcp 22, exposure public|tunnel-only|local; tunnel-only, the
+      default, needs the WireGuard tunnel, so it is not possible when secure_vps_wireguard_manage is off). Nothing has been changed.
+    quiet: true
+  loop: "{{ secure_vps_services }}"
+  loop_control:
+    label: service
+
+- name: No service is declared twice
+  vars:
+    preflight__services: >-
+      {% for service in secure_vps_services %}{{ service.port }}/{{ service.protocol | default('tcp') }}/{{ service.exposure | default('tunnel-only') }} {% endfor %}
+  ansible.builtin.assert:
+    that: ((preflight__services | default('', true)).split() | unique | list | length) == (secure_vps_services | length)
+    fail_msg: Two entries of secure_vps_services have the same port, protocol and exposure. Nothing has been changed.
+    quiet: true
+
+# ufw keeps one rule for a port: the second one only changes its comment, and the firewall role would stop at the end of the run.
+- name: No service uses a port whose firewall rule the baseline makes itself
+  ansible.builtin.assert:
+    that:
+      - >-
+        item.id | default('') == 'wireguard' or (item.port | int) != (secure_vps_wireguard_port | int) or item.protocol | default('tcp') != 'udp'
+        or item.exposure | default('tunnel-only') != 'public'
+      - >-
+        item.id | default('') == 'netdata' or (item.port | int) != 19999 or item.protocol | default('tcp') != 'tcp'
+        or item.exposure | default('tunnel-only') != 'tunnel-only' or not (secure_vps_netdata_enabled | bool)
+    fail_msg: >-
+      An entry of secure_vps_services opens a port that the baseline opens itself: the WireGuard port (secure_vps_wireguard_port), or the Netdata port
+      (19999/tcp) while secure_vps_netdata_enabled is on. Remove the entry. Nothing has been changed.
+    quiet: true
+  loop: "{{ secure_vps_services }}"
+  loop_control:
+    label: service
+  when: secure_vps_wireguard_manage | bool
 
 - name: Tunnel inputs (only when WireGuard is managed)
   when: secure_vps_wireguard_manage | bool
@@ -151,6 +230,15 @@
         path: "{{ wireguard_bootstrap_conf_dir | default('/etc/wireguard') }}/{{ secure_vps_tunnel_iface }}.conf"
       register: preflight__wg_conf
 
+    - name: A new tunnel has at least one peer (the baseline would otherwise stop after SSH was already changed)
+      ansible.builtin.assert:
+        that: wireguard_bootstrap_peers | length > 0
+        fail_msg: >-
+          This server has no WireGuard tunnel yet and wireguard_bootstrap_peers is empty, so nobody could use the new tunnel. Add your device (its public key
+          and its address inside the tunnel network). Nothing has been changed.
+        quiet: true
+      when: not preflight__wg_conf.stat.exists
+
     - name: Address of the existing tunnel (only the Address line is read; the private key in the same file is not)
       ansible.builtin.command:
         argv:
@@ -174,9 +262,180 @@
         quiet: true
       when: preflight__wg_conf.stat.exists
 
+    - name: Port and peer addresses of the existing tunnel (only these lines are read; the keys in the same file are not)
+      ansible.builtin.command:
+        argv:
+          - grep
+          - -iE
+          - "^[[:space:]]*(ListenPort|AllowedIPs)[[:space:]]*="
+          - "{{ preflight__wg_conf.stat.path }}"
+      register: preflight__wg_settings
+      changed_when: false
+      failed_when: preflight__wg_settings.rc > 1  # 1 is a file without such a line
+      check_mode: false
+      no_log: "{{ secure_vps_no_log | bool }}"  # the lines hold the port and the tunnel addresses
+      when: preflight__wg_conf.stat.exists
+
+    # The firewall would open the configured port and close the one the tunnel really uses, and SSH is only reachable through that tunnel.
+    - name: The existing tunnel listens on the configured port
+      ansible.builtin.assert:
+        that: >-
+          preflight__wg_settings.stdout_lines | select('search', '(?i)^[ \t]*ListenPort[ \t]*=')
+          | reject('search', '=[ \t]*' ~ secure_vps_wireguard_port ~ '[ \t]*(#.*)?$') | list | length == 0
+        fail_msg: >-
+          This server already has a WireGuard tunnel, and its ListenPort is not secure_vps_wireguard_port. Set the variable back to the port the tunnel uses.
+          To move the tunnel to another port on purpose, work from the provider console: allow the new port in the provider's firewall, set ListenPort in the
+          tunnel's configuration file and secure_vps_wireguard_port to it, run again, restart the tunnel (systemctl restart wg-quick@<interface>) and change
+          the endpoint port on every device. Nothing has been changed.
+        quiet: true
+      when: preflight__wg_conf.stat.exists
+
+# With the tunnel switched off the firewall closes the WireGuard port, so an address inside that network can no longer reach the server.
+- name: Network of a tunnel that is not used any more (only the Address line is read; the private key in the same file is not)
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -sE
+      - "^[[:space:]]*Address[[:space:]]*="
+      - "{{ wireguard_bootstrap_conf_dir | default('/etc/wireguard') }}/{{ secure_vps_tunnel_iface }}.conf"
+  register: preflight__old_tunnel
+  changed_when: false
+  failed_when: false  # usually there is no such file
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the line holds the tunnel address
+  when: accounts_key_from | length > 0 and not (secure_vps_wireguard_manage | bool)
+
+# Once the access cutover is confirmed, the restriction is written into the key files at once, and no rollback undoes that. The peers are the ones the
+# tunnel really has: an existing configuration is never rewritten, so a device that is only in the variables cannot connect.
+- name: Is accounts_key_from a list that sshd accepts, and can it be used? (3 is a list sshd refuses, 4 allows no tunnel peer, 5 allows only a tunnel that is off)
+  vars:
+    preflight__peers: >-
+      {{ [] if not (secure_vps_wireguard_manage | bool)
+      else (preflight__wg_settings.stdout_lines if preflight__wg_conf.stat.exists else (wireguard_bootstrap_peers | map(attribute='address') | list)) }}
+    preflight__unused_tunnel: >-
+      {{ [] if secure_vps_wireguard_manage | bool else ([secure_vps_tunnel_subnet] + (preflight__old_tunnel.stdout_lines | default([]))) }}
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import fnmatch, ipaddress, json, sys
+        entries = []
+        for entry in sys.argv[1].split(","):
+            negated = entry.startswith("!")
+            entry = entry[1:] if negated else entry
+            network = None
+            if not entry or ("/" in entry and not entry.split("/", 1)[1].isdigit()):
+                sys.exit(3)
+            try:
+                network = ipaddress.ip_network(entry)
+            except ValueError:
+                if "/" in entry:
+                    sys.exit(3)
+            entries.append((negated, entry, network))
+        def allows(address):
+            hits = [negated for negated, entry, network in entries
+                    if (address in network if network is not None else fnmatch.fnmatchcase(str(address), entry))]
+            return bool(hits) and True not in hits
+        def networks(lines):
+            for line in json.loads(lines):
+                for item in line.split("#")[0].split("=")[-1].split(","):
+                    try:
+                        yield ipaddress.ip_network(item.strip(), strict=False)
+                    except ValueError:
+                        pass
+        def inside(entry, network, tunnel):
+            if network is None:  # a pattern such as 10.x.y.*
+                return entry.startswith(str(tunnel[0]).rsplit(".", 1)[0] + ".")
+            return network.version == tunnel.version and network.subnet_of(tunnel)
+        unused = list(networks(sys.argv[3]))
+        if unused and all(any(inside(entry, network, tunnel) for tunnel in unused) for negated, entry, network in entries if not negated):
+            sys.exit(5)
+        peers = list(networks(sys.argv[2]))
+        if any(peer.num_addresses > 1 for peer in peers):
+            sys.exit(0)  # a peer with a whole network: which address it uses is not known
+        sys.exit(0 if not peers or any(allows(peer[0]) for peer in peers) else 4)
+      - "{{ accounts_key_from }}"
+      - "{{ preflight__peers | to_json }}"
+      - "{{ preflight__unused_tunnel | to_json }}"
+  register: preflight__key_from
+  changed_when: false
+  failed_when: preflight__key_from.rc not in [0, 3, 4, 5]
+  check_mode: false
+  no_log: "{{ secure_vps_no_log | bool }}"  # the arguments hold the tunnel addresses
+  when: accounts_key_from | length > 0
+
+- name: The accounts_key_from list is one that sshd accepts
+  ansible.builtin.assert:
+    that: preflight__key_from.rc != 3
+    fail_msg: >-
+      accounts_key_from has an empty entry (a comma too many) or a network that sshd refuses, such as an address with host bits set (10.x.y.2/24). sshd would
+      then refuse the key from everywhere. Use the plain address of your device, or several separated by commas. Nothing has been changed.
+    quiet: true
+  when: accounts_key_from | length > 0
+
+- name: The accounts_key_from list allows at least one tunnel peer
+  ansible.builtin.assert:
+    that: preflight__key_from.rc != 4
+    fail_msg: >-
+      accounts_key_from allows none of the tunnel's peers, so no device could log in with a restricted key. Use the address of your device inside the tunnel
+      network. On a server that already has a tunnel only the peers in its configuration file count: a new device is added there first, as the guide 'Add or
+      replace a WireGuard device' describes. Nothing has been changed.
+    quiet: true
+  when: accounts_key_from | length > 0
+
+- name: The accounts_key_from list does not depend on a tunnel that is switched off
+  ansible.builtin.assert:
+    that: preflight__key_from.rc != 5
+    fail_msg: >-
+      accounts_key_from allows only addresses inside the WireGuard tunnel, but secure_vps_wireguard_manage is off. The firewall would close the tunnel, and the
+      key would be refused from everywhere else. Set accounts_key_from to an empty value, or to the address you will connect from. Nothing has been changed.
+    quiet: true
+  when: accounts_key_from | length > 0
+
 - name: The primary network interface exists (encrypted DNS is configured on it)
   ansible.builtin.assert:
     that: secure_vps_primary_iface in ansible_facts.interfaces | default([])
     fail_msg: secure_vps_primary_iface does not match an interface of this host (use the name as netplan names it). Nothing has been changed.
+    quiet: true
+  when: secure_vps_dns_dot_enabled | bool
+
+# Some provider images ship /etc/resolv.conf as a plain file with the provider's resolvers. The dns_dot role checks the file again after its change; found only
+# there, it would stop the run after SSH was already changed. A file that is missing, empty or a link to the local resolver is left to that later check.
+- name: Is systemd-resolved in use? (encrypted DNS is only set up where it is)
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+  register: preflight__resolved
+  failed_when: false
+  check_mode: false
+  when: secure_vps_dns_dot_enabled | bool
+
+- name: Is /etc/resolv.conf a link to the local resolver?
+  ansible.builtin.stat:
+    path: /etc/resolv.conf
+  register: preflight__resolv_conf
+  when: secure_vps_dns_dot_enabled | bool
+
+- name: Does /etc/resolv.conf name another resolver than the local one? (1 is yes; prints no address)
+  ansible.builtin.command:
+    argv:
+      - awk
+      - '$1 == "nameserver" && $2 != "127.0.0.53" && $2 != "127.0.0.54" { other = 1 } END { exit other }'
+      - /etc/resolv.conf
+  register: preflight__other_resolver
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: secure_vps_dns_dot_enabled | bool
+
+- name: Programs will use the encrypted resolver
+  ansible.builtin.assert:
+    that: >-
+      preflight__resolved.status.ActiveState | default('') != 'active' or preflight__other_resolver.rc != 1
+      or (preflight__resolv_conf.stat.lnk_source | default('')) == '/run/systemd/resolve/stub-resolv.conf'
+    fail_msg: >-
+      secure_vps_dns_dot_enabled is on, but /etc/resolv.conf names a resolver other than the local one (127.0.0.53), so programs would skip encrypted DNS. The
+      collection does not rewrite that file. Usually it should be a link to the local resolver, which you can set with
+      'sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf'. Then run again. Nothing has been changed.
     quiet: true
   when: secure_vps_dns_dot_enabled | bool

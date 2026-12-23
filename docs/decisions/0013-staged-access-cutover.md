@@ -6,9 +6,9 @@ The baseline never closes the way you are using to reach the server until you ha
 
 - **Inputs are checked first.** A `preflight` role makes no change and stops, naming the variable but never printing its value, when an input could lock you out or produce a wrong configuration (no administrator key, an invalid key, an unusable tunnel network or peer, sshd not on port 22).
 - **The new path is added before the old one is closed.** While the cutover is unconfirmed, and if SSH was reachable from the internet before, the firewall keeps one temporary public SSH rule (`secure-vps: transitional ssh`) and the key source restriction (`from=`) is not applied.
-- **You confirm from a new session.** `sudo secure-vps-access confirm` runs only as the administrator, through sudo, in a terminal session that came in through the tunnel network (or, without a tunnel, from any address) and from an address the key restriction allows. Then it removes the temporary rule, applies the restriction and records the confirmation.
+- **You confirm from a new session.** `sudo secure-vps-access confirm` runs only as the administrator, through sudo, in a terminal session that came in through the tunnel network (or, without a tunnel, from any address) and from an address the key restriction allows. Then it removes the temporary rule, applies the restriction and records the confirmation. It refuses when the SSH hardening is not in place, for example because the time ran out.
 - **The administrator password is chosen at the confirmation.** The administrator is created without a password. Until the cutover is confirmed, a narrow sudo rule (`/etc/sudoers.d/secure-vps-bootstrap`) lets it run only `secure-vps-access confirm` and `status` without one; `confirm` asks for the password in the same session, before it changes anything, and then removes the rule. Nothing has to be prepared on the administrator's device, and no root session has to be kept open.
-- **A changed SSH hardening reverts by itself.** Before the SSH drop-in changes, the previous one is recorded. If the drop-in changed and no confirmation arrives within the window (`access_cutover_confirm_minutes`, 10 by default), the previous SSH configuration is restored.
+- **A changed SSH hardening reverts by itself.** Before the SSH drop-in changes, the previous one is recorded; a run that changes nothing leaves that record alone. If the drop-in changed and no confirmation arrives within the window (`access_cutover_confirm_minutes`, 10 by default), the previous SSH configuration is restored. This is also true on a host that was confirmed before: the run says so, and the verification fails while the confirmation is pending.
 - **A rollback that cannot be armed is not claimed.** If the rollback timer cannot be started, the previous SSH configuration is restored at once and the run stops with an error, instead of leaving a hardening in place that nothing will revert. Fix the cause (systemd) and run the baseline again.
 - **The rollback never touches the firewall.** It restores the SSH configuration only, so it cannot reopen public SSH. If public SSH was already closed before the run, the run does not open it.
 - A confirmation is valid for one access mode (tunnel or public). Switching between them needs a new check. A host that already completed a cutover with this collection is recognised and treated as confirmed, but never while a rollback is still armed: a host that is waiting for its confirmation stays unconfirmed, however often the baseline runs inside the window.
@@ -27,10 +27,10 @@ The first run changes how you log in. The documented safe order relied on the pe
 
 ## Limits
 
-- The tool is tested against simulated system commands, not yet on a real server.
+- The cutover has been run on real Ubuntu 26.04 servers at two providers, not on other distributions.
 - A rollback restores the earlier SSH configuration, which on a fresh image may allow password or root login again. Use it to get back in, fix the cause, and run the baseline again.
 - The timer is designed to keep running across a reboot during the window (it is enabled while a rollback is armed); that has not been exercised on a real host.
 
 ## How to reverse
 
-Run `sudo secure-vps-access rollback` to restore the previous SSH configuration at once. Remove the `access_cutover` role from the playbook to run without the staged behaviour; then the SSH hardening, the key restriction and the firewall are applied in one run, as before, and a mistake is on you and your console.
+Run `sudo secure-vps-access rollback` to restore the previous SSH configuration at once (it refuses, and changes nothing, when there is nothing to go back to). Remove the `access_cutover` role from the playbook to run without the staged behaviour; then the SSH hardening, the key restriction and the firewall are applied in one run, as before, and a mistake is on you and your console.

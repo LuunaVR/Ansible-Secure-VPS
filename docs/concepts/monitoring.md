@@ -31,7 +31,7 @@ Conventions every message follows:
 - **Noise control.** One-off events have a per-key cooldown, and repeats inside it are counted ("Repeats") rather than re-sent. Stateful problems are sent once, again only when the severity changes or after a long reminder interval, and followed by a recovery message with the duration. State is kept in a root-only file under a lock.
 - **Command lines are never forwarded.** They can contain sensitive arguments.
 
-Delivery uses the Python standard library (`urllib`) and honours Discord's rate limits. The webhook URLs are read from a root-only file; see [Secrets and Privacy](secrets-and-privacy.md).
+Delivery uses the Python standard library (`urllib`) and honours Discord's rate limits. A message that cannot be delivered, for example during a network outage, is sent later and marked as late; see [Late messages](../reference/notifications.md#late-messages). The webhook URLs are read from a root-only file; see [Secrets and Privacy](secrets-and-privacy.md).
 
 ## Security watcher
 
@@ -43,9 +43,9 @@ Delivery uses the Python standard library (`urllib`) and honours Discord's rate 
 - Use of the `agent-access` kill switch.
 - Changes to watched files (accounts, SSH configuration and keys, sudo rules, PAM, WireGuard, firewall, fail2ban, audit configuration, scheduled jobs, systemd units, local admin tools, kernel modules). The message lists each file as created, modified or deleted; tool working files and routine kernel-module loads are hidden.
 - Unexpected listeners: a listening port that is not in the expected list (derived from the WireGuard port, SSH, Netdata and `secure_vps_services`) is critical when public and a warning when tunnel-only.
-- A watched service that is not running (by default `auditd`, `fail2ban`, `ufw`, `ssh.socket`).
+- A watched service that is not running (by default `auditd`, `fail2ban`, `ufw`, `ssh.socket`). For `ufw` the watcher asks the firewall itself, so a firewall that was switched off with `ufw disable` is reported too.
 
-Set `monitoring_agent_start_watchers: false` during maintenance so changes you make yourself are not reported, then run the role again with `true`.
+Changes you make yourself are reported too. For a quiet maintenance window, see [Pause the watchers](../how-to/operate-notifications.md#pause-the-watchers-for-maintenance).
 
 ## Boot notice
 
@@ -70,7 +70,9 @@ Set the check's period and grace time so that a normal reboot (a minute or two) 
 
 ## Health of the monitoring itself
 
-`vpsmon-health` runs from its own timer every five minutes and checks that the other monitoring units are running: the security watcher, the digest and heartbeat timers, the freeze monitor if selected, and Netdata if enabled. A unit that is down raises a critical **Monitoring Service Down** message on the System channel (and a reminder every six hours while it stays down); when the unit returns, a green message says so. It is independent of the security watcher and of the heartbeat, so a failed watcher is reported by a monitor that does not depend on it. Watchers you paused for maintenance are not expected to run.
+`vpsmon-health` runs from its own timer every five minutes and checks that the other monitoring units are running: the security watcher, the digest and heartbeat timers, the freeze monitor if selected, and Netdata if enabled. A unit that is down raises a critical **Monitoring Service Down** message on the System channel (and a reminder every six hours while it stays down); when the unit returns, a green message says so. It is independent of the security watcher and of the heartbeat, so a failed watcher is reported by a monitor that does not depend on it. While `monitoring_agent_start_watchers` is `false`, the two watchers are not expected to run.
+
+The same check reports when the monitoring state cannot be saved, for example on a full disk, and sends the messages that could not be delivered earlier.
 
 ## Optional by design
 
@@ -99,4 +101,4 @@ On QEMU/KVM guests whose host periodically freezes the filesystem through the gu
 - Network intrusion detection and traffic analysis.
 - Raw benchmark numbers. Optional measurement CSVs are summarised and only regressions are flagged.
 - Anything that would send the host name, an address or another server identifier to a third party.
-- The monitoring tools themselves, beyond the heartbeat. If the whole server stops, nothing on it can send a message; that is what the heartbeat is for.
+- The health check itself. It watches the other monitoring units, but nothing on the server watches it. If the whole server stops, nothing on it can send a message; that is what the heartbeat is for.

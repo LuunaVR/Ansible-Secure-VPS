@@ -5,18 +5,24 @@ argument_specs:
     description:
       - Installs fail2ban (banning), chrony (time synchronisation) and unattended-upgrades (automatic security updates) and makes sure they are enabled and
         running. The verification expects all three, so the baseline installs them instead of asking for a manual step.
-      - Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed). fail2ban's own
-        configuration is handled by the fail2ban_ignore role.
+      - Switches the daily package list update and unattended-upgrades on in APT's own settings, because an image can ship them switched off.
+      - Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed).
+      - Makes fail2ban's SSH jail read the systemd journal, because fail2ban on Debian 12 does not start without rsyslog's log file. The exemption of the tunnel
+        network is handled by the fail2ban_ignore role.
     options:
       base_packages_install:
         type: bool
         default: true
-        description: Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing).
+        description: >-
+          Install and start the packages, and switch automatic security updates on. Turn off only on a host that provides the same protections another way: the
+          verification then skips the checks for these services and for automatic updates, so it does not tell you when one is missing.
       base_packages_names:
         type: list
         elements: str
         default: [fail2ban, chrony, unattended-upgrades]
-        description: Packages to install. Each is also the name of the service that is enabled and started.
+        description: >-
+          Packages to install. Each is also the name of the service that is enabled and started. With fail2ban, python3-systemd is installed too (fail2ban needs
+          it to read the journal).
       base_packages_setuid_removed:
         type: list
         elements: path

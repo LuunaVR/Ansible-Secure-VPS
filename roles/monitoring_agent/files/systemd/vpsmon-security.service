@@ -5,6 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+# "ufw status" takes the first lock and iptables may take the second; /run is read-only for the watcher, so they must exist before it starts
+ExecStartPre=-+/bin/sh -c 'umask 077; touch /run/ufw.lock /run/xtables.lock'
 ExecStart=/usr/local/sbin/vpsmon-security
 Restart=always
 RestartSec=10
@@ -17,7 +19,11 @@ ProtectHome=yes
 PrivateTmp=yes
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
-ReadWritePaths=/var/lib/vpsmon /var/log/vpsmon
+ReadWritePaths=/var/lib/vpsmon /var/log/vpsmon -/run/ufw.lock -/run/xtables.lock
+# In memory: holds the monitors' state while the disk is full or read-only
+RuntimeDirectory=vpsmon
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
 
 [Install]
 WantedBy=multi-user.target

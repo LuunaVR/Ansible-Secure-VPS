@@ -20,6 +20,10 @@ ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 ReadWritePaths=/var/lib/vpsmon /var/log/vpsmon
+# In memory: holds the monitors' state while the disk is full or read-only
+RuntimeDirectory=vpsmon
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
 
 [Install]
 WantedBy=multi-user.target

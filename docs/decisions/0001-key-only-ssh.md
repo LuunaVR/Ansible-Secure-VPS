@@ -18,8 +18,8 @@ A fresh VPS image usually ships with root and password login enabled, and a brut
 - Keys are kept in root-owned files (see [0003](0003-accounts-and-key-files.md)), so keys that a provider's panel pushes into a home directory do not matter. Such pushes have been seen to write a key and an end marker on one line without a newline, which sshd rejects; do not rely on them.
 - The configuration is validated with `sshd -t` before the service is reloaded.
 
-Verification: a key login works from a new connection, a password attempt is refused, and the server advertises only `publickey`. The `verify_baseline` playbook checks the effective values reported by `sshd -T`.
+Verification: a key login works from a new connection, a password attempt is refused, and the server advertises only `publickey`. The `verify_baseline` playbook checks the effective values reported by `sshd -T` and asks the running sshd which login methods it offers.
 
 ## How to reverse
 
-Remove `/etc/ssh/sshd_config.d/00-hardening.conf` and reload the SSH service. Remove `/etc/cloud/cloud.cfg.d/zz-hardening.cfg` if you also want cloud-init to manage SSH password login again. Keep a console session available while you do it.
+Remove `/etc/ssh/sshd_config.d/00-hardening.conf` and reload the SSH service. Remove `/etc/cloud/cloud.cfg.d/zz-hardening.cfg` if you also want cloud-init to manage SSH password login again. Do it from the console: without that file sshd no longer reads the keys in `/etc/ssh/authorized_keys/`, so logins with those keys stop working (see [Recover from a lockout](../how-to/recover-from-a-lockout.md)).

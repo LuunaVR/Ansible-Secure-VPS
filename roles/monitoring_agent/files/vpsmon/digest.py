@@ -22,6 +22,15 @@ def run(cmd, timeout=30):
         return ""
 
 
+def simulated_upgrade():
+    """The output lines of a simulated upgrade, or None when apt-get fails (broken dependencies, for example): that is not the same as nothing to update."""
+    try:
+        done = subprocess.run(["apt-get", "-s", "upgrade"], capture_output=True, text=True, timeout=30)
+    except Exception:
+        return None
+    return done.stdout.splitlines() if done.returncode == 0 else None
+
+
 def read_probe(path, timestamp_column="ts_utc", since=0.0):
     """Rows of a probe CSV (a file written by some measurement job) newer than `since`: [(epoch, row)]. A missing file means no rows."""
     rows = []
@@ -135,6 +144,7 @@ def fmt_gb(bytes_):
 # Anchored at the start of the line, and the source is the LAST " from <address>": a user name is chosen by whoever connects and can hold spaces and text that
 # looks like another log line, which must neither add to the counts nor make an outside attempt look like it came from inside the tunnel.
 SSH_FAIL = re.compile(r"(Failed (?:publickey|password) for|Invalid user|User .+ from \S+ not allowed because)")
+SSH_OWN_CHECK = re.compile(r"Invalid user  from (?:127\.\S+|::1) port ")  # an empty name from the host itself: the verification asking sshd what it offers
 SSH_SRC = re.compile(r"\bfrom (\S+)")
 SSH_ACCEPTED = re.compile(r"^Accepted publickey for (\S+) from", re.M)
 
@@ -143,7 +153,7 @@ def ssh_failures(journal_text, tunnel_prefix="", allowed_sources=()):
     """Count failed or refused SSH attempts and how many came from outside the admin tunnel: (total, outside)."""
     total = outside = 0
     for line in journal_text.splitlines():
-        if not SSH_FAIL.match(line):
+        if not SSH_FAIL.match(line) or SSH_OWN_CHECK.match(line):
             continue
         total += 1
         found = SSH_SRC.findall(line)
@@ -155,10 +165,12 @@ def ssh_failures(journal_text, tunnel_prefix="", allowed_sources=()):
 
 
 def updates_summary(apt_lines, reboot_pkgs=None, reboot_required=False):
-    """Return (text, pending, security, reboot_text). `apt_lines` are the 'Inst ...' lines of a simulated upgrade."""
-    inst = [l for l in apt_lines if l.startswith("Inst ")]
+    """Return (text, pending, security, reboot_text). `apt_lines` is the output of a simulated upgrade (its 'Inst ...' lines count), None when it failed."""
+    inst = [l for l in apt_lines or [] if l.startswith("Inst ")]
     security = sum(1 for l in inst if "-security" in l)
-    if not inst:
+    if apt_lines is None:
+        text = "unknown"
+    elif not inst:
         text = "none pending"
     else:
         text = f"{len(inst)} pending" + (f" ({security} security)" if security else "")
@@ -272,7 +284,7 @@ def build():
             peers.append(f"{names.get(octet, 'Peer ' + octet)}: {seen}")
     if peers:
         fields.append(("Tunnel (Last Handshake)", "\n".join(peers), True))  # informational only: an idle phone tunnel is normal
-    apt = run(["bash", "-c", "apt-get -s upgrade 2>/dev/null | grep '^Inst'"]).splitlines()
+    apt = simulated_upgrade()
     pkgs = []
     if os.path.exists("/run/reboot-required.pkgs"):
         pkgs = open("/run/reboot-required.pkgs").read().split()
@@ -300,7 +312,7 @@ def build():
     if closed and closed > now - 86400:
         j_after = run(["journalctl", "-u", "ssh.service", "--since", f"@{int(closed)}", "-o", "cat", "--no-pager"])
     _, outside = ssh_failures(j_after, cfg.get("tunnel_prefix", ""), cfg.get("allowed_sources", []))
-    bans = run(["journalctl", "-u", "fail2ban.service", "--since", "-24h", "-o", "cat", "--no-pager"]).count(" Ban ")
+    bans = len(security.BAN.findall(run(["journalctl", "-u", "fail2ban.service", "--since", "-24h", "-o", "cat", "--no-pager"])))
     fields.append(("SSH Sessions (24h)", f"{admin_n} admin\n{agent_n} agent", True))
     fields.append(("Failed SSH (24h)", str(bad) + (f"\n{outside} from outside" if outside else ""), True))
     fields.append(("Bans (24h)", str(bans), True))
@@ -319,10 +331,12 @@ def build():
 
 
 def main(argv=None):
+    if not notify.configured("digest"):  # says so in the log; a channel that was not set up is not a failure, one with a link that cannot be used is
+        return 1 if notify.CHANNELS["digest"] in notify._REFUSED_TOLD else 0
     flags, fields = build()
     sev = "warning" if flags else "ok"
     desc = ("**Needs Attention**\n" + "\n".join(f"• {f}" for f in flags)) if flags else "All normal."
-    ok = notify.send("digest", sev, "Daily Digest", desc, fields)
+    ok = notify.send("digest", sev, "Daily Digest", desc, fields, keep=True)
     return 0 if ok else 1
 
 

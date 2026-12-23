@@ -5,6 +5,11 @@
     path: "{{ access_cutover__marker }}"
   register: access_cutover__status_marker
 
+- name: Is a rollback armed? (a changed SSH hardening needs a new confirmation, also on a host that was confirmed before)
+  ansible.builtin.stat:
+    path: "{{ secure_vps_access_state_dir }}/rollback/deadline"
+  register: access_cutover__status_armed
+
 - name: Access cutover is still pending
   ansible.builtin.debug:
     msg:
@@ -17,3 +22,16 @@
         Until then, a changed SSH hardening reverts by itself after {{ access_cutover_confirm_minutes }} minutes. "sudo secure-vps-access status" shows the
         state and "sudo secure-vps-access rollback" reverts at once.
   when: not access_cutover__status_marker.stat.exists
+
+- name: The changed SSH hardening still has to be confirmed
+  ansible.builtin.debug:
+    msg:
+      - >-
+        The SSH settings of this confirmed host changed. They revert by themselves {{ access_cutover_confirm_minutes }} minutes after that change unless you
+        confirm again.
+      - >-
+        Next, keep this session open and, from a NEW SSH session of your administrator account{{ ' through the WireGuard tunnel' if secure_vps_wireguard_manage | bool else '' }},
+        run "sudo secure-vps-access confirm". If the new session does not work, "sudo secure-vps-access rollback" in this one reverts at once.
+  when:
+    - access_cutover__status_marker.stat.exists
+    - access_cutover__status_armed.stat.exists

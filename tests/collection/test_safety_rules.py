@@ -1,5 +1,6 @@
 """Safety rules of the baseline, tested by evaluating the roles' own expressions: what the preflight refuses before anything changes, how the administrator key
 is chosen, that the agent account is strictly opt-in, how the firewall tells its own rules from other people's, and the order of the playbook."""
+import base64
 import copy
 import os
 import re
@@ -7,7 +8,7 @@ import unittest
 
 import yaml
 
-from _helpers import ROOT, environment, flatten, read_text, role_defaults, role_tasks, task_named
+from _helpers import ROOT, environment, flatten, read_text, role_defaults, role_tasks, task_named, value_of
 
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + "x" * 40 + " admin-key"
 PEER = {"name": "admin laptop", "public_key": "A" * 43 + "=", "address": "10.0.0.2/32"}
@@ -17,16 +18,10 @@ FOREIGN_PEER = "192.168.5.2/32"  # privacy:allow
 NOT_PRIVATE_NETS = ("8.8.8.0/24", "172.32.0.0/24")  # privacy:allow
 
 
-def inner(expression):
-    text = str(expression).strip()
-    assert text.startswith("{{") and text.endswith("}}"), expression
-    return text[2:-2].strip()
-
-
 def evaluate(value, context):
     """The value of a task variable: a '{{ ... }}' string is evaluated with these variables, anything else is returned as it is."""
     if isinstance(value, str) and value.strip().startswith("{{"):
-        return environment(context).compile_expression(inner(value))(**context)
+        return value_of(value, context)
     return value
 
 
@@ -36,6 +31,11 @@ def truthy(when, context):
     return all(env.compile_expression(str(c))(**context) for c in conditions)
 
 
+def listing(text):
+    """What a registered command result looks like to the tasks that read it."""
+    return {"stdout": text, "stdout_lines": text.splitlines()}
+
+
 def run_preflight(**overrides):
     """Every (task, expression) of the preflight role's checks that fails for these variables, in the order the role runs them."""
     context = dict(role_defaults("preflight"))
@@ -43,7 +43,10 @@ def run_preflight(**overrides):
     facts.update(overrides.pop("ansible_facts", {}))
     context.update(secure_vps_tunnel_subnet="10.0.0.0/24", wireguard_bootstrap_peers=[dict(PEER)], ansible_facts=facts,
                    preflight__sshd={"stat": {"exists": True}}, preflight__sshd_config={"stdout": "port 22\npermitrootlogin no\n"},
-                   preflight__wg_conf={"stat": {"exists": False, "path": "/etc/wireguard/wg0.conf"}}, preflight__wg_address={"stdout": ""})
+                   preflight__ssh_socket=listing("ActiveState=inactive"), preflight__ssh_service=listing("MainPID=700"),
+                   preflight__listeners=listing('LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=700,fd=3))'), preflight__key_from={"rc": 0},
+                   preflight__wg_conf={"stat": {"exists": False, "path": "/etc/wireguard/wg0.conf"}}, preflight__wg_address={"stdout": ""},
+                   preflight__wg_settings=listing(""), preflight__resolved={"status": {"ActiveState": "active"}}, preflight__other_resolver={"rc": 0}, preflight__resolv_conf={"stat": {}})
     context.update(overrides)
     problems = []
 
@@ -60,6 +63,7 @@ def run_preflight(**overrides):
                 items = evaluate(task["loop"], context) if "loop" in task else [None]
                 for item in items:
                     local = dict(context, **({"item": item} if item is not None else {}))
+                    local.update({k: environment(local).from_string(v).render(**local) for k, v in task.get("vars", {}).items()})
                     that = task["ansible.builtin.assert"]["that"]
                     for expr in [that] if isinstance(that, str) else that:
                         if not environment(local).compile_expression(str(expr))(**local):
@@ -70,6 +74,8 @@ def run_preflight(**overrides):
 
 
 class PreflightTests(unittest.TestCase):
+    EXISTING = {"stat": {"exists": True, "path": "/etc/wireguard/wg0.conf"}}
+
     def assertRefused(self, name_part, **overrides):
         problems = run_preflight(**overrides)
         self.assertTrue(any(name_part in name for name, _ in problems), f"expected a refusal mentioning '{name_part}', got {problems}")
@@ -82,11 +88,51 @@ class PreflightTests(unittest.TestCase):
 
     def test_an_existing_tunnel_must_be_on_the_configured_network(self):
         # A rerun with another network would move SSH and the firewall while the tunnel (never rewritten) keeps the old one: a lockout.
-        existing = {"stat": {"exists": True, "path": "/etc/wireguard/wg0.conf"}}
+        existing = self.EXISTING
         self.assertEqual(run_preflight(preflight__wg_conf=existing, preflight__wg_address={"stdout": "Address = 10.0.0.1/24"}), [])
         self.assertRefused("existing tunnel", preflight__wg_conf=existing, preflight__wg_address={"stdout": "Address = " + OTHER_PRIVATE_NET.replace(".0/24", ".1/24")})
         self.assertRefused("existing tunnel", secure_vps_tunnel_subnet=OTHER_PRIVATE_NET, wireguard_bootstrap_peers=[dict(PEER, address=OTHER_PRIVATE_PEER)],
                            preflight__wg_conf=existing, preflight__wg_address={"stdout": "Address = 10.0.0.1/24"})
+
+    def test_an_existing_tunnel_must_listen_on_the_configured_port(self):
+        # The firewall would open the new port and close the one the tunnel uses, and SSH is reachable only through that tunnel.
+        def tunnel(settings, **more):
+            return run_preflight(preflight__wg_conf=self.EXISTING, preflight__wg_address={"stdout": "Address = 10.0.0.1/24"}, preflight__wg_settings=listing(settings), **more)
+        for line in ("ListenPort = 51820", "ListenPort=51820", " listenport = 51820  # the default"):
+            self.assertEqual(tunnel(line + "\nAllowedIPs = 10.0.0.2/32"), [], line)
+        self.assertEqual(tunnel("ListenPort = 40000", secure_vps_wireguard_port=40000), [])
+        self.assertEqual(tunnel("AllowedIPs = 10.0.0.2/32"), [], "a tunnel without a fixed port cannot be compared")
+        for line in ("ListenPort = 40000", "ListenPort = 5182", "ListenPort = 518200"):
+            self.assertEqual([name for name, _ in tunnel(line)], ["The existing tunnel listens on the configured port"], line)
+
+    def test_a_new_tunnel_needs_a_peer_and_an_existing_one_does_not(self):
+        self.assertRefused("at least one peer", wireguard_bootstrap_peers=[])
+        self.assertEqual(run_preflight(wireguard_bootstrap_peers=[], preflight__wg_conf=self.EXISTING, preflight__wg_address={"stdout": "Address = 10.0.0.1/24"}), [])
+
+    def test_the_declared_services_are_checked_before_anything_changes(self):
+        web, database = {"id": "web", "protocol": "tcp", "port": 443, "exposure": "public"}, {"id": "db", "port": 5432}
+        self.assertEqual(run_preflight(secure_vps_services=[web, database, dict(web, id="quic", protocol="udp"), dict(web, id="inside", exposure="tunnel-only")]), [])
+        for bad in ({"port": 80}, {"id": "Web", "port": 80}, {"id": "web"}, dict(web, port=0), dict(web, port=70000), dict(web, protocol="sctp"), dict(web, exposure="open"),
+                    {"id": "ssh2", "port": 22, "exposure": "public"}):
+            self.assertTrue(any("declared services are valid" in name for name, _ in run_preflight(secure_vps_services=[bad] if "port" in bad else [dict(bad, port=None)])), bad)
+        self.assertRefused("declared services are valid", secure_vps_services=[database], secure_vps_wireguard_manage=False)
+        self.assertRefused("declared twice", secure_vps_services=[web, dict(web, id="web2")])
+        self.assertRefused("declared twice", secure_vps_services=[database, {"id": "db2", "port": 5432, "protocol": "tcp", "exposure": "tunnel-only"}])
+
+    def test_a_service_cannot_open_a_port_the_baseline_opens_itself(self):
+        vpn, dashboard = {"id": "vpn", "protocol": "udp", "port": 51820, "exposure": "public"}, {"id": "dash", "port": 19999}
+        self.assertRefused("the baseline makes itself", secure_vps_services=[vpn])
+        self.assertRefused("the baseline makes itself", secure_vps_services=[dashboard], secure_vps_netdata_enabled=True)
+        self.assertRefused("the baseline makes itself", secure_vps_services=[dict(vpn, port=40000)], secure_vps_wireguard_port=40000)
+        for allowed in ({"secure_vps_services": [dashboard]}, {"secure_vps_services": [dict(vpn, protocol="tcp")]}, {"secure_vps_services": [vpn], "secure_vps_wireguard_port": 40000},
+                        {"secure_vps_services": [vpn], "secure_vps_wireguard_manage": False}, {"secure_vps_services": [dict(vpn, id="wireguard")]},
+                        {"secure_vps_services": [dict(dashboard, exposure="local")], "secure_vps_netdata_enabled": True}):
+            self.assertEqual(run_preflight(**allowed), [], allowed)
+
+    def test_the_services_rules_are_the_ones_of_the_firewall_role(self):
+        ours = task_named("preflight", "The declared services are valid")["ansible.builtin.assert"]["that"]
+        theirs = task_named("ufw_baseline", "Validate the declared services")["ansible.builtin.assert"]["that"]
+        self.assertEqual([rule.replace("item.port | default(0) | int", "item.port | int") for rule in ours], theirs)
 
     def test_the_tunnel_network_must_be_a_private_slash_24_network_address(self):
         for bad in ("10.0.0.0/16", "10.0.0.5/24", *NOT_PRIVATE_NETS, "256.0.0.0/24", "not a network", ""):
@@ -123,14 +169,45 @@ class PreflightTests(unittest.TestCase):
         for bad in ('10.0.0.2" command="x', "10.0.0.2 ", "a;b", "$(x)"):
             self.assertRefused("address characters", accounts_key_from=bad)
 
+    def test_a_key_restriction_that_would_lock_out_is_refused(self):
+        # The exit codes come from the check itself, which test_access_states.py runs for real.
+        self.assertRefused("one that sshd accepts", accounts_key_from="10.0.0.2/24", preflight__key_from={"rc": 3})
+        self.assertRefused("at least one tunnel peer", accounts_key_from="10.0.0.9", preflight__key_from={"rc": 4})
+        self.assertRefused("tunnel that is switched off", accounts_key_from="10.0.0.2", secure_vps_wireguard_manage=False, preflight__key_from={"rc": 5})
+        self.assertEqual(run_preflight(accounts_key_from="", preflight__key_from={"skipped": True}), [])
+
+    def test_sshd_must_really_listen_on_22_whatever_its_own_files_say(self):
+        socket = "ActiveState=active\nListen=0.0.0.0:{0} (Stream)\nListen=[::]:{0} (Stream)"
+        held = 'LISTEN 0 128 {0}:{1} 0.0.0.0:* users:(("sshd",pid={2},fd=3),("systemd",pid=1,fd=90))'
+        idle = {"preflight__ssh_service": listing("MainPID=0"), "preflight__listeners": listing(held.format("0.0.0.0", 9090, 1))}
+        self.assertEqual(run_preflight(preflight__ssh_socket=listing(socket.format(22)), **idle), [])
+        self.assertRefused("port 22", preflight__ssh_socket=listing(socket.format(2222)), **idle)
+        self.assertEqual(run_preflight(preflight__ssh_socket=listing(socket.format(2222).replace("=active", "=inactive"))), [], "a socket unit that is off does not listen")
+        self.assertRefused("port 22", preflight__listeners=listing(held.format("[::]", 2222, 700)))
+        self.assertRefused("port 22", preflight__listeners=listing(held.format("0.0.0.0", 22, 700) + "\n" + held.format("0.0.0.0", 2222, 700)))
+        others = [held.format("0.0.0.0", 22, 700), held.format("127.0.0.1", 6010, 7001), held.format("0.0.0.0", 443, 70)]  # a forwarded port of a session, another program
+        self.assertEqual(run_preflight(preflight__listeners=listing("\n".join(others))), [])
+
     def test_the_host_must_listen_for_ssh_on_22_and_use_apt_and_systemd(self):
         self.assertRefused("port 22", preflight__sshd_config={"stdout": "port 2222\n"})
+        self.assertRefused("port 22", preflight__sshd_config={"stdout": "port 22\nport 2222\n"})
         self.assertRefused("supported system", ansible_facts={"os_family": "RedHat", "service_mgr": "systemd", "all_ipv4_addresses": [], "interfaces": []})
 
     def test_encrypted_dns_needs_the_named_interface(self):
         self.assertRefused("primary network interface", secure_vps_dns_dot_enabled=True, secure_vps_primary_iface="ens99")
         self.assertEqual(run_preflight(secure_vps_dns_dot_enabled=True, secure_vps_primary_iface="eth0"), [])
         self.assertEqual(run_preflight(secure_vps_dns_dot_enabled=False, secure_vps_primary_iface="ens99"), [])
+
+    def test_encrypted_dns_that_programs_would_skip_is_refused_before_anything_changes(self):
+        def problems(rc, **values):
+            return run_preflight(secure_vps_dns_dot_enabled=True, preflight__other_resolver={"rc": rc}, **values)
+        self.assertEqual([name for name, _ in problems(1)], ["Programs will use the encrypted resolver"])
+        for rc, values in ((0, {}), (2, {}), (1, {"preflight__resolved": {"status": {"ActiveState": "inactive"}}}),
+                           (1, {"preflight__resolv_conf": {"stat": {"lnk_source": "/run/systemd/resolve/stub-resolv.conf"}}})):
+            self.assertEqual(problems(rc, **values), [], (rc, values))
+        self.assertEqual([name for name, _ in problems(1, preflight__resolv_conf={"stat": {"lnk_source": "/run/systemd/resolve/resolv.conf"}})],
+                         ["Programs will use the encrypted resolver"], "that file names the provider's resolvers")
+        self.assertEqual(run_preflight(preflight__other_resolver={"rc": 1}), [], "encrypted DNS is off")
 
     def test_no_failure_message_prints_a_value(self):
         for task in flatten(role_tasks("preflight")):
@@ -185,6 +262,22 @@ class AdministratorKeyTests(unittest.TestCase):
         self.assertEqual(render(base), KEY + "\n")
         self.assertEqual(render(dict(base, accounts__access_marker={"stat": {"exists": True}})), f'from="10.0.0.2" {KEY}\n')
         self.assertEqual(render(dict(base, accounts_key_from="", accounts__access_marker={"stat": {"exists": True}})), KEY + "\n")
+
+    def test_an_empty_variable_keeps_every_key_of_the_existing_file(self):
+        value = task_named("accounts", "The administrator key that will be in place")["ansible.builtin.set_fact"]["accounts__admin_key_line"]
+        kept = f"{KEY}\n{KEY} second-device"
+        content = base64.b64encode(f'from="10.0.0.2" {kept}\n'.encode()).decode()
+        self.assertEqual(value_of(value, {"accounts_admin_pubkey": "", "accounts__existing_admin_key": {"content": content}}), kept)
+        self.assertTrue(self.available(kept), "a file with a second key is valid")
+        self.assertFalse(self.available(f"garbage\n{KEY}"))
+        self.assertEqual(value_of(value, {"accounts_admin_pubkey": KEY + "\n", "accounts__existing_admin_key": {"content": content}}), KEY)
+
+    def test_each_key_of_the_file_is_judged_by_its_own_size(self):
+        rules = task_named("accounts", "A key that ssh-keygen rejects")["ansible.builtin.assert"]["that"]
+        short, long, modern = "1024 SHA256:a old (RSA)", "4096 SHA256:b big (RSA)", "256 SHA256:c new (ED25519)"
+        for output, accepted in ((modern, True), (long, True), (f"{modern}\n{long}", True), (short, False), (f"{long}\n{short}", False), (f"{modern}\n{short}", False)):
+            context = {"item": {"rc": 0, "stdout": output}}
+            self.assertIs(all(environment(context).compile_expression(rule)(**context) for rule in rules), accepted, output)
 
     def test_the_key_is_checked_by_ssh_keygen_before_any_change(self):
         names = [t["name"] for t in role_tasks("accounts")]

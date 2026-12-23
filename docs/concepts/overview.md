@@ -18,7 +18,7 @@ The collection is made of small roles. Each one does one job and can be applied 
 | Network | `ufw_baseline`, `fail2ban_ignore`, `dns_dot` | Default-deny firewall that owns its rules, SSH reachable only through the tunnel (rate limited without one), encrypted and validated DNS, no ban of the administrator network |
 | Host | `sysctl_hardening`, `auditd`, `sysstat_tuning` | A few extra kernel settings, focused local audit logging, one system activity sample per minute |
 | Monitoring | `monitoring_agent`, `monitoring_netdata` | Optional Discord notifications, security watcher, daily digest, external heartbeat, health check, optional local-only dashboard |
-| Verification | `verify_baseline` | About 60 read-only checks that report PASS, FAIL or SKIP |
+| Verification | `verify_baseline` | About 75 read-only checks that report PASS, FAIL or SKIP |
 
 Four playbooks tie the roles together:
 

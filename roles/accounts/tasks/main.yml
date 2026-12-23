@@ -23,16 +23,17 @@
   no_log: "{{ secure_vps_no_log | bool }}"  # the content holds the key and the tunnel address
   when: accounts__admin_key_stat.stat.exists
 
+# An existing file is kept whole: keys that were added to it by hand stay.
 - name: The administrator key that will be in place
   ansible.builtin.set_fact:
     accounts__admin_key_line: >-
       {{ (accounts_admin_pubkey | trim) if (accounts_admin_pubkey | trim | length > 0)
-      else ((accounts__existing_admin_key.content | default('') | b64decode).split('\n')[0] | regex_replace('^from="[^"]*" ', '') | trim) }}
+      else (accounts__existing_admin_key.content | default('') | b64decode | regex_replace('^from="[^"]*" ', '') | trim) }}
   no_log: "{{ secure_vps_no_log | bool }}"  # holds the key
 
 - name: An administrator key is available (without one nobody could log in over SSH once the hardening is applied)
   ansible.builtin.assert:
-    that: accounts__admin_key_line is match(accounts__pubkey_pattern)
+    that: accounts__admin_key_line.splitlines() | first | default('') is match(accounts__pubkey_pattern)
     fail_msg: >-
       accounts_admin_pubkey is empty and there is no valid managed key file for the administrator. A fresh installation needs the administrator's public key
       (one 'ssh-ed25519 AAAA... comment' line): an empty value only keeps an existing, valid managed key. Nothing has been changed.
@@ -54,7 +55,7 @@
   ansible.builtin.assert:
     that:
       - item.rc == 0
-      - not (item.stdout is search('[(]RSA[)]') and (item.stdout.split()[0] | int) < 2048)
+      - item.stdout.splitlines() | select('search', '[(]RSA[)]') | map('split') | map('first') | map('int') | select('lt', 2048) | list | length == 0
     fail_msg: >-
       ssh-keygen rejected one of the public keys (damaged, or an RSA key shorter than 2048 bits). Use an ssh-ed25519 key. Nothing has been changed.
     quiet: true

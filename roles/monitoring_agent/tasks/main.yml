@@ -68,6 +68,28 @@
     mode: "0600"
   notify: Restart vpsmon watchers
 
+# A quoted or half-pasted link would leave a channel silent. Only the two answers leave the hidden task, never a link.
+- name: Are the supplied links plain https links?
+  ansible.builtin.set_fact:
+    monitoring_agent__webhooks_ok: >-
+      {{ monitoring_agent_webhooks_file | length == 0
+      or lookup('ansible.builtin.file', monitoring_agent_webhooks_file).splitlines() | map('trim') | select | reject('match', '#')
+      | reject('match', monitoring_agent__webhook_line) | list | length == 0 }}
+    monitoring_agent__heartbeat_ok: >-
+      {{ monitoring_agent_heartbeat_url_file | length == 0
+      or (lookup('ansible.builtin.file', monitoring_agent_heartbeat_url_file) | trim) is match('(' ~ monitoring_agent__link ~ ')?$') }}
+  no_log: true
+
+- name: Stop on a link that could not be used
+  ansible.builtin.assert:
+    that:
+      - monitoring_agent__webhooks_ok | bool
+      - monitoring_agent__heartbeat_ok | bool
+    fail_msg: >-
+      {{ 'monitoring_agent_heartbeat_url_file must hold one plain https link and nothing else' if monitoring_agent__webhooks_ok | bool else
+      'monitoring_agent_webhooks_file must hold one NAME=https://... line per channel, without quotes, spaces or other text' }}
+    quiet: true
+
 - name: Notification webhook URLs (secret, supplied from outside the repository)
   ansible.builtin.copy:
     src: "{{ monitoring_agent_webhooks_file }}"
@@ -87,6 +109,21 @@
     mode: "0600"
   when: monitoring_agent_heartbeat_url_file | length > 0
   no_log: true
+
+- name: Is fail2ban installed?
+  ansible.builtin.stat:
+    path: /usr/bin/fail2ban-server
+  register: monitoring_agent__fail2ban
+
+- name: Let fail2ban write to the journal, where the watcher and the digest read its bans (its own default is a separate log file)
+  ansible.builtin.copy:
+    src: fail2ban-journal.local
+    dest: /etc/fail2ban/fail2ban.d/secure-vps-journal.local
+    owner: root
+    group: root
+    mode: "0644"
+  when: monitoring_agent__fail2ban.stat.exists
+  notify: Restart fail2ban
 
 - name: Flush handlers so new units are known before enabling
   ansible.builtin.meta: flush_handlers

@@ -10,7 +10,7 @@ Everything the roles create or change on the server, with owner and mode where t
 | `/usr/local/sbin/agent-access` | `accounts` (only with `accounts_agent_enabled`) | `0750` | Emergency kill switch for the automation account: `off`, `on`, `status`. See [Use the agent kill switch](../how-to/use-the-agent-kill-switch.md). |
 | `/usr/local/sbin/vpsmon-notify` | `monitoring_agent` | `0750` | Send notifications: `send`, `alert`, `resolve` and `test`. `test` sends a labelled test message to every channel. |
 | `/usr/local/sbin/vpsmon-netdata-notify` | `monitoring_agent` | `0750` | The only command Netdata's alarm script may run as root: `alert` and `resolve`, system channel only, Netdata-specific problem keys. |
-| `/usr/local/sbin/vpsmon-health` | `monitoring_agent` | `0750` | Check that the monitoring services are running and report a stopped one on the system channel (run by its timer). |
+| `/usr/local/sbin/vpsmon-health` | `monitoring_agent` | `0750` | Check that the monitoring services are running and report a stopped one on the system channel, and send the messages that could not be delivered earlier (run by its timer). |
 | `/usr/local/sbin/vpsmon-security` | `monitoring_agent` | `0750` | The security watcher (run by its service; not meant to be started by hand). |
 | `/usr/local/sbin/vpsmon-digest` | `monitoring_agent` | `0750` | Build and send the daily digest now. |
 | `/usr/local/sbin/vpsmon-heartbeat` | `monitoring_agent` | `0750` | Ping the heartbeat URL once. Does nothing if `/etc/vpsmon/heartbeat.url` does not exist. |
@@ -43,7 +43,7 @@ Components you do not select are disabled and stopped by the monitoring playbook
 | Path | Mode | Contents |
 |---|---|---|
 | `/etc/ssh/authorized_keys/` | `0755` | One root-owned key file per account. |
-| `/var/lib/secure-vps/` and `/var/lib/secure-vps/rollback/` | `0700` | The access cutover state: the confirmation marker, and the recorded previous SSH configuration and rollback deadline while one is armed. |
+| `/var/lib/secure-vps/` and `/var/lib/secure-vps/rollback/` | `0700` | The settings of the last verification, and the access cutover state: the confirmation marker, and the recorded previous SSH configuration and rollback deadline while one is armed. |
 | `/etc/wireguard/` | `0700` | The tunnel configuration. |
 | `/etc/vpsmon/` | `0750` | Monitoring configuration and secrets. |
 | `/var/lib/vpsmon/` | `0700` | Monitoring state. |
@@ -63,7 +63,8 @@ Components you do not select are disabled and stopped by the monitoring playbook
 | `/etc/ssh/authorized_keys/<admin>` | `0644` | `accounts` | Public key, with `from="<accounts_key_from>"` in front once the access cutover is confirmed and the variable is set. Always written from the key that is in place: the variable, or the existing managed key when the variable is empty. |
 | `/etc/ssh/authorized_keys/<agent>` | `0644` | `accounts` | Same for the automation account. Only with `accounts_agent_enabled`. |
 | `/etc/sudoers.d/<agent>` | `0440` | `accounts` | Passwordless sudo, only with `accounts_agent_enabled` and `accounts_agent_passwordless_sudo`. Validated with `visudo`. |
-| `/etc/ssh/sshd_config.d/00-hardening.conf` | `0644` | `ssh_hardening` | Key-only SSH, group allow-list, no root login. Validated with `sshd -t`; sshd is reloaded on change. The previous version is recorded under `/var/lib/secure-vps/rollback/` first. |
+| `/etc/sudoers.d/secure-vps-bootstrap` | `0440` | `accounts` | Lets the administrator run only `secure-vps-access confirm` and `secure-vps-access status` without a password, until the access cutover is confirmed; `confirm` removes it. |
+| `/etc/ssh/sshd_config.d/00-hardening.conf` | `0644` | `ssh_hardening` | Key-only SSH, group allow-list, no root login. Validated with `sshd -t`; sshd is reloaded on change. When it changes, the previous version is recorded under `/var/lib/secure-vps/rollback/` first. |
 | `/var/lib/secure-vps/access-confirmed` | `0600` | `access_cutover`, `secure-vps-access` | Records that the access cutover was confirmed, and for which access mode (tunnel or public). |
 | `/etc/cloud/cloud.cfg.d/zz-hardening.cfg` | `0644` | `ssh_hardening` | Stops cloud-init re-enabling password login. Only on hosts that have `/etc/cloud/cloud.cfg.d`. |
 | `/etc/pam.d/su` | unchanged | `su_restriction` | One `pam_wheel.so use_uid group=<su group>` line is added after the line that lets root through. |
@@ -74,14 +75,17 @@ The roles also create the login group, the `su` group and the administrator acco
 
 | File | Mode | Role | Notes |
 |---|---|---|---|
-| `fail2ban`, `chrony`, `unattended-upgrades` (packages) | n/a | `base_packages` | Installed and started unless `base_packages_install` is off. |
+| `fail2ban`, `chrony`, `unattended-upgrades` (packages) | n/a | `base_packages` | Installed and started unless `base_packages_install` is off. `python3-systemd` comes with fail2ban, so it can read the journal. |
+| `/etc/apt/apt.conf.d/52secure-vps-auto-upgrades` | `0644` | `base_packages` | Switches the daily package list update and the automatic security updates on. Not written when `base_packages_install` is off. |
+| `/usr/bin/ntfs-3g` and other files you list in `base_packages_setuid_removed` | setuid bit removed | `base_packages` | The tools stay installed and work for root. |
 | `/etc/sysctl.d/60-hardening.conf` | `0644` | `sysctl_hardening` | `kernel.kptr_restrict = 2`, `net.ipv4.conf.default.send_redirects = 0`, `kernel.panic = 10`. Applied with `sysctl --system`. |
-| `/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf` | `0644` | `dns_dot` | Strict DNS-over-TLS, DNSSEC, no fallback servers. Removed again if names stop resolving right after this run added it. |
+| `/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf` | `0644` | `dns_dot` | Strict DNS-over-TLS, DNSSEC, no fallback servers. Removed again if, right after this run added it, names stop resolving or `/etc/resolv.conf` names another resolver. |
 | `/etc/systemd/network/10-netplan-<interface>.network.d/10-secure-vps-dns-link.conf` | `0644` | `dns_dot` | Clears the provider's plaintext resolvers and search domain from the link. |
 | `/etc/audit/rules.d/60-secure-vps.rules` | `0640` | `auditd` | The audit rule set, rendered from a template (32-bit system calls on x86_64 and aarch64, plus `auditd_extra_watches`); loaded on change. It records full command lines, so never type a secret on one. |
 | `/etc/audit/auditd.conf` | unchanged | `auditd` | `max_log_file`, `num_logs` and `max_log_file_action = ROTATE` lines are set. |
 | `/etc/default/ufw` | unchanged | `ufw_baseline` | The `IPV6=` line is set to `yes`. |
 | `/etc/fail2ban/jail.d/99-ignore-wireguard.conf` | `0644` | `fail2ban_ignore` | `ignoreip` with loopback and the tunnel network. Only with the tunnel, and only where fail2ban is installed. |
+| `/etc/fail2ban/jail.d/secure-vps-sshd.conf` | `0644` | `base_packages` | Makes the SSH jail read the systemd journal, with or without the tunnel. Not written when `base_packages_install` is off. |
 
 ### WireGuard
 
@@ -98,6 +102,12 @@ The roles also create the login group, the `su` group and the administrator acco
 | `/etc/systemd/system/sysstat-collect.timer.d/override.conf` | `0644` | `sysstat_tuning` | Runs the collection every minute. |
 | `/etc/sysstat/sysstat` | unchanged | `sysstat_tuning` | `HISTORY=` is set (default 28 days). |
 
+### Verification
+
+| File | Mode | Role | Notes |
+|---|---|---|---|
+| `/var/lib/secure-vps/verify.env` | `0600` | `verify_baseline` | What the last `verify` run expected of this host, so the script checks the same things when you run it by hand. |
+
 ### Monitoring agent
 
 | File | Mode | Notes |
@@ -107,12 +117,15 @@ The roles also create the login group, the `su` group and the administrator acco
 | `/etc/vpsmon/security.json` | `0600` | Rendered from your variables: account names, allowed sources, expected listeners, watched services, the units the health check expects, the tunnel interface, peer names, digest probes. Root-only because it names your accounts and sources. |
 | `/etc/vpsmon/webhooks.env` | `0600` | The webhook URLs, `NAME=URL` lines. Secret. Copied from `monitoring_agent_webhooks_file`. Optional: without it the monitors stay quiet. |
 | `/etc/vpsmon/heartbeat.url` | `0600` | The heartbeat ping URL. Secret. Copied from `monitoring_agent_heartbeat_url_file`. Optional. |
+| `/etc/fail2ban/fail2ban.d/secure-vps-journal.local` | `0644` | Makes fail2ban log to the systemd journal, where the watcher and the digest read its bans. Only where fail2ban is installed. |
 
 Files the agent creates while running:
 
 | File | Notes |
 |---|---|
 | `/var/lib/vpsmon/state.json` (and a `.lock` file) | Open problems and cooldowns. Safe to delete; see [Notifications](notifications.md#cooldowns-and-recovery). |
+| `/var/lib/vpsmon/undelivered.json` (and a `.lock` file) | Messages that still have to be delivered; see [Late messages](notifications.md#late-messages). |
+| `/run/vpsmon/` | Holds the two files above while the disk cannot be written. In memory, so it is gone after a reboot. |
 | `/var/lib/vpsmon/freeze-probe.dat` | Scratch file of the freeze monitor's tiny write probe (freeze component only). |
 | `/var/log/vpsmon/freezes.csv`, `/var/log/vpsmon/journal-lag.csv` | Freeze and journal-delay history (freeze component only). |
 
@@ -150,5 +163,6 @@ UFW is set to deny incoming, allow outgoing, with IPv6 handling on. The baseline
 | Monitoring services | `journalctl -u vpsmon-security` (and the other units) |
 | Audit log | `/var/log/audit/audit.log`; search with `ausearch -k <key> -i`, summarise with `aureport --summary` |
 | sysstat history | `/var/log/sysstat/` (read with `sadf`) |
+| fail2ban | `journalctl -u fail2ban`, once the monitoring agent is installed |
 | Kill switch use | The journal, tag `agent-access` |
 | Access cutover | The journal, tag `secure-vps-access` |

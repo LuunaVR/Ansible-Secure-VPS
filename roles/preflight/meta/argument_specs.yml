@@ -4,8 +4,9 @@ argument_specs:
     short_description: Check the inputs and the host before anything is changed
     description:
       - Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an
-        unsupported system, an sshd that does not listen on port 22, invalid account names, an unusable tunnel network or peer, a port clash, a key restriction
-        with an unsafe character, or a missing network interface for encrypted DNS.
+        unsupported system, an sshd that uses a port other than 22, invalid account names, an unusable tunnel network or peer, a new tunnel without a peer, an
+        existing tunnel on another network or port, an invalid entry in secure_vps_services, a key restriction that sshd refuses or that allows no known
+        tunnel peer, or a missing network interface for encrypted DNS.
       - Failure messages name the variable and never print its value.
     options:
       secure_vps_no_log:
@@ -83,6 +84,34 @@ argument_specs:
           psk_file:
             type: path
             description: Optional path on the controller of the file that holds the preshared key. The content is never logged.
+      secure_vps_services:
+        type: list
+        elements: dict
+        default: []
+        description: Services this host runs. Checked here because the firewall role, which opens their ports, runs last.
+        options:
+          id:
+            type: str
+            required: true
+            description: Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment.
+          protocol:
+            type: str
+            default: tcp
+            choices: [tcp, udp]
+            description: Transport protocol.
+          port:
+            type: int
+            required: true
+            description: Listening port (1-65535).
+          exposure:
+            type: str
+            default: tunnel-only
+            choices: [public, tunnel-only, local]
+            description: public opens the port to everyone, tunnel-only opens it on the tunnel interface only, local needs no firewall rule.
+      secure_vps_netdata_enabled:
+        type: bool
+        default: false
+        description: The baseline opens the Netdata port (19999/tcp) on the tunnel interface, so no entry of secure_vps_services may open it as well.
       secure_vps_dns_dot_enabled:
         type: bool
         default: false

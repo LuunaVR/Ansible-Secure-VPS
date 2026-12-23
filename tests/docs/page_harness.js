@@ -1,6 +1,6 @@
 /* Runs the site's page scripts in node, on a small stand-in for the browser's document, for tests/docs/test_page_scripts.py.
    It has only what the scripts use: elements and text, attributes, events that bubble, and the download path (Blob and object URLs).
-   Usage: node page_harness.js <scenario>, where the scenario is one of the functions at the bottom; it prints one JSON object. */
+   Usage: node page_harness.js <scenario> [argument], where the scenario is one of the functions at the bottom; it prints one JSON object. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -110,7 +110,9 @@ function el(doc, tag, attrs, kids) {
 /* Loads scripts into a fresh window. Downloads are kept in `saved`. */
 function load(doc, names, storage) {
   const saved = [];
+  const listeners = {};
   const window = {
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
     crypto: webcrypto,
     isSecureContext: false,
     sessionStorage: storage,
@@ -131,6 +133,12 @@ function load(doc, names, storage) {
     setTimeout: () => 0
   });
   names.forEach((n) => vm.runInContext(fs.readFileSync(path.join(SCRIPTS, n), "utf8"), context, { filename: n }));
+  /* True when the page asks the browser to hold the reader back. */
+  saved.asksBeforeLeaving = () => {
+    const event = { type: "beforeunload", prevented: false, preventDefault() { this.prevented = true; } };
+    (listeners.beforeunload || []).forEach((fn) => fn(event));
+    return event.prevented;
+  };
   return saved;
 }
 
@@ -224,6 +232,70 @@ const scenarios = {
     return { before, after: p.title() };
   },
 
+  /* Each key of the list (JSON) in both key boxes, the dev account's with another body: what the page says about it, whether Next goes on, and the
+     two lines of the variables file. */
+  keys(list) {
+    return JSON.parse(list).map((key) => {
+      const p = setupPage();
+      const seen = { key, messages: [], stopped: null };
+      for (let i = 0; i < 40 && p.title() !== "Your Config"; i++) {
+        const step = p.title();
+        if (step === "Optional Addons") p.button("Dev Account").click();
+        p.fill();
+        all(p.root).filter((e) => e.tagName === "INPUT" && /SSH Key$/.test(e.parentNode.childNodes[0].childNodes[0].nodeValue)).forEach((input) => {
+          input.value = step === "Dev Account" ? key.replace("OnlyAFake", "OtherFake") : key;
+          input.dispatch("input");
+          seen.messages.push(input.parentNode.childNodes[2].textContent);
+        });
+        p.button("Next").click();
+        if (p.title() === step) { seen.stopped = step; return seen; }
+      }
+      const file = p.find((e) => e.tagName === "CODE").textContent;
+      seen.lines = file.split("\n").filter((l) => /^accounts_(admin|agent)_pubkey: /.test(l));
+      return seen;
+    });
+  },
+
+  /* The browser's question before leaving: not on an untouched page, from the first typed letter on, and no longer at Done. */
+  leaving() {
+    const p = setupPage();
+    const untouched = p.saved.asksBeforeLeaving();
+    p.button("Next").click();
+    const onlyClicked = p.saved.asksBeforeLeaving();
+    p.fill();
+    const typed = p.saved.asksBeforeLeaving();
+    for (let i = 0; i < 40 && p.title() !== "Done"; i++) { p.fill(); p.button("Next").click(); }
+    return { untouched, onlyClicked, typed, end: p.title(), done: p.saved.asksBeforeLeaving() };
+  },
+
+  /* The dev account's step: the key commands per system, and the reader's own key (also with another comment) pasted a second time. */
+  devKey() {
+    const p = setupPage();
+    const commands = () => all(p.root).filter((e) => e.tagName === "CODE").map((e) => e.textContent);
+    const seen = { own: {}, second: {}, refused: [], links: [] };
+    const perSystem = (into) => ["Windows", "macOS", "Linux"].forEach((os) => { p.button(os).click(); into[os] = commands().filter((c) => /ed25519/.test(c)); });
+    const links = () => all(p.root).filter((e) => e.tagName === "A").forEach((a) => seen.links.push([a.getAttribute("target"), a.getAttribute("rel")]));
+    for (let i = 0; i < 40 && p.title() !== "Dev Account"; i++) {
+      if (p.title() === "Optional Addons") p.button("Dev Account").click();
+      if (p.title() === "Your Keys") perSystem(seen.own);
+      p.fill();
+      links();
+      p.button("Next").click();
+    }
+    perSystem(seen.second);
+    [SSH_KEY, SSH_KEY.replace("admin@test", "other@test"), DEV_KEY].forEach((key) => {
+      const input = all(p.root).filter((e) => e.tagName === "INPUT")[1];
+      input.value = key;
+      input.dispatch("input");
+      const message = input.parentNode.childNodes[2].textContent;
+      p.button("Next").click();
+      seen.refused.push([message, p.title()]);
+    });
+    for (let i = 0; i < 40 && p.title() !== "Done"; i++) { links(); p.fill(); p.button("Next").click(); }
+    links();
+    return seen;
+  },
+
   /* ---------- the guide pages ---------- */
 
   guide() {
@@ -267,4 +339,4 @@ const scenarios = {
   }
 };
 
-process.stdout.write(JSON.stringify(scenarios[process.argv[2]]()));
+process.stdout.write(JSON.stringify(scenarios[process.argv[2]](process.argv[3])));

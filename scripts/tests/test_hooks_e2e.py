@@ -112,6 +112,37 @@ class HookEndToEnd(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("pre-push checks passed", p.stdout + p.stderr)
 
+    def push_tag(self, name, *args, zone="UTC"):
+        self.git("tag", name, *args, env={"TZ": zone})
+        self.approve(name)
+        return self.git("push", "-q", "origin", name, check=False)
+
+    def test_5b_a_tag_is_judged_before_it_leaves(self):
+        p = self.push_tag("v0.1.0", "-a", "-m", "v0.1.0")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        for name, args, zone, why in (("v0.1.1", ("-a", "-m", "v0.1.1"), "M" + "ST7", "tagger time zone is not UTC"),
+                                      ("v0.1.2", ("-a", "-m", f"built at {IP_PUBLIC}"), "UTC", "the message breaks a privacy rule (ip-address)"),
+                                      ("v0.1.3", (), "UTC", "a release tag (v*) must be annotated")):
+            p = self.push_tag(name, *args, zone=zone)
+            self.assertNotEqual(p.returncode, 0, why)
+            self.assertIn(why, p.stderr)
+            self.assertNotIn(IP_PUBLIC, p.stdout + p.stderr)
+            self.git("tag", "-d", name)
+        remote_tags = subprocess.run(["git", "-C", self.remote, "tag"], capture_output=True, text=True, env=self.env).stdout.split()
+        self.assertEqual(remote_tags, ["v0.1.0"])
+
+    def test_5c_an_address_in_a_commit_message_stops_the_push(self):
+        self.write("a.md", "hello again\n")
+        self.git("add", "a.md")
+        p = self.commit(f"fix: allow {IP_PUBLIC}")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.approve("main")
+        p = self.git("push", "-q", "origin", "main", check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("the message breaks a privacy rule (ip-address)", p.stderr)
+        self.assertNotIn(IP_PUBLIC, p.stdout + p.stderr)
+        self.git("reset", "-q", "--hard", "origin/main")
+
     def test_6_agent_refs_and_mirror_pushes_are_refused(self):
         head = self.git("rev-parse", "HEAD").stdout.strip()
         self.git("update-ref", "refs/agents/checkpoint-1", head)

@@ -9,3 +9,6 @@ monitoring_agent__component_units:
   health: [vpsmon-health.timer]
 monitoring_agent__watchers: [vpsmon-security.service, vpsmon-freeze.service]
 monitoring_agent__oneshot: [vpsmon-boot.service]
+# What the supplied files may hold: the same plain https link that notify.py accepts, and one NAME=link line per channel (the link may be missing).
+monitoring_agent__link: 'https://[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*(?::[0-9]{1,5})?(?:[/?][A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?'
+monitoring_agent__webhook_line: "[A-Za-z_][A-Za-z0-9_]*\\s*=\\s*({{ monitoring_agent__link }})?$"

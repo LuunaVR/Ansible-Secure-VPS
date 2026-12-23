@@ -4,8 +4,8 @@
 
 Every firewall rule the collection adds carries a comment that starts with `secure-vps:`. The collection removes only rules with that comment, and only when they are no longer wanted. Every other rule is kept, and those that allow access from anywhere are reported.
 
-- A changed WireGuard port, a service removed from `secure_vps_services`, the closed temporary SSH rule or a switch between tunnel and public SSH leaves an obsolete managed rule, which the next run removes. New rules are added before obsolete ones are removed, and the firewall is enabled last.
-- Rules without the comment (your own, your provider image's, another tool's) are never deleted. The run prints how many of them allow access from anywhere, and the verification reports them as unexpected exposure.
+- A changed WireGuard port, a service removed from `secure_vps_services`, the closed temporary SSH rule or a switch between tunnel and public SSH leaves an obsolete managed rule, which the next run removes. New rules are added before obsolete ones are removed, and the firewall is enabled last. A renamed service keeps its rule; only the comment changes.
+- Rules without the comment (your own, your provider image's, another tool's) are never deleted. The run prints how many of them allow access from anywhere, and the verification reports them as unexpected exposure. A `limit` rule counts like an `allow` rule: it lets everyone in too, only more slowly.
 - Without the tunnel, SSH gets a rate-limited rule (`ufw limit`), and services cannot be tunnel-only.
 - UFW's IPv6 handling is switched on, because UFW leaves IPv6 unfiltered otherwise.
 

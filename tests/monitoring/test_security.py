@@ -1,12 +1,56 @@
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "roles", "monitoring_agent", "files"))
 from vpsmon import security  # noqa: E402
 
 CFG = {"admin_users": ["adm"], "agent_users": ["agent-user"], "allowed_sources": ["10.0.0.2", "10.0.0.3"],
        "expected_public_listeners": [], "expected_tunnel_listeners": [], "tunnel_prefix": "10.0.0.", "services": []}
+
+
+class AuditLogTests(unittest.TestCase):
+    """A thread that ends stops the whole watcher, so a missing audit log must not end this one."""
+
+    EVENT = ('type=SYSCALL msg=audit(1.5:9): success=yes auid=1001 exe="/usr/bin/vi" key="sshd"\n'
+             'type=PATH msg=audit(1.5:9): item=0 name="/etc/ssh/sshd_config" mode=0100644 nametype=NORMAL\n')
+
+    def follow(self, before, after):
+        """Titles the loop sends when the log holds `before` at the start (None: there is no file) and `after` is written 20 seconds later."""
+        class Clock:
+            now, written = 1000.0, False
+
+            def time(self):
+                return self.now
+
+            def sleep(self, seconds):
+                self.now += seconds
+                if self.now >= 1020 and not self.written:
+                    self.written = True
+                    with open(path, "a", encoding="utf-8") as fh:
+                        fh.write(after)
+                if self.now > 1300:
+                    raise InterruptedError
+        sent = []
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "audit.log")
+            if before is not None:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(before)
+            with mock.patch.multiple(security, time=Clock(), AUDIT_LOG=path, emit=lambda ev: sent.append(ev["title"])):
+                with self.assertRaises(InterruptedError):
+                    security.audit_loop(CFG)
+        return sent
+
+    def test_only_events_after_the_start_are_reported(self):
+        self.assertEqual(self.follow(self.EVENT, ""), [])
+        self.assertEqual(self.follow(self.EVENT, self.EVENT), ["SSH Config Changed"])
+
+    def test_a_missing_log_is_waited_for_and_read_from_its_first_line(self):
+        self.assertEqual(self.follow(None, self.EVENT), ["SSH Config Changed"])
 
 
 class SshTests(unittest.TestCase):
@@ -84,7 +128,7 @@ class HostileInputTests(unittest.TestCase):
         self.assertEqual(security.classify_ssh("Failed publickey for adm from 203.0.113.9 port 5 ssh2", CFG, {})[0]["key"], "ssh-fail-adm")
 
     def test_a_ban_and_a_su_user_are_shown_as_inline_code(self):
-        self.assertEqual(security.classify_misc("fail2ban-server", "[sshd] Ban 203.0.113.9")[0]["fields"], [("Address", "`203.0.113.9`")])
+        self.assertEqual(security.classify_misc("fail2ban-server", "[sshd] Ban 203.0.113.9", CFG)[0]["fields"], [("Address", "`203.0.113.9`")])
         self.assertEqual(security.classify_sudo_su("su", "(to root) adm on pts/0")[0]["fields"], [("By", "`adm`"), ("To", "`root`")])
 
 
@@ -99,9 +143,25 @@ class SudoSuTests(unittest.TestCase):
     def test_sudo_failure(self):
         self.assertEqual(security.classify_sudo_su("sudo", "adm : 3 incorrect password attempts ; PWD=/ ; USER=root")[0]["severity"], "warning")
 
+    def test_the_title_names_the_program_that_failed(self):
+        self.assertEqual(security.classify_sudo_su("sudo", "adm : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/ls")[0]["title"], "Sudo Failed")
+        self.assertEqual(security.classify_sudo_su("su", "FAILED SU (to root) adm on pts/0")[0]["title"], "Su Failed")
+
+    def test_the_command_line_does_not_decide_what_happened(self):
+        for command in ("/usr/bin/grep 'authentication failure' /var/log/auth.log", "/usr/bin/echo (to root) adm on pts/0"):
+            self.assertEqual(security.classify_sudo_su("sudo", f"adm : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND={command}"), [])
+
+    def test_bans_that_fail2ban_restores_when_it_starts_are_not_new_bans(self):
+        self.assertEqual(security.classify_misc("fail2ban-server", "fail2ban.actions [7]: NOTICE  [sshd] Restore Ban 203.0.113.9", CFG), [])
+        self.assertEqual(security.classify_misc("fail2ban-server", "fail2ban.actions [7]: NOTICE  [sshd] Ban 203.0.113.9", CFG)[0]["title"], "Address Banned")
+
     def test_agent_access_and_ban(self):
-        self.assertEqual(security.classify_misc("agent-access", "agent access revoked by adm")[0]["severity"], "warning")
-        self.assertEqual(security.classify_misc("fail2ban-server", "[sshd] Ban 10.0.0.9")[0]["severity"], "critical")
+        self.assertEqual(security.classify_misc("agent-access", "agent access revoked by adm", CFG)[0]["severity"], "warning")
+        self.assertEqual(security.classify_misc("fail2ban-server", "[sshd] Ban 10.0.0.9", CFG)[0]["severity"], "critical")
+
+    def test_a_ban_is_routine_where_ssh_is_public(self):
+        ban = security.classify_misc("fail2ban-server", "[sshd] Ban 203.0.113.9", dict(CFG, tunnel_prefix=""))[0]
+        self.assertEqual((ban["severity"], ban["cooldown"]), ("warning", 21600))
 
 
 class AuditTests(unittest.TestCase):
@@ -209,8 +269,29 @@ class ServiceAlternativeTests(unittest.TestCase):
         self.assertFalse(security.service_active("ssh.socket", run=self.runner(set())))
 
     def test_other_units_have_no_alternatives(self):
-        self.assertFalse(security.service_active("ufw", run=self.runner({"ssh.service"})))
-        self.assertTrue(security.service_active("ufw", run=self.runner({"ufw"})))
+        self.assertFalse(security.service_active("auditd", run=self.runner({"ssh.service"})))
+        self.assertTrue(security.service_active("auditd", run=self.runner({"auditd"})))
+
+    def test_the_firewall_counts_as_running_only_when_ufw_says_so(self):
+        # ufw.service runs once at boot and stays "active" after `ufw disable`
+        def run(cmd, **kw):
+            if cmd[0] == "systemctl":
+                return mock.Mock(returncode=0)
+            self.assertEqual((cmd, kw["env"]["LC_ALL"]), (["ufw", "status"], "C"))
+            if isinstance(answer, Exception):
+                raise answer
+            return mock.Mock(returncode=answer[0], stdout=answer[1])
+        for answer, want in (((0, "Status: active\n\nTo  Action  From\n"), True), ((0, "Status: inactive\n"), False), ((1, ""), False),
+                             (FileNotFoundError(), False)):
+            self.assertIs(security.service_active("ufw", run=run), want, answer)
+        # Another ufw command that waits for an answer holds the lock: the setting says whether the firewall is on.
+        answer = subprocess.TimeoutExpired("ufw", 30)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(security, "UFW_CONF", os.path.join(folder, "ufw.conf")):
+            self.assertIs(security.service_active("ufw", run=run), False)
+            for setting, want in (("yes", True), ("no", False)):
+                with open(security.UFW_CONF, "w", encoding="utf-8") as fh:
+                    fh.write(f"# comment\nENABLED={setting}\nLOGLEVEL=low\n")
+                self.assertIs(security.service_active("ufw", run=run), want)
 
 
 class ListenerTests(unittest.TestCase):
@@ -233,6 +314,12 @@ class ListenerTests(unittest.TestCase):
         public, tunnel = self.listeners(self.SS)
         self.assertEqual(public, {"tcp:22", "udp:51820"})
         self.assertEqual(tunnel, {"tcp:19999"})
+
+    def test_an_ipv4_address_on_a_dual_stack_socket_is_that_address(self):
+        line = 'tcp LISTEN 0 50 [::ffff:{}]:25575 *:* users:(("java",pid=9,fd=7)) uid:990 ino:5 sk:5'
+        self.assertEqual(self.listeners(line.format("127.0.0.1")), (set(), set()))
+        self.assertEqual(self.listeners(line.format("10.0.0.1")), (set(), {"tcp:25575"}))
+        self.assertEqual(self.listeners(line.format("203.0.113.9")), ({"tcp:25575"}, set()))
 
     def test_another_program_on_udp_68_is_still_reported(self):
         public, _ = self.listeners('udp UNCONN 0 0 0.0.0.0:68 0.0.0.0:* users:(("nc",pid=900,fd=3))')
@@ -282,6 +369,14 @@ class ExpectedUdpProgramTests(unittest.TestCase):
     def test_a_socket_shared_with_an_undeclared_program_is_still_reported(self):
         shared = 'udp UNCONN 0 0 0.0.0.0:41234 0.0.0.0:* users:(("steamcmd",pid=1,fd=3),("nc",pid=2,fd=3)) uid:990 ino:1 sk:1'
         self.assertEqual(self.listeners(shared), {"udp:41234"})
+
+    def test_a_process_name_cannot_pretend_to_be_another_account(self):
+        # a process chooses its own name: a quote in it hides the holder from the parser, and "uid:990" in it is not the socket's owner
+        for holders in ('(""uid:990",pid=1,fd=3),("steamcmd",pid=2,fd=3)', '("steamcmd",pid=2,fd=3),(""uid:990",pid=1,fd=3)', '("x"y",pid=1,fd=3),("steamcmd",pid=2,fd=3)'):
+            for owner in (" uid:991", ""):
+                self.assertEqual(self.listeners(f"udp UNCONN 0 0 0.0.0.0:4444 0.0.0.0:* users:({holders}){owner} ino:1 sk:1"), {"udp:4444"}, holders + owner)
+        cut = 'udp UNCONN 0 0 0.0.0.0:4444 0.0.0.0:* users:(("steamcmd",pid=2,fd=3),("uid:990\n",pid=1,fd=3)) uid:991 ino:1 sk:1'
+        self.assertEqual(self.listeners(cut), {"udp:4444"})
 
     def test_without_declared_programs_nothing_changes(self):
         self.assertEqual(self.listeners(self.line(41234, name="steamcmd"), programs=[]), {"udp:41234"})

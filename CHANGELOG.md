@@ -2,15 +2,51 @@
 
 All notable changes are listed here, newest first. Sections: Added, Updated, Fixed, Removed.
 
-## Unreleased
+## 0.1.3
 
 ### Added
 
 - `secure_vps_expected_udp_programs`: programs that open UDP sockets on ports they choose themselves, such as a game server whose Steam library opens random ones at every start. Their UDP sockets are expected by the security watcher and the verification while the program runs as the named account, instead of raising an Unexpected Public Listener alert at every start. The firewall is not changed.
+- The run stops before it changes anything when a setting would lock you out later: sshd also on a port other than 22, another WireGuard port than an existing tunnel uses, a new tunnel without a device, encrypted DNS that programs would skip because of `/etc/resolv.conf`, an `accounts_key_from` that sshd refuses or that allows none of the tunnel's devices, or a wrong or doubled entry in `secure_vps_services`.
+- The verification has about 75 checks. New ones: what the running sshd really offers, a pending SSH rollback, automatic updates, where fail2ban writes its bans, and whether programs use the encrypted resolver.
+- An alert that cannot be delivered is kept for up to two days and sent when the connection is back, with "(Late)" in its title.
 
 ### Updated
 
 - The verification's public listener check fails only for a listener that is not allowed, or when SSH or the WireGuard port is not listening. A declared public service that is stopped, such as a game server between sessions, no longer fails it.
+- Run by hand, the verification script uses the settings of the last `verify` run, so it checks the same things.
+- An SSH ban is a warning, at most every six hours, on a server with public SSH. Behind the tunnel it stays critical.
+- A firewall rule for one source address no longer counts as public access.
+- The setup page: the Run step says to open your provider's console once first, the saved steps include the rollback command, links open in a new tab, and the browser asks before you leave with unsaved answers.
+- Release files are built from packages with pinned checksums, in a job that cannot write to the repository.
+
+### Fixed
+
+- A run that stopped halfway could leave sshd on its old settings, with password login on, while the files, the next run and the verification all said it was hardened. sshd now loads the new settings at once, and the verification asks the running sshd.
+- `secure-vps-access confirm` after the automatic rollback closed public SSH and marked the server as confirmed, although the hardening was gone. It now refuses and tells you to run the baseline again.
+- On a server that was already confirmed, a changed SSH setting reverted after 10 minutes without a word. The run now asks you to confirm again, and the verification fails until you do.
+- `secure-vps-access rollback` reported success when there was nothing to go back to. It now says so and fails, and a run that changes nothing keeps the earlier rollback point.
+- With `accounts_key_from` set, switching the tunnel off, or naming a device that the tunnel does not have, locked you out while the run reported success. The run now stops first.
+- After a reboot on Ubuntu 24.04 the automatic SSH rollback worked but reported a failure.
+- A key that was added to the administrator's key file by hand stopped every run when `accounts_admin_pubkey` was empty.
+- The preview of a first run failed on a server without sysstat.
+- The first setup with Netdata, and every restart of a monitored service at the wrong moment, sent a false "Monitoring Service Down" alert.
+- Netdata raised a critical alarm that never cleared when the provider's gateway does not answer pings.
+- fail2ban bans were never reported, because fail2ban did not write them where the watcher reads.
+- An alert was lost when Discord could not be reached for about 12 seconds, when the disk was full, or when the watcher was restarted while sending.
+- A clock that was ahead for a while silenced repeated alerts until the real time caught up.
+- The watcher did not notice a firewall that was switched off with `ufw disable`, reported some crashes as a clean restart, and stopped when the audit log was missing.
+- Two processes with crafted names could hide a UDP listener from the watcher and the verification.
+- A `ufw limit` rule that opens a port to everyone was not reported.
+- Renaming a service closed its port and failed that run.
+- On an image whose firewall lets everything in by default, public SSH could close before the new access path was confirmed.
+- Automatic updates stayed off when the image ships them switched off.
+- Encrypted DNS was reported as working when `/etc/resolv.conf` pointed programs to another resolver, and a change that an interrupted run had not applied yet was never applied.
+- The activity sampling did not run on Ubuntu 24.04 and Debian 12.
+- The setup page's Verify and Reboot steps give `sudo -i` its own box. The lines pasted after it did not run in the root shell.
+- The setup page's help for the dev account's key used the usual file name, which offers to overwrite your own key. It now has its own file, and the page refuses your own key there.
+- The setup page accepts a key whose comment holds a backslash, as Windows writes it for a domain account.
+- The guides for a lockout, updates, a second device and replacing a key had wrong or missing steps, and commands after `sudo -i` in the same block did not run.
 
 ## 0.1.2
 

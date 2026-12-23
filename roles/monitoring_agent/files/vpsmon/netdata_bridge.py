@@ -31,12 +31,12 @@ def main(argv=None, **kw):
             return 2
         _, _, severity, alarm, status, value, info = argv
         notify.alert(key, "system", severity, f"Alarm: {clean(alarm, 120)}", clean(info, 400),
-                     [("Status", clean(status, 40)), ("Value", clean(value, 80))], renotify=21600, **kw)
+                     [("Status", clean(status, 40)), ("Value", clean(value, 80))], renotify=21600, keep=True, **kw)  # Netdata reports a change once, so a message that fails is queued
         return 0
     if len(argv) != 3:
         sys.stderr.write(USAGE + "\n")
         return 2
-    notify.resolve(key, "system", f"Alarm Cleared: {clean(argv[2], 120)}", **kw)
+    notify.resolve(key, "system", f"Alarm Cleared: {clean(argv[2], 120)}", keep=True, **kw)
     return 0
 
 

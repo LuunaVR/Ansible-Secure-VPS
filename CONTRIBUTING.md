@@ -14,7 +14,7 @@ Thanks for taking an interest. This project hardens servers, so changes are revi
 sh scripts/install-tools.sh     # downloads the pinned scanners into .local/tools
 ```
 
-Run `sh scripts/preflight.sh` before you open a pull request. It runs the privacy and secret scans and the tests that CI repeats.
+Run `sh scripts/privacy-scan.sh` before you open a pull request. It runs the privacy and secret scans. Run the tests too, with the commands in [Testing](docs/development/testing.md#static-and-unit-tests). CI repeats both.
 
 ## What a change needs
 

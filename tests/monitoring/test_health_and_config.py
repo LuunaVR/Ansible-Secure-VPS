@@ -1,7 +1,10 @@
 """Monitoring configuration and the two new tools: the security.json built from the variables (listeners, units for the health check), the health check
 that is independent of the security watcher, and the narrow command Netdata may run as root."""
+import contextlib
+import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,7 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "collection"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "roles", "monitoring_agent", "files"))
-from _helpers import ROOT, environment, read_text, role_defaults  # noqa: E402
+from _helpers import ROOT, environment, failed_conditions, find_bash, read_text, render_value, role_defaults, task_named  # noqa: E402
 from vpsmon import health, netdata_bridge, notify  # noqa: E402
 
 import yaml  # noqa: E402
@@ -77,6 +80,9 @@ class Harness(unittest.TestCase):
         notify.POST = lambda url, payload, **kw: (self.sent.append((url, payload)) or (True, 204))
         self.hooks = {"VPS_SYSTEM": "https://example.invalid/system", "VPS_SECURITY": "https://example.invalid/security"}
         notify._UNCONFIGURED_TOLD.clear()
+        patcher = mock.patch.object(health.time, "sleep")
+        self.slept = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -102,6 +108,20 @@ class HealthTests(Harness):
         self.assertEqual(len(self.sent), 2)
         self.assertIn("Running Again", self.sent[1][1]["embeds"][0]["title"])
 
+    def test_a_service_that_is_just_restarting_is_not_reported(self):
+        run = self.Run(down={"netdata.service"})
+        self.slept.side_effect = lambda seconds: run.down.clear()  # it is back when the check looks again
+        health.check(["netdata.service", "vpsmon-digest.timer"], run=run, state=self.state, hooks=self.hooks)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.slept.call_count, 1)
+        health.check(["netdata.service"], run=run, state=self.state, hooks=self.hooks)
+        self.assertEqual(self.slept.call_count, 1, "nothing is down: no waiting")
+
+    def test_the_first_check_waits_until_a_first_setup_is_finished(self):
+        timer = read_text(os.path.join(ROOT, "roles", "monitoring_agent", "files", "systemd", "vpsmon-health.timer"))
+        self.assertIn("OnActiveSec=5min", timer)
+        self.assertNotIn("OnBootSec", timer, "on a server that has been up for longer, it would run at once")
+
     def test_it_does_not_depend_on_the_security_watcher_or_the_heartbeat(self):
         source = read_text(os.path.join(ROOT, "roles", "monitoring_agent", "files", "vpsmon", "health.py"))
         self.assertNotIn("security.", source.replace("security.json", "").replace("vpsmon-security", ""))
@@ -120,6 +140,35 @@ class HealthTests(Harness):
         self.assertEqual(self.sent, [])
 
 
+class HealthRunTests(Harness):
+    """The five-minute run also reports a state that cannot be saved, and sends what could not be delivered."""
+
+    def test_a_state_that_cannot_be_saved_is_one_alert_that_names_the_problem(self):
+        blocker, spare = os.path.join(self.tmp.name, "file"), os.path.join(self.tmp.name, "run")
+        os.mkdir(spare)
+        with open(blocker, "w", encoding="utf-8"):
+            pass
+        with mock.patch.object(notify, "SPARE_DIR", spare):
+            for _ in range(3):  # three timer runs: each is a process of its own, so only the spare directory remembers
+                health.check_state(notify.State(os.path.join(blocker, "state.json")), hooks=self.hooks)
+                self.assertEqual(notify._UNSAVED, {})
+            self.assertEqual(len(self.sent), 1)
+            embed = self.sent[0][1]["embeds"][0]
+            self.assertIn("Monitoring Cannot Save", embed["title"])
+            self.assertRegex(embed["description"], r"cannot be written: \w+")
+            os.remove(blocker)
+            health.check_state(notify.State(os.path.join(blocker, "state.json")), hooks=self.hooks)
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("Can Save", self.sent[1][1]["embeds"][0]["title"])
+
+    def test_the_run_sends_waiting_messages_even_without_a_system_webhook(self):
+        with mock.patch.object(notify, "STATE_FILE", self.state.path), mock.patch.object(notify, "load_webhooks", return_value={"VPS_SECURITY": self.hooks["VPS_SECURITY"]}):
+            with mock.patch.object(notify, "POST", lambda url, payload, **kw: (False, -1)), contextlib.redirect_stderr(io.StringIO()):
+                notify.notify("security", "critical", "Unexpected SSH Login")
+            self.assertEqual(health.main([]), 0)
+        self.assertEqual([payload["embeds"][0]["title"].split(" ", 1)[1] for _, payload in self.sent], ["Unexpected SSH Login (Late)"])
+
+
 class NetdataBridgeTests(Harness):
     def call(self, *argv):
         return netdata_bridge.main(list(argv), state=self.state, hooks=self.hooks)
@@ -132,6 +181,17 @@ class NetdataBridgeTests(Harness):
         self.assertEqual(self.call("resolve", "42", "disk_space_usage"), 0)
         self.assertEqual(self.state.update(lambda data: list(data["problems"])), [])
         self.assertIn("Alarm Cleared", self.sent[-1][1]["embeds"][0]["title"])
+
+    def test_an_alarm_during_an_outage_and_its_recovery_arrive_later_in_order(self):
+        # Netdata reports each change once, so no next check raises it again
+        with mock.patch.object(notify, "POST", lambda url, payload, **kw: (False, -1)), contextlib.redirect_stderr(io.StringIO()):
+            self.call("alert", "42", "critical", "disk space = 99%", "CRITICAL", "99%", "Disk space is low")
+        self.call("resolve", "42", "disk space = 40%")  # the network is back, but the alarm itself has not been told yet
+        self.assertEqual(self.sent, [])
+        self.assertEqual(notify.flush(state=self.state, hooks=self.hooks), 2)
+        titles = [payload["embeds"][0]["title"] for _, payload in self.sent]
+        self.assertIn("Alarm: Disk Space = 99% (Late)", titles[0])
+        self.assertIn("Alarm Cleared: Disk Space = 40% (Late)", titles[1])
 
     def test_it_cannot_be_used_to_choose_a_channel_a_key_or_an_unknown_severity(self):
         for argv in (("alert", "security", "critical", "a", "s", "v", "i"), ("alert", "1; x", "critical", "a", "s", "v", "i"), ("alert", "-1", "critical", "a", "s", "v", "i"),
@@ -156,6 +216,95 @@ class NetdataBridgeTests(Harness):
         script = read_text(os.path.join(ROOT, "roles", "monitoring_netdata", "files", "health_alarm_notify.conf"))
         self.assertNotIn("vpsmon-notify", script.replace("vpsmon-netdata-notify", ""))
         self.assertNotIn("--channel", script)
+
+
+@unittest.skipUnless(find_bash(), "bash is not available")
+class NetdataScriptTests(unittest.TestCase):
+    """The real custom_sender with the variables as Netdata's script sets them: ${name} is the alarm's name, ${alarm} a readable title with the value in it."""
+
+    def forwarded(self, name, title, status):
+        script = f"""sudo() {{ printf '%s|' "$@"; }}
+. roles/monitoring_netdata/files/health_alarm_notify.conf
+name='{name}' alarm='{title}' status={status} alarm_id=42 value_string=93% info='Some text'
+custom_sender sysadmin"""
+        done = subprocess.run([find_bash(), "-c", script], capture_output=True, text=True, cwd=ROOT, timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        return done.stdout.split("|")[2:-1]
+
+    def test_the_reboot_alarm_and_anomaly_rates_are_not_forwarded(self):
+        for status in ("WARNING", "CLEAR"):
+            self.assertEqual(self.forwarded("system_reboot_detection", "System reboot detection = 30s", status), [])
+        self.assertEqual(self.forwarded("ml_1min_node_ar", "ML node anomaly rate = 5%", "WARNING"), [])
+
+    def test_other_alarms_are_forwarded(self):
+        self.assertEqual(self.forwarded("disk_space_usage", "Disk space usage = 93%", "WARNING"), ["alert", "42", "warning", "Disk space usage = 93%", "WARNING", "93%", "Some text"])
+        self.assertEqual(self.forwarded("disk_space_usage", "Disk space usage = 40%", "CLEAR"), ["resolve", "42", "Disk space usage = 40%"])
+
+
+class PingCollectorTests(unittest.TestCase):
+    def jobs(self, **ping):
+        values = {"ansible_facts": {"default_ipv4": {"gateway": "192.0.2.1"} if ping else {}}, "monitoring_netdata__gateway_ping": ping or {"skipped": True}}
+        text = environment(values, template_file=True).from_string(read_text(os.path.join(ROOT, "roles", "monitoring_netdata", "templates", "ping.conf.j2"))).render(**values)
+        return {job["name"]: job["hosts"] for job in yaml.safe_load(text)["jobs"]}
+
+    def test_only_a_gateway_that_answers_is_watched(self):
+        self.assertEqual(self.jobs(rc=0)["gateway"], ["192.0.2.1"])
+        for ping in ({"rc": 1}, {"rc": 2}, {}):  # no answer, no ping command, no IPv4 gateway
+            self.assertEqual(list(self.jobs(**ping)), ["internet"], ping)
+
+
+class SuppliedLinkTests(unittest.TestCase):
+    """The role's own check of the files with the links, evaluated with the expressions of the real tasks."""
+
+    def refused(self, webhooks="", heartbeat=""):
+        values = dict(role_defaults("monitoring_agent"), monitoring_agent_webhooks_file="hooks" if webhooks else "", monitoring_agent_heartbeat_url_file="beat" if heartbeat else "")
+        values.update(yaml.safe_load(read_text(os.path.join(ROOT, "roles", "monitoring_agent", "vars", "main.yml"))))
+        values["monitoring_agent__webhook_line"] = render_value(values["monitoring_agent__webhook_line"], values)
+        facts = task_named("monitoring_agent", "Are the supplied links plain https links")
+        self.assertIs(facts["no_log"], True)
+        env = environment(values)
+        env.globals["lookup"] = lambda kind, path: {"hooks": webhooks, "beat": heartbeat}[path]
+        for name, expression in facts["ansible.builtin.set_fact"].items():
+            values[name] = env.from_string(expression).render(**values).strip()
+            self.assertIn(values[name], ("True", "False"))  # nothing of the files leaves the hidden task
+        stop = task_named("monitoring_agent", "Stop on a link that could not be used")
+        failed = failed_conditions(stop, values)
+        return render_value(stop["ansible.builtin.assert"]["fail_msg"], values) if failed else None
+
+    def test_good_files_pass(self):
+        self.assertIsNone(self.refused())
+        self.assertIsNone(self.refused("# my channels\n\nVPS_SYSTEM=https://example.com/api/webhooks/1/a-B_c\nVPS_DIGEST = https://example.com/x?thread_id=5\nVPS_UPTIME=\n", "https://example.com/ping/1\n"))
+
+    def test_links_that_could_not_be_used_stop_the_run_with_a_message_that_does_not_show_them(self):
+        for text in ('VPS_SYSTEM="https://example.com/S3CRET"', "VPS_SYSTEM=https://example.com/S3 CRET", "VPS_SYSTEM=http://example.com/S3CRET", "https://example.com/S3CRET",
+                     "export VPS_SYSTEM=https://example.com/S3CRET", "\ufeffVPS_SYSTEM=https://example.com/S3CRET", "VPS_DIGEST=https://example.com/1\nVPS_SYSTEM=example.com/S3CRET"):
+            message = self.refused(webhooks=text)
+            self.assertIn("monitoring_agent_webhooks_file must hold", message or "", text)
+            self.assertNotIn("CRET", message)
+        for text in ("https://example.com/S3CRET\n# note", "'https://example.com/S3CRET'", "http://example.com/S3CRET"):
+            message = self.refused(heartbeat=text)
+            self.assertIn("monitoring_agent_heartbeat_url_file must hold", message or "", text)
+            self.assertNotIn("CRET", message)
+
+    def test_the_role_and_the_tools_accept_the_same_links(self):
+        link = yaml.safe_load(read_text(os.path.join(ROOT, "roles", "monitoring_agent", "vars", "main.yml")))["monitoring_agent__link"]
+        self.assertEqual(link, notify._LINK.pattern)
+
+
+class Fail2banJournalTests(unittest.TestCase):
+    def test_bans_are_written_where_the_monitors_read_them_and_only_on_a_host_with_fail2ban(self):
+        import configparser
+        task = task_named("monitoring_agent", "Let fail2ban write to the journal")
+        copy = task["ansible.builtin.copy"]
+        self.assertEqual(copy["dest"], "/etc/fail2ban/fail2ban.d/secure-vps-journal.local")
+        parser = configparser.ConfigParser()
+        parser.read(os.path.join(ROOT, "roles", "monitoring_agent", "files", copy["src"]), encoding="utf-8")
+        self.assertEqual(parser["Definition"]["logtarget"], "SYSOUT")
+        env = environment({})
+        for there in (True, False):
+            self.assertIs(env.compile_expression(task["when"])(monitoring_agent__fail2ban={"stat": {"exists": there}}), there)
+        handlers = yaml.safe_load(read_text(os.path.join(ROOT, "roles", "monitoring_agent", "handlers", "main.yml")))
+        self.assertIn(task["notify"], [handler["name"] for handler in handlers])
 
 
 if __name__ == "__main__":

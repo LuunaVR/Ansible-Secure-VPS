@@ -173,5 +173,24 @@ class FreezeTests(unittest.TestCase):
         self.assertIn("no data", freeze.format_stats([], "x"))
 
 
+class TornLineTests(unittest.TestCase):
+    """A crash can cut the last line of a file short. The daily digest reads these files, so one bad line must not stop it for good."""
+
+    def read(self, reader, header, good, torn):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "x.csv")
+            with open(path, "wb") as fh:
+                fh.write("\n".join([header, good, torn, good, ""]).encode() + b"\xff\xfe\n")
+            return reader(path)
+
+    def test_freezes(self):
+        for torn in ("2026-01-01T00:0", "2026-01-01T00:05:00Z", "2026-01-01T00:05:00Z,15", "2026-01-01T00:02026-01-01T00:10:00Z,1,,1"):
+            self.assertEqual(len(self.read(freeze.read_rows, "ts_utc,freeze_ms,probe_ms,load1", "2026-01-01T00:00:00Z,150.0,,0.1", torn)), 3 if torn.endswith(",15") else 2, torn)
+
+    def test_journal_delays(self):
+        for torn in ("2026-01-01T00:0", "2026-01-01T00:05:00Z,freeze"):
+            self.assertEqual(len(self.read(freeze.read_lag, "ts_utc,event,lag_s", "2026-01-01T00:00:00Z,freeze,2.5", torn)), 2, torn)
+
+
 if __name__ == "__main__":
     unittest.main()

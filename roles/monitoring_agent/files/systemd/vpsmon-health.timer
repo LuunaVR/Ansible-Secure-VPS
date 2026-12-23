@@ -2,7 +2,8 @@
 Description=Check the monitoring services every five minutes
 
 [Timer]
-OnBootSec=5min
+# Counted from the start of the timer, so a first setup is finished before the first check looks for its services
+OnActiveSec=5min
 OnUnitActiveSec=5min
 AccuracySec=30s
 

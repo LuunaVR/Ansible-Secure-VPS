@@ -1,9 +1,13 @@
+import contextlib
+import io
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "roles", "monitoring_agent", "files"))
-from vpsmon import digest  # noqa: E402
+from vpsmon import digest, notify  # noqa: E402
 
 
 class DigestTests(unittest.TestCase):
@@ -123,6 +127,61 @@ class DigestTests(unittest.TestCase):
         self.assertEqual(digest.fmt_ms(157), "157 ms")
         self.assertEqual(digest.fmt_ms(1173), "1.2 s")
 
+
+
+class OwnCheckTests(unittest.TestCase):
+    def test_the_verification_asking_sshd_is_not_a_failed_login_but_an_empty_name_from_outside_is(self):
+        self.assertEqual(digest.ssh_failures("Invalid user  from 127.0.0.1 port 40000\nInvalid user  from ::1 port 40001", "10.0.0."), (0, 0))
+        self.assertEqual(digest.ssh_failures("Invalid user  from 203.0.113.9 port 40000\nInvalid user x from 127.0.0.1 port 40001", "10.0.0."), (2, 2))
+
+
+class DigestDeliveryTests(unittest.TestCase):
+    """The exit code of the daily run: a unit that shows as failed every day hides a real failure."""
+
+    def run_main(self, webhooks, answer=(True, 204)):
+        """(exit code, log, messages sent, messages left in the queue)."""
+        sent, err = [], io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "hooks.env")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(webhooks)
+            state = os.path.join(d, "lib", "state.json")
+            with mock.patch.object(notify, "WEBHOOK_FILE", path), mock.patch.object(notify, "STATE_FILE", state), mock.patch.object(notify, "_UNCONFIGURED_TOLD", set()), \
+                    mock.patch.object(notify, "_REFUSED_TOLD", set(), create=True), mock.patch.object(digest, "build", return_value=([], [])), \
+                    mock.patch.object(notify, "POST", lambda url, payload, **kw: (sent.append(payload), answer)[1]), contextlib.redirect_stderr(err):
+                code = digest.main([])
+            left = len(notify.State(os.path.join(os.path.dirname(state), "undelivered.json")).read().get("messages", []))
+        return code, err.getvalue(), len(sent), left
+
+    def test_a_digest_without_a_webhook_is_not_a_failure_and_is_not_queued(self):
+        for webhooks in ("", "VPS_SYSTEM=https://example.com/hook/1\n", "VPS_DIGEST=\n"):
+            code, log, sent, left = self.run_main(webhooks)
+            self.assertEqual((code, log.count("\n"), sent, left), (0, 1, 0, 0), webhooks)
+            self.assertIn("channel digest are not configured", log)
+
+    def test_a_configured_channel_that_cannot_be_reached_is_a_failure(self):
+        code, _, _, left = self.run_main("VPS_DIGEST=https://example.com/hook/1\n", answer=(False, -1))
+        self.assertEqual(code, 1)
+        self.assertEqual(left, 1)  # it arrives late instead
+        self.assertEqual(self.run_main('VPS_DIGEST="https://example.com/hook/1"\n')[0], 1)
+
+    def test_a_delivered_digest(self):
+        self.assertEqual(self.run_main("VPS_DIGEST=https://example.com/hook/1\n"), (0, "", 1, 0))
+
+
+class UpdateTests(unittest.TestCase):
+    def summary(self, **result):
+        with mock.patch.object(digest.subprocess, "run", **result):
+            return digest.updates_summary(digest.simulated_upgrade())[0]
+
+    def test_a_failed_apt_get_is_unknown_and_not_nothing_to_update(self):
+        self.assertEqual(self.summary(return_value=mock.Mock(returncode=100, stdout="Reading package lists...\n")), "unknown")
+        self.assertEqual(self.summary(side_effect=digest.subprocess.TimeoutExpired("apt-get", 30)), "unknown")
+
+    def test_a_simulated_upgrade_is_counted(self):
+        out = "Reading package lists...\nInst libx [1] (2 Ubuntu:24.04/noble-security [amd64])\nInst liby [1] (2 Ubuntu:24.04/noble [amd64])\nConf libx (2)\n"
+        self.assertEqual(self.summary(return_value=mock.Mock(returncode=0, stdout=out)), "2 pending (1 security)")
+        self.assertEqual(self.summary(return_value=mock.Mock(returncode=0, stdout="Reading package lists...\n")), "none pending")
 
 
 if __name__ == "__main__":

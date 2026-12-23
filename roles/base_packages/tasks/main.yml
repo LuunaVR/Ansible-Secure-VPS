@@ -1,14 +1,40 @@
 ---
 # lock_timeout: a new server runs its own first-boot updates (unattended-upgrades) for several minutes and holds the package lock; the default wait is 60 s.
+# python3-systemd lets fail2ban read the journal (see the SSH jail below); Debian 12 only recommends it, so an image without recommended packages lacks it.
 - name: Core protection packages installed
   ansible.builtin.apt:
-    name: "{{ base_packages_names }}"
+    name: "{{ base_packages_names + (['python3-systemd'] if 'fail2ban' in base_packages_names else []) }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
     lock_timeout: 600
   register: base_packages__installed
   when: base_packages_install | bool
+
+# The unattended-upgrades service is only a helper for the shutdown. These settings decide whether updates are installed at all.
+- name: Automatic security updates are switched on
+  ansible.builtin.copy:
+    src: 52secure-vps-auto-upgrades
+    dest: /etc/apt/apt.conf.d/52secure-vps-auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - base_packages_install | bool
+    - "'unattended-upgrades' in base_packages_names"
+
+- name: The SSH jail of fail2ban reads the systemd journal (without rsyslog there is no log file, and fail2ban on Debian 12 does not start)
+  ansible.builtin.copy:
+    src: secure-vps-sshd.conf
+    dest: /etc/fail2ban/jail.d/secure-vps-sshd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - base_packages_install | bool
+    - "'fail2ban' in base_packages_names"
+    - not (ansible_check_mode and base_packages__installed is changed)  # a preview on a new server: fail2ban, and so this directory, is not there yet
+  notify: Restart fail2ban
 
 - name: Core protection services enabled and running
   ansible.builtin.systemd_service:

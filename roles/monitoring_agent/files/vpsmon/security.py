@@ -38,7 +38,7 @@ SSH_BAD_USER = re.compile(r"(?:Invalid user (.+) from (\S+)|User (.+) from (\S+)
 SSH_PREAUTH = re.compile(r"(?:error: )?(Connection closed by authenticating user|Disconnected from authenticating user|maximum authentication attempts exceeded) (\S+) (\S+)")
 SU_OK = re.compile(r"\(to (\S+)\) (\S+) on")
 AUTH_FAIL = re.compile(r"authentication failure|incorrect password|FAILED SU|NOT in sudoers|not in the sudoers|command not allowed", re.I)
-BAN = re.compile(r"\bBan (\S+)")
+BAN = re.compile(r"\] Ban (\S+)")  # not "Restore Ban": fail2ban writes that for every old ban whenever it starts
 
 
 def load_config(path=None):
@@ -103,16 +103,17 @@ def classify_ssh(msg, cfg, window):
 
 
 def classify_sudo_su(ident, msg):
+    msg = msg.split("COMMAND=", 1)[0]  # the command line is the user's own text ("grep 'authentication failure' ...") and says nothing about the result
     if AUTH_FAIL.search(msg):
-        return [event("security", "warning", f"{'Su' if ident.startswith('su') else 'Sudo'} Failed", "", [], f"{ident}-fail", 300)]
-    if ident.startswith("su"):
+        return [event("security", "warning", f"{'Sudo' if ident == 'sudo' else 'Su'} Failed", "", [], f"{ident}-fail", 300)]
+    if ident != "sudo":
         m = SU_OK.search(msg)
         if m:
             return [event("security", "info", "Su Used", "", [("By", notify.plain(m.group(2))), ("To", notify.plain(m.group(1)))], "su-ok", 300)]
     return []
 
 
-def classify_misc(ident, msg):
+def classify_misc(ident, msg, cfg):
     if ident == "agent-access":
         if "revoked" in msg:
             return [event("security", "warning", "Agent Access Revoked", "")]
@@ -121,7 +122,9 @@ def classify_misc(ident, msg):
     if ident.startswith("fail2ban"):
         m = BAN.search(msg)
         if m:
-            return [event("security", "critical", "Address Banned", "", [("Address", notify.plain(m.group(1)))], "f2b-ban", 300)]
+            # behind the tunnel nobody else should reach SSH at all; on a server with public SSH bans are routine, and the digest counts them
+            severity, cooldown = ("critical", 300) if cfg["tunnel_prefix"] else ("warning", 21600)
+            return [event("security", severity, "Address Banned", "", [("Address", notify.plain(m.group(1)))], "f2b-ban", cooldown)]
     return []
 
 
@@ -263,7 +266,7 @@ def journal_loop(cfg):
         elif ident in ("sudo", "su", "su-l"):
             events = classify_sudo_su(ident, msg)
         else:
-            events = classify_misc(ident, msg)
+            events = classify_misc(ident, msg, cfg)
         for ev in events:
             emit(ev)
     raise SystemExit("journal follower ended")
@@ -272,8 +275,6 @@ def journal_loop(cfg):
 def audit_loop(cfg):
     coalescer = Coalescer()
     pending = {}
-    fh = None
-    inode = None
     last_flush = time.time()
 
     def open_log(seek_end):
@@ -281,7 +282,14 @@ def audit_loop(cfg):
         if seek_end:
             f.seek(0, os.SEEK_END)
         return f, os.fstat(f.fileno()).st_ino
-    fh, inode = open_log(True)
+    seek_end = True
+    while True:  # a missing log (auditd is broken, for example) must not stop the other monitors; the service check reports auditd itself
+        try:
+            fh, inode = open_log(seek_end)
+            break
+        except FileNotFoundError:
+            seek_end = False  # a file that appears later holds only new events
+            time.sleep(5.0)
     while True:
         line = fh.readline()
         now = time.time()
@@ -323,9 +331,11 @@ def is_dhcp_client_socket(proto, port, line):
 
 # Some programs open UDP sockets on random ports for their own traffic (a game server's Steam library does this at every start). A UDP socket is expected
 # when every process that holds it is a declared program AND the socket belongs to that program's account: ss shows the process name cut to 15
-# characters and the socket's uid (left out for root, so root is never matched). An account that does not exist matches nothing.
+# characters and the socket's uid (left out for root, so root is never matched). An account that does not exist matches nothing. A process chooses its own
+# name, so the name must not be able to change the answer: the uid is only read after the holder list, and a line with a holder that cannot be parsed (a
+# quote in its name) is not expected. The verification script applies the same rule.
 _HOLDER_RE = re.compile(r'\("([^"]+)",pid=')
-_UID_RE = re.compile(r"\buid:(\d+)")
+_UID_RE = re.compile(r"\)\) uid:(\d+) ")
 
 
 def _uid_of(user):
@@ -353,7 +363,7 @@ def is_expected_udp_socket(proto, line, owners):
     holders = _HOLDER_RE.findall(line)
     uid = _UID_RE.search(line)
     uid = int(uid.group(1)) if uid else 0
-    return bool(holders) and all((name, uid) in owners for name in holders)
+    return bool(holders) and len(holders) == line.count(",pid=") and all((name, uid) in owners for name in holders)
 
 
 def public_listeners(prefix, run=subprocess.run, udp_programs=(), uid_of=_uid_of):
@@ -362,13 +372,14 @@ def public_listeners(prefix, run=subprocess.run, udp_programs=(), uid_of=_uid_of
     owners = udp_owners(udp_programs, uid_of)
     out = run(["ss", "-H", "-ltunpe"], capture_output=True, text=True).stdout
     public, tunnel = set(), set()
-    for line in out.splitlines():
+    for line in out.split("\n"):
         parts = line.split()
         if len(parts) < 5:
             continue
         proto, local = parts[0], parts[4]
         addr, _, port = local.rpartition(":")
         addr = addr.strip("[]").split("%")[0]
+        addr = re.sub(r"^::ffff:(?=\d+\.)", "", addr)  # an IPv4 address on a dual-stack socket (Java programs, for example)
         if addr.startswith("127.") or addr in ("::1", "") or addr.startswith("fe80"):
             continue
         if is_dhcp_client_socket(proto, port, line) or is_expected_udp_socket(proto, line, owners):
@@ -382,8 +393,28 @@ def public_listeners(prefix, run=subprocess.run, udp_programs=(), uid_of=_uid_of
 SERVICE_ALTERNATIVES = {"ssh.socket": ("ssh.service",), "ssh": ("ssh.socket",)}
 
 
+UFW_CONF = "/etc/ufw/ufw.conf"
+
+
+def firewall_active(run=subprocess.run):
+    """True when ufw itself says that the firewall is on. Its unit runs once at boot and stays "active" after `ufw disable`, so the unit says nothing."""
+    try:
+        done = run(["ufw", "status"], capture_output=True, text=True, timeout=30, env=dict(os.environ, LC_ALL="C"))  # LC_ALL: the answer is translated
+    except subprocess.TimeoutExpired:  # another ufw command holds the lock, for example while it waits at its "Proceed (y|n)?" question
+        try:
+            with open(UFW_CONF, encoding="utf-8") as fh:
+                return re.search(r"^ENABLED=yes\b", fh.read(), re.M) is not None  # `ufw disable` sets this to no
+        except OSError:
+            return False
+    except OSError:
+        return False
+    return done.returncode == 0 and "Status: active" in done.stdout
+
+
 def service_active(name, run=subprocess.run):
-    """True when the unit, or one of its documented alternatives, is active."""
+    """True when the unit, or one of its documented alternatives, is active (for ufw, when the firewall is on as well)."""
+    if name in ("ufw", "ufw.service") and not firewall_active(run):
+        return False
     return any(run(["systemctl", "is-active", "--quiet", unit]).returncode == 0 for unit in (name,) + SERVICE_ALTERNATIVES.get(name, ()))
 
 
@@ -418,6 +449,7 @@ def _active_listener_keys(label):
 
 def main(argv=None):
     cfg = load_config()
+    notify.load_webhooks()  # a link that cannot be used is reported when the watcher starts, not at the first event
     threads = [threading.Thread(target=fn, args=(cfg,), daemon=True) for fn in (journal_loop, audit_loop, periodic_loop)]
     for t in threads:
         t.start()

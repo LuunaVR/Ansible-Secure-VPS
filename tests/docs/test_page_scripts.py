@@ -22,8 +22,8 @@ def read(path):
         return fh.read()
 
 
-def scenario(name):
-    run = subprocess.run([NODE, HARNESS, name], capture_output=True, text=True, timeout=60)
+def scenario(name, *args):
+    run = subprocess.run([NODE, HARNESS, name, *args], capture_output=True, text=True, timeout=60)
     if run.returncode != 0:
         raise AssertionError(run.stderr)
     return json.loads(run.stdout)
@@ -72,6 +72,23 @@ class SaveYourStepsTests(unittest.TestCase):
         self.assertNotIn("Something went wrong", md, "help panels stay on the page")
         self.assertEqual(md.count("Not your IP."), 1, "the note is written once, at the top")
 
+    def test_the_saved_steps_tell_how_to_undo(self):
+        # The file may be all the reader has at hand when the new way in does not work.
+        for kind in ("md", "pdf"):
+            self.assertIn("secure-vps-access rollback", self.done[kind], kind)
+        confirm = self.done["md"].split(". Confirm\n")[1].split("\n## ")[0]
+        self.assertIn("```\nsecure-vps-access rollback\n```", confirm)
+
+    def test_nothing_follows_sudo_i_in_the_same_block(self):
+        # The new root shell swallows or skips the lines pasted after it.
+        self.assertEqual(self.done["md"].count("```\nsudo -i\n```"), 3, "Install, Verify and Reboot")
+        self.assertNotRegex(self.done["md"], r"sudo -i\n(?!```)")
+
+    def test_only_the_pdf_says_that_its_long_commands_are_cut(self):
+        words = "".join(re.findall(r"\((.*?)\) Tj", self.done["pdf"]))  # the file draws one word at a time
+        self.assertIn("Long commands are cut into lines here.", words)
+        self.assertNotIn("Long commands are cut", self.done["md"])
+
     def test_a_finished_setup_saves_at_once_with_the_right_types(self):
         self.assertTrue(self.done["menuOpen"])
         self.assertFalse(self.done["partialShown"])
@@ -117,6 +134,75 @@ class SaveYourStepsTests(unittest.TestCase):
             table = re.search(r"var " + name + r" = \[([^\]]*)\];", script)
             self.assertTrue(table, name)
             self.assertEqual(len(re.findall(r"\d+", table.group(1))), 95, f"{name} needs one width for each character from space to tilde")
+
+
+@unittest.skipUnless(NODE, "node is needed to run the page scripts")
+class KeyBoxTests(unittest.TestCase):
+    """The two SSH key boxes: which lines they take, and what goes into the variables file."""
+
+    BODY = "AAAAC3NzaC1lZDI1NTE5AAAAIOnlyAFakeKeyForThePageTestsAAAAAAAAAAAAAAAAAAAA"
+    KEY = "ssh-ed25519 " + BODY
+    TYPES = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp521", "sk-ssh-ed25519" + "@" + "openssh.com", "sk-ecdsa-sha2-nistp256" + "@" + "openssh.com")
+
+    def boxes(self, *keys):
+        return scenario("keys", json.dumps(keys))
+
+    def role_pattern(self):
+        text = read(os.path.join(ROOT, "roles", "accounts", "vars", "main.yml"))
+        return re.compile(re.search(r"^accounts__pubkey_pattern: '(.+)'$", text, re.M).group(1))
+
+    def written(self, seen):
+        """The two values as YAML reads them: nothing in a double-quoted value may need unescaping."""
+        self.assertIsNone(seen["stopped"], seen)
+        self.assertEqual(seen["messages"], ["Valid key", "Valid key"], seen["key"])
+        values = [re.fullmatch(r'accounts_(?:admin|agent)_pubkey: "([^"\\]*)"', line).group(1) for line in seen["lines"]]
+        self.assertEqual(len(values), 2, seen)
+        self.assertEqual(values[1], values[0].replace("OnlyAFake", "OtherFake"), "the two boxes follow the same rule")
+        self.assertTrue(self.role_pattern().match(values[0]), f"the accounts role refuses {values[0]!r}")
+        return values[0]
+
+    def test_every_key_type_the_role_takes_is_accepted(self):
+        for kind, seen in zip(self.TYPES, self.boxes(*(f"{kind} {self.BODY}" for kind in self.TYPES))):
+            self.assertEqual(self.written(seen), f"{kind} {self.BODY}")
+
+    def test_a_plain_comment_is_kept_and_any_other_is_left_out(self):
+        plain = ("admin@laptop", "my_key-2.home")
+        # A domain account on Windows, a name with a space, and characters that mean something to YAML, to a shell or to Ansible.
+        other = ("corp\\sam@LAPTOP-1", "admin laptop", 'a"b', "a: b # c", "$(id) `id`", "{{ x }}", "zo\u00eb@laptop")
+        for comment, seen in zip(plain, self.boxes(*(f"{self.KEY} {c}" for c in plain))):
+            self.assertEqual(self.written(seen), f"{self.KEY} {comment}")
+        for seen in self.boxes(*(f"{self.KEY} {c}" for c in other)):
+            self.assertEqual(self.written(seen), self.KEY, seen["key"])
+
+    def test_the_line_ending_of_a_pasted_key_is_dropped(self):
+        for seen in self.boxes(self.KEY + " a@b\r\n", self.KEY + "\n"):
+            self.assertIn(self.written(seen), (self.KEY + " a@b", self.KEY))
+
+    def test_what_is_not_one_public_key_stops_the_page(self):
+        private = "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
+        for seen in self.boxes("ssh-ed25519", "ssh-ed25519 AAAA", "ssh-dss " + self.BODY, "ssh-ed25519 not base64!", f'from="10.0.0.2" {self.KEY}', "ssh-ed25519 " + self.KEY, private):
+            self.assertEqual(seen["stopped"], "Your Keys", seen["key"])
+            self.assertEqual(seen["messages"], ["That is a private key. Paste the .pub line." if seen["key"] == private else "Not a public key"])
+
+
+@unittest.skipUnless(NODE, "node is needed to run the page scripts")
+class LeavingAndDevKeyTests(unittest.TestCase):
+    def test_the_browser_asks_only_when_answers_would_be_lost(self):
+        self.assertEqual(scenario("leaving"), {"untouched": False, "onlyClicked": False, "typed": True, "end": "Done", "done": False})
+
+    def test_the_dev_key_gets_its_own_file_and_must_be_another_key(self):
+        seen = scenario("devKey")
+        self.assertEqual(seen["own"]["Windows"], ["ssh-keygen -t ed25519", "Get-Content $env:USERPROFILE\\.ssh\\id_ed25519.pub"])
+        self.assertEqual(seen["second"]["Windows"], ["ssh-keygen -t ed25519 -f $env:USERPROFILE\\.ssh\\dev_ed25519", "Get-Content $env:USERPROFILE\\.ssh\\dev_ed25519.pub"])
+        for system in ("macOS", "Linux"):
+            self.assertEqual(seen["own"][system], ["ssh-keygen -t ed25519", "cat ~/.ssh/id_ed25519.pub"])
+            self.assertEqual(seen["second"][system], ["ssh-keygen -t ed25519 -f ~/.ssh/dev_ed25519", "cat ~/.ssh/dev_ed25519.pub"])
+        same = ["Same key as yours. Make a second one.", "Dev Account"]
+        self.assertEqual(seen["refused"][:2], [same, same], "the comment does not make it another key")
+        self.assertEqual(seen["refused"][2][0], "Valid key")
+        self.assertNotEqual(seen["refused"][2][1], "Dev Account", "a second key goes on")
+        self.assertGreater(len(seen["links"]), 3)
+        self.assertEqual({tuple(x) for x in seen["links"]}, {("_blank", "noopener")}, "a link must not replace the page")
 
 
 @unittest.skipUnless(NODE, "node is needed to run the page scripts")

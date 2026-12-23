@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -30,6 +32,18 @@ class HeartbeatTests(unittest.TestCase):
                 with open(p, "w") as fh:
                     fh.write(text)
                 self.assertEqual(heartbeat.read_url(p), want)
+
+    def test_a_file_that_is_not_one_plain_link_is_refused_without_printing_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "u")
+            for text in ("https://hc.example/S3CRET\n# my check\n", '"https://hc.example/S3CRET"', "https://hc.example/S3CRET x"):
+                with open(p, "w") as fh:
+                    fh.write(text)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertIsNone(heartbeat.read_url(p), text)
+                self.assertIn("not one plain https link", err.getvalue())
+                self.assertNotIn("S3CRET", err.getvalue())
 
     def test_ping_success_and_failure(self):
         self.assertTrue(heartbeat.ping("https://x", opener=lambda req, timeout: FakeResp(200)))

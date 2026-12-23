@@ -1,5 +1,6 @@
 ---
-# Runs the read-only baseline verification on the host and fails when a check fails. Output contains only check names and PASS or FAIL.
+# Runs the read-only baseline verification on the host and fails when a check fails. Output contains only check names with PASS, FAIL or SKIP, and advice that
+# holds no value of the host.
 - name: Validate the programs whose own UDP sockets are expected
   ansible.builtin.assert:
     that:
@@ -29,34 +30,54 @@
     group: root
     mode: "0750"
 
-- name: Run the verification
-  ansible.builtin.command: bash {{ verify_baseline_dir }}/verify-baseline.sh
-  environment:
-    VERIFY_ADMIN_USER: "{{ secure_vps_admin_user }}"
-    VERIFY_AGENT_USER: "{{ accounts_agent_user }}"
-    VERIFY_AGENT_ENABLED: "{{ 'yes' if accounts_agent_enabled | bool else 'no' }}"
-    VERIFY_SSH_GROUP: "{{ secure_vps_ssh_group }}"
-    VERIFY_SU_GROUP: "{{ secure_vps_su_group }}"
-    VERIFY_TUNNEL: "{{ 'yes' if secure_vps_wireguard_manage | bool else 'no' }}"
-    VERIFY_TUNNEL_IFACE: "{{ secure_vps_tunnel_iface }}"
-    VERIFY_TUNNEL_PREFIX: "{{ (secure_vps_tunnel_subnet.split('.')[:3] | join('.') ~ '.') if secure_vps_tunnel_subnet else '' }}"
-    VERIFY_WG_PORT: "{{ secure_vps_wireguard_port }}"
-    VERIFY_EXTRA_LISTENERS: "{{ secure_vps_extra_public_listeners | join(' ') }}"
-    VERIFY_SERVICES: "{{ verify_baseline__service_list | trim }}"
-    VERIFY_UDP_PROGRAMS: "{{ verify_baseline__udp_programs | trim }}"
-    VERIFY_STATE_DIR: "{{ secure_vps_access_state_dir }}"
-    VERIFY_KEY_FROM: "{{ accounts_key_from }}"
-    VERIFY_BASE_PACKAGES: "{{ 'yes' if base_packages_install | bool else 'no' }}"
-    VERIFY_REDACT: "{{ 'yes' if secure_vps_no_log | bool else 'no' }}"
-    VERIFY_DNS_DOT: "{{ 'yes' if secure_vps_dns_dot_enabled | bool else 'no' }}"
-    VERIFY_EXPECT_NETDATA: "{{ 'yes' if secure_vps_netdata_enabled | bool else 'no' }}"
-    VERIFY_EXPECT_MONITORING: "{{ 'yes' if verify_baseline_expect_monitoring | bool else 'no' }}"
-    VERIFY_MONITORING_COMPONENTS: "{{ monitoring_agent_components | join(' ') }}"
+- name: Directory for the verification settings (root only)
+  ansible.builtin.file:
+    path: /var/lib/secure-vps
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# The script reads this file itself, both here and when it is run by hand, so both runs check the same things.
+- name: Verification settings (what this host is expected to look like)
+  diff: false  # the rendered file holds environment-specific values
+  no_log: "{{ secure_vps_no_log | bool }}"  # see above, and a failed task would print it
+  ansible.builtin.copy:
+    dest: /var/lib/secure-vps/verify.env
+    content: |
+      # Managed by the secure-vps baseline (role verify_baseline). Read by verify-baseline.sh; it is not a shell script.
+      VERIFY_ADMIN_USER={{ secure_vps_admin_user }}
+      VERIFY_AGENT_USER={{ accounts_agent_user }}
+      VERIFY_AGENT_ENABLED={{ 'yes' if accounts_agent_enabled | bool else 'no' }}
+      VERIFY_SSH_GROUP={{ secure_vps_ssh_group }}
+      VERIFY_SU_GROUP={{ secure_vps_su_group }}
+      VERIFY_TUNNEL={{ 'yes' if secure_vps_wireguard_manage | bool else 'no' }}
+      VERIFY_TUNNEL_IFACE={{ secure_vps_tunnel_iface }}
+      VERIFY_TUNNEL_PREFIX={{ (secure_vps_tunnel_subnet.split('.')[:3] | join('.') ~ '.') if secure_vps_tunnel_subnet else '' }}
+      VERIFY_WG_PORT={{ secure_vps_wireguard_port }}
+      VERIFY_EXTRA_LISTENERS={{ secure_vps_extra_public_listeners | join(' ') }}
+      VERIFY_SERVICES={{ verify_baseline__service_list | default('', true) | trim }}
+      VERIFY_UDP_PROGRAMS={{ verify_baseline__udp_programs | default('', true) | trim }}
+      VERIFY_STATE_DIR={{ secure_vps_access_state_dir }}
+      VERIFY_KEY_FROM={{ accounts_key_from }}
+      VERIFY_BASE_PACKAGES={{ 'yes' if base_packages_install | bool else 'no' }}
+      VERIFY_DNS_DOT={{ 'yes' if secure_vps_dns_dot_enabled | bool else 'no' }}
+      VERIFY_EXPECT_NETDATA={{ 'yes' if secure_vps_netdata_enabled | bool else 'no' }}
+      VERIFY_EXPECT_MONITORING={{ 'yes' if verify_baseline_expect_monitoring | bool else 'no' }}
+      VERIFY_MONITORING_COMPONENTS={{ monitoring_agent_components | join(' ') }}
+    owner: root
+    group: root
+    mode: "0600"
   vars:
     verify_baseline__service_list: >-
       {% for service in secure_vps_services %}{{ service.protocol | default('tcp') }}:{{ service.port }}:{{ service.exposure | default('tunnel-only') }} {% endfor %}
     verify_baseline__udp_programs: >-
       {% for entry in secure_vps_expected_udp_programs %}{{ entry.program }}:{{ entry.user }} {% endfor %}
+
+- name: Run the verification
+  ansible.builtin.command: bash {{ verify_baseline_dir }}/verify-baseline.sh
+  environment:
+    VERIFY_REDACT: "{{ 'yes' if secure_vps_no_log | bool else 'no' }}"
   register: verify_baseline__result
   changed_when: false
   check_mode: false
@@ -65,5 +86,5 @@
 
 - name: Verification result
   ansible.builtin.debug:
-    msg: "{{ verify_baseline__result.stdout_lines | select('match', '^(FAIL|RESULT)') | list }}"
+    msg: "{{ verify_baseline__result.stdout_lines | select('match', '^(FAIL|SKIP|RESULT)') | list }}"
   when: not ansible_check_mode

@@ -22,7 +22,7 @@ secure_vps_access_state_dir: /var/lib/secure-vps
 base_packages_install: true
 # Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.
 secure_vps_no_log: true
-# Listeners that are expected on a public address besides SSH and the WireGuard port. A provider that assigns the address by DHCP needs "udp:68" (the DHCP client).
+# Listeners that are expected on a public address besides SSH and the WireGuard port, for example ["udp:5353"]. The DHCP client's udp:68 is recognised and needs no entry.
 secure_vps_extra_public_listeners: []
 # Programs whose own UDP sockets are expected on any port while they run as the named account, for example [{program: gameserver, user: game}].
 secure_vps_expected_udp_programs: []

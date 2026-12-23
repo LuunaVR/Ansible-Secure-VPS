@@ -11,6 +11,9 @@ secure_vps_tunnel_iface: wg0
 secure_vps_tunnel_subnet: ""
 secure_vps_wireguard_port: 51820
 wireguard_bootstrap_peers: []
+# Services this host runs, checked here and used by the firewall role (see the ufw_baseline role).
+secure_vps_services: []
+secure_vps_netdata_enabled: false
 secure_vps_dns_dot_enabled: false
 secure_vps_primary_iface: eth0
 # Hide the arguments and results of tasks that carry environment-specific values (addresses, ports, keys). Leave on; turn off only on a disposable host.

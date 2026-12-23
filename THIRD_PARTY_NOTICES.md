@@ -27,7 +27,7 @@ Installed from the distribution's package repositories unless noted.
 | auditd | Local audit logging | GPL-2.0-or-later | Configured, not incorporated |
 | systemd, systemd-resolved | Services, timers, DNS over TLS | LGPL-2.1-or-later | Configured, not incorporated |
 | sysstat | Resource history | GPL-2.0-or-later | Configured, not incorporated |
-| chrony, unattended-upgrades | Time and updates (verified, not installed) | GPL-2.0 | Checked only |
+| chrony, unattended-upgrades | Time synchronisation and automatic security updates | GPL-2.0 | Configured, not incorporated |
 | Netdata | Optional local-only dashboard | GPL-3.0-or-later; the dashboard package has its own licence | Installed from the vendor's repository (its signing key fingerprint is pinned in the role); not distributed by this project |
 
 ## Software used to build, test and check the project

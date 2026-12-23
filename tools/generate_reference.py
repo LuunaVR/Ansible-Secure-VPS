@@ -37,7 +37,7 @@ def option_schema(name, opt):
         schema["description"] = opt["description"]
     if "default" in opt:
         schema["default"] = opt["default"]
-    if "choices" in opt:
+    if "choices" in opt and opt.get("type") != "list":
         schema["enum"] = opt["choices"]
     if opt.get("type") == "list":
         items = {}
@@ -47,6 +47,8 @@ def option_schema(name, opt):
                      "required": sorted(k for k, v in opt["options"].items() if v.get("required")), "additionalProperties": False}
         elif elements in TYPE_MAP and TYPE_MAP[elements]:
             items = {"type": TYPE_MAP[elements]}
+        if "choices" in opt:  # the choices of a list are the choices of each entry
+            items["enum"] = opt["choices"]
         schema["items"] = items
     elif opt.get("type") == "dict" and "options" in opt:
         schema["properties"] = {k: option_schema(k, v) for k, v in opt["options"].items()}

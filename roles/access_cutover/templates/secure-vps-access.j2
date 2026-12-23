@@ -41,17 +41,22 @@ except ValueError:
     sys.exit(2)' "$1" "$2"
 }
 
-# Does an OpenSSH from= address list (patterns, CIDR ranges, !negation) allow this address?
+# Does an OpenSSH from= address list (patterns, CIDR ranges, !negation) allow this address? sshd refuses a key whose list holds an empty entry or a
+# network with host bits set (10.0.0.2/24), so such a list allows nothing here either.
 from_allows() {
   python3 -c 'import fnmatch, ipaddress, sys
 addr, patterns = sys.argv[1], sys.argv[2]
 allowed = False
-for p in [x for x in patterns.split(",") if x]:
+for p in patterns.split(","):
     negate = p.startswith("!")
-    p = p.lstrip("!")
+    p = p[1:] if negate else p
+    if not p or ("/" in p and not p.split("/", 1)[1].isdigit()):
+        sys.exit(1)
     try:
-        hit = ipaddress.ip_address(addr) in ipaddress.ip_network(p, strict=False)
+        hit = ipaddress.ip_address(addr) in ipaddress.ip_network(p)
     except ValueError:
+        if "/" in p:
+            sys.exit(1)
         hit = fnmatch.fnmatchcase(addr, p)
     if hit:
         if negate:
@@ -97,14 +102,30 @@ arm() {
     # and fail, instead of leaving a deadline file that no timer honours and that stops every later run from arming.
     rm -f "$DEADLINE"
     log "the rollback timer could not be started: reverting the SSH hardening"
-    (rollback) || echo "secure-vps-access: the previous SSH configuration could not be restored automatically; run: sudo secure-vps-access rollback" >&2
+    point_is_current || (rollback) || echo "secure-vps-access: the previous SSH configuration could not be restored automatically; run: sudo secure-vps-access rollback" >&2
     die "the automatic rollback could not be armed (systemctl enable --now secure-vps-access-rollback.timer failed), so the SSH hardening was not left in place. Fix systemd, then run the baseline again"
   fi
   log "rollback armed for $MINUTES minutes"
   echo "Access cutover pending: the SSH hardening reverts automatically in $MINUTES minutes unless you run: sudo secure-vps-access confirm"
 }
 
+# With socket activation /run/sshd exists only after the first connection since the boot, and sshd refuses to check anything without it.
+valid_config() {
+  mkdir -p -m 0755 /run/sshd
+  sshd -t 2>/dev/null
+}
+
+# Is the recorded earlier SSH configuration already the one in place? Then there is nothing to put back.
+point_is_current() {
+  if [ -f "$ROLL/00-hardening.conf.prev" ]; then
+    cmp -s "$ROLL/00-hardening.conf.prev" "$DROPIN"
+  else
+    [ -f "$ROLL/00-hardening.conf.absent" ] && [ ! -e "$DROPIN" ]
+  fi
+}
+
 rollback() {
+  point_is_current && die "the recorded earlier SSH configuration is the one already in place, so there is nothing to put back and nothing was changed. If you cannot log in, follow the manual steps in the guide 'Recover from a lockout' (docs/how-to/recover-from-a-lockout.md)"
   if [ -f "$ROLL/00-hardening.conf.prev" ]; then
     install -m 0644 -o root -g root "$ROLL/00-hardening.conf.prev" "$DROPIN" || die "could not restore the previous SSH configuration"
   elif [ -f "$ROLL/00-hardening.conf.absent" ]; then
@@ -112,7 +133,7 @@ rollback() {
   else
     die "no rollback point is recorded, nothing was changed"
   fi
-  if sshd -t 2>/dev/null; then
+  if valid_config; then
     systemctl reload "$SSH_UNIT" 2>/dev/null || systemctl restart "$SSH_UNIT" || die "the SSH service did not reload"
   else
     die "the restored SSH configuration does not validate; it was left as it is, use the provider console"
@@ -128,6 +149,14 @@ tick() {
   local deadline
   deadline=$(cat "$DEADLINE" 2>/dev/null || echo 0)
   [ "$(date +%s)" -ge "$deadline" ] || return 0
+  if point_is_current; then
+    # The run stopped before it wrote the new configuration, or an earlier rollback could not reload sshd. Cancel first, so this is not repeated every minute.
+    disarm
+    log "the earlier SSH configuration is already in place: rollback cancelled"
+    valid_config || die "the SSH configuration does not validate; it was left as it is, use the provider console"
+    systemctl reload "$SSH_UNIT" 2>/dev/null || systemctl restart "$SSH_UNIT" || die "the SSH service did not reload"
+    return 0
+  fi
   rollback
 }
 
@@ -180,6 +209,16 @@ session_source() {
   who 2>/dev/null | awk -v t="${found#* }" '$2 == t { print $NF; exit }' | tr -d '()'
 }
 
+# What sshd enforces according to its own reading of the files. A drop-in that was rolled back, is missing or is not read must never be confirmed:
+# the public SSH rule would be closed and the host marked as done while the old settings are back.
+need_hardening() {
+  local settings want
+  settings=$'\n'$(sshd -T 2>/dev/null)$'\n'
+  for want in "permitrootlogin no" "passwordauthentication no" "authorizedkeysfile $KEYDIR/%u"; do
+    [[ $settings == *$'\n'"$want"$'\n'* ]] || die "the SSH hardening is not in place (it was rolled back when the time ran out, or the run did not finish), so there is nothing to confirm and no access was changed. Run the baseline again, then confirm within $MINUTES minutes"
+  done
+}
+
 confirm() {
   need_root
   [ "${SUDO_USER:-}" = "$ADMIN" ] || die "run it with sudo from your own administrator account, in an SSH session you opened yourself: sudo secure-vps-access confirm"
@@ -191,9 +230,12 @@ confirm() {
     ip_in_subnet "$host" "$SUBNET" || die "this session does not come through the tunnel network: connect to the server over WireGuard, then run the command there"
   fi
   if [ -n "$KEYFROM" ]; then
-    from_allows "$host" "$KEYFROM" || die "this session's address is not allowed by the key restriction (accounts_key_from); applying it now would lock you out, so nothing was changed"
+    from_allows "$host" "$KEYFROM" || die "this session's address is not allowed by the key restriction (accounts_key_from), or sshd cannot read that list; applying it now would lock you out, so nothing was changed"
   fi
-  ensure_admin_password  # last check before the first change, so a refused or failed password changes nothing
+  need_hardening
+  ensure_admin_password  # before the first change, so a refused or failed password changes nothing
+  rm -f "$DEADLINE"  # the time may have run out while the password was typed: stop the rollback first, then look again
+  need_hardening
   if [ -n "$KEYFROM" ]; then
     local users="$ADMIN" u f
     [ "$AGENT_ENABLED" = yes ] && users="$users $AGENT"

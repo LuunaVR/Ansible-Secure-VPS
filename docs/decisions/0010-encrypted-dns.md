@@ -11,6 +11,7 @@ Provider-supplied resolvers see every lookup in plaintext and can tamper with an
 ## Reasoning
 
 - Strict mode with no fallback means a block or a failure shows up as an error, not as silent downgrade.
+- Programs read `/etc/resolv.conf`, not the configuration of `systemd-resolved`. If that file names another resolver, lookups skip the encrypted one, so the run stops before it changes anything and leaves the file to you.
 - Two independent providers mean one outage does not stop name resolution.
 - DNSSEC validation rejects forged answers for signed names.
 - The configuration is a `resolved.conf.d` drop-in plus a drop-in beside the netplan-generated network unit that clears the provider's plaintext resolvers and search domain. Netplan and cloud-init files are untouched, so a regenerated configuration cannot silently undo it.

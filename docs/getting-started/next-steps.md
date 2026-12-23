@@ -44,6 +44,11 @@ Make sure the monitoring settings from [Configure](configure.md) are in your var
 
 ```bash
 sudo -i
+```
+
+In the root shell:
+
+```bash
 cd /opt/secure-vps
 export ANSIBLE_COLLECTIONS_PATH="$PWD/collections"
 ansible-playbook -i 'localhost,' -c local luunavr.secure_vps.monitoring -e @host_vars.yml --check

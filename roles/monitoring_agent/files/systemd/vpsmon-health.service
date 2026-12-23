@@ -5,9 +5,13 @@ Description=Check that the monitoring services are running (independent of the s
 Type=oneshot
 ExecStart=/usr/local/sbin/vpsmon-health
 Nice=10
-TimeoutStartSec=60
+TimeoutStartSec=240
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ReadWritePaths=/var/lib/vpsmon
+# In memory: holds the monitors' state while the disk is full or read-only
+RuntimeDirectory=vpsmon
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes

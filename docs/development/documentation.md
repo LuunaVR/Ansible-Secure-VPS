@@ -34,7 +34,7 @@ The house style is Mermaid's `base` theme with the ELK layout (set in each sourc
 `requirements-docs.txt` (Zensical) pins every package, including the indirect ones, to the versions that were validated, **with the sha256 of every published file of each version**: pip refuses anything else (hash-checking mode switches on by itself when a requirement has a hash). `requirements-docs-fallback.txt` (MkDocs) pins the versions without hashes: it is only used to prove that the pages stay generator-agnostic, in a job with no write access. Nothing floats. To update a Zensical pin, change the version, take the new digests from the package's PyPI page (or `pip hash`), install into a clean environment, rebuild, compare the result, and replace the pins together.
 
 - **Validated:** Python 3.10.11 on Windows. The hashed pin file installs into a fresh virtual environment (so the dependency closure is complete there) and builds every page; the fallback builds in strict mode.
-- **Validated on GitHub:** the `docs` workflow installed the pinned requirements on the runner and both generators built every page. The runner's Python version was not printed in that run; the workflow now prints it, so the next run records it. The hashed file itself has not yet run on the runner. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one validated here.
+- **Validated on GitHub:** the `docs` workflow installs the hashed pin file on the runner, both generators build every page, and the log shows the runner's Python version. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one validated here.
 
 ### The rendered site is checked, not only built
 
@@ -56,7 +56,3 @@ The fallback:
 ```
 
 CI builds the site with both generators on every change and checks the rendered output. After a push to `main`, publishing happens in two separated stages: the `archive` job (read-only token, no credentials on disk) installs the hash-pinned generator, builds and checks the site and uploads it as one archive with its digest; the `publish` job, the only one with write permission, installs no package and runs no generator. It verifies the digest, unpacks the archive with `tools/unpack_site.py` (regular files and directories only, paths that stay inside the destination, only the file types the privacy policy lists), applies the generated-site privacy scan, and pushes a fast-forward of the `pages` branch (generated static files only). The token is handed to just the two steps that talk to GitHub. The site loads no web fonts and makes no request to a third party when it is read; a link you click leaves the site.
-
-## Planned: configurator
-
-A configurator that generates a variables file from answers is a possible later addition. It will be built on the generated schema (`schema/secure_vps.schema.json`) once the variables are stable, so it cannot drift from the roles.

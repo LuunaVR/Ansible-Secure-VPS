@@ -10,7 +10,8 @@ CLEAN_MARKERS = ("Reached target reboot.target", "Reached target poweroff.target
 
 
 def previous_boot_info():
-    """Return (clean, last_timestamp_s) for the previous boot, or (None, None) when no previous journal exists."""
+    """Return (clean, last_timestamp_s) for the previous boot, or (None, None) when no previous journal exists. Only the lines of the system manager (PID 1)
+    say how the server stopped: a user's own manager also stops its targets, at every logout."""
     out = subprocess.run(["journalctl", "-b", "-1", "-o", "json", "--no-pager", "-n", "400"], capture_output=True, text=True).stdout
     last, msgs = None, []
     for line in out.splitlines():
@@ -19,7 +20,8 @@ def previous_boot_info():
         except ValueError:
             continue
         last = int(e.get("__REALTIME_TIMESTAMP", 0)) / 1e6
-        msgs.append(str(e.get("MESSAGE", "")))
+        if str(e.get("_PID", "")) == "1":
+            msgs.append(str(e.get("MESSAGE", "")))
     if last is None:
         return None, None
     return any(any(m in msg for m in CLEAN_MARKERS) for msg in msgs), last
@@ -34,10 +36,10 @@ def main(argv=None):
     if down is not None:
         fields.append(("Downtime", notify.humanize(down)))
     if clean is False:
-        notify.send("system", "critical", "Unexpected Reboot", "No normal shutdown was logged.", fields)
+        notify.send("system", "critical", "Unexpected Reboot", "No normal shutdown was logged.", fields, keep=True)
     else:
-        notify.send("system", "info", "Server Started", "", fields)
-    notify.send("uptime", "ok", "Back Online", "", fields)
+        notify.send("system", "info", "Server Started", "", fields, keep=True)
+    notify.send("uptime", "ok", "Back Online", "", fields, keep=True)
     return 0
 
 

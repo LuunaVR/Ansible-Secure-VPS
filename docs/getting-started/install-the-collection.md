@@ -7,8 +7,13 @@ You install the collection from a pinned git commit so a run today and a run in 
 Run the rest of this guide as root, from a directory only root can read. In local mode this directory holds your pinned `requirements.yml`, your host variables and your secret files.
 
 ```bash
-sudo install -d -m 0700 /opt/secure-vps
 sudo -i
+```
+
+In the root shell:
+
+```bash
+install -d -m 0700 /opt/secure-vps
 cd /opt/secure-vps
 ```
 

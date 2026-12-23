@@ -44,20 +44,24 @@ The console is not affected by the SSH settings. The root account has no usable 
 
 ## 2. Undo the SSH hardening safely
 
-The quickest way back, from the console, is the tool the cutover installed. It restores the SSH configuration that was in place before the baseline changed it, checks it with `sshd -t`, reloads sshd and never touches the firewall:
+The quickest way back, from the console, is the tool the cutover installed. It puts back the SSH configuration from before the last change of the hardening, checks it with `sshd -t`, reloads sshd and never touches the firewall:
 
 ```bash
 sudo secure-vps-access rollback
 ```
 
-It works while the rollback point is recorded (the first run, or the next time the hardening changes). If it says there is no rollback point, or you want to do it by hand, use the steps below.
+The earlier configuration is recorded only when a run really changes the hardening. If there is nothing to go back to, the command says so and changes nothing. Then, or if you want to do it by hand, use the steps below.
+
+!!! danger "Stay on the console: without the hardening file, sshd ignores the managed keys"
+    The file also tells sshd to read the keys in `/etc/ssh/authorized_keys/`. Once it is gone, sshd looks in each account's `~/.ssh/authorized_keys` again, so the administrator's key stops working. This is also true after a rollback to the state before the first run.
 
 The SSH hardening lives in one file, `/etc/ssh/sshd_config.d/00-hardening.conf`. Prefer fixing the one line that is wrong. If you need to take the whole file out of the picture, move it aside rather than deleting it, so you can put it back.
 
 ```bash
 cd /etc/ssh/sshd_config.d
 mv 00-hardening.conf 00-hardening.conf.off
-sshd -t && systemctl reload ssh
+mkdir -p /run/sshd  # on some systems it is missing after a reboot, until somebody connects
+sshd -t && systemctl reload-or-restart ssh
 ```
 
 sshd reads only files ending in `.conf`, so the renamed file is ignored. Always run `sshd -t` first: a reload with a broken configuration would leave sshd as it was, but a restart could leave it down.
@@ -70,7 +74,8 @@ Restore:
 ```bash
 cd /etc/ssh/sshd_config.d
 mv 00-hardening.conf.off 00-hardening.conf
-sshd -t && systemctl reload ssh
+mkdir -p /run/sshd  # on some systems it is missing after a reboot, until somebody connects
+sshd -t && systemctl reload-or-restart ssh
 ```
 
 Then make the repair permanent where it belongs, in your variables, and run the baseline again. The baseline rewrites the drop-in from its template, so a hand edit that is not in the variables is overwritten.
@@ -83,10 +88,10 @@ If the console does not work either (for example the root filesystem will not bo
 2. Boot the server into rescue mode and log in as the provider describes.
 3. Find and mount the server's disk. The device name depends on your provider:
 
-   ```bash
-   lsblk
-   mount <root-partition> /mnt
-   ```
+    ```bash
+    lsblk
+    mount <root-partition> /mnt
+    ```
 
 4. Edit files under `/mnt`, for example `/mnt/etc/ssh/sshd_config.d/00-hardening.conf` or `/mnt/etc/ssh/authorized_keys/admin`. Keep ownership and modes as they were (root-owned).
 5. Unmount, turn rescue mode off in the panel and boot normally.

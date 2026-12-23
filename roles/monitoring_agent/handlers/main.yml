@@ -3,6 +3,11 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
 
+- name: Restart fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: restarted
+
 - name: Restart vpsmon watchers
   ansible.builtin.systemd_service:
     name: "{{ item }}"

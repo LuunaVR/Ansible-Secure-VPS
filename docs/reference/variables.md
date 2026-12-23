@@ -80,12 +80,16 @@ Install and start the packages the core protections rely on
 
 Installs fail2ban (banning), chrony (time synchronisation) and unattended-upgrades (automatic security updates) and makes sure they are enabled and running. The verification expects all three, so the baseline installs them instead of asking for a manual step.
 
-Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed). fail2ban's own configuration is handled by the fail2ban_ignore role.
+Switches the daily package list update and unattended-upgrades on in APT's own settings, because an image can ship them switched off.
+
+Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed).
+
+Makes fail2ban's SSH jail read the systemd journal, because fail2ban on Debian 12 does not start without rsyslog's log file. The exemption of the tunnel network is handled by the fail2ban_ignore role.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `base_packages_install` | bool | `true` | Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing). |
-| `base_packages_names` | list | `["fail2ban", "chrony", "unattended-upgrades"]` | Packages to install. Each is also the name of the service that is enabled and started. |
+| `base_packages_install` | bool | `true` | Install and start the packages, and switch automatic security updates on. Turn off only on a host that provides the same protections another way: the verification then skips the checks for these services and for automatic updates, so it does not tell you when one is missing. |
+| `base_packages_names` | list | `["fail2ban", "chrony", "unattended-upgrades"]` | Packages to install. Each is also the name of the service that is enabled and started. With fail2ban, python3-systemd is installed too (fail2ban needs it to read the journal). |
 | `base_packages_setuid_removed` | list | `["/usr/bin/ntfs-3g"]` | Files whose setuid bit is removed. The tools stay installed and work for root and through sudo; only running them with root rights as an ordinary user stops. The change is recorded with dpkg-statoverride, so package updates keep it, and a file that already has an override is left alone. Use [] to keep every setuid bit; to give one back later, run sudo dpkg-statoverride --remove FILE and sudo chmod u+s FILE. |
 
 ## dns_dot
@@ -97,6 +101,8 @@ Applies only where systemd-resolved is active. Two independent non-filtering res
 Before enabling on a new host confirm that outbound TCP 853 works and keep console access, because a mistake breaks name resolution.
 
 After a change the role checks that names actually resolve (retrying while the resolver settles). If they do not, the change made by that run is rolled back to the previous resolvers and the run fails with a message. A host that was already configured is never downgraded because of a failed lookup, the run only fails.
+
+It also checks that /etc/resolv.conf names only the local resolver (127.0.0.53 or 127.0.0.54), because programs that read another resolver from it would skip encrypted DNS. Anything else fails the run in the same way. The file itself is never changed.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
@@ -132,6 +138,8 @@ The optional freeze monitor records periodic filesystem freezes of a QEMU/KVM gu
 
 Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files and installed root-only; they are never logged or put on a command line.
 
+Where fail2ban is installed, makes it write its log to the systemd journal, because the watcher and the digest read its bans there.
+
 Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run as root. It can post to the system channel only, with Netdata-specific problem keys.
 
 | Variable | Type | Default | Description |
@@ -141,7 +149,7 @@ Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run 
 | &nbsp;&nbsp;`program` | str | required | The process name (letters, digits and . _ + - only). ss shows it cut to 15 characters, so only the first 15 are compared; the full name can be given. |
 | &nbsp;&nbsp;`user` | str | required | The account the program runs as. Not root. An account that does not exist yet matches nothing. |
 | `monitoring_agent_components` | list (security, boot, digest, heartbeat, health, freeze) | `["security", "boot", "digest", "heartbeat", "health"]` | Which components run. freeze needs a QEMU/KVM guest agent and is off by default. |
-| `monitoring_agent_start_watchers` | bool | `true` | Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards. |
+| `monitoring_agent_start_watchers` | bool | `true` | Start and restart the watchers (security, freeze). False leaves them as they are: it does not stop a watcher that is already running (stop it with systemctl for a quiet maintenance), and the health check stops expecting it, so a stopped watcher is not reported. Run the role again with true afterwards. |
 | `monitoring_agent_webhooks_file` | path | `""` | Controller-side file with the notification webhook URLs, one NAME=URL line per channel (VPS_UPTIME, VPS_SYSTEM, VPS_SECURITY, VPS_DIGEST). Empty leaves an installed file alone. |
 | `monitoring_agent_heartbeat_url_file` | path | `""` | Controller-side file holding only the heartbeat ping URL. Empty leaves an installed file alone. |
 | `secure_vps_admin_user` | str | `admin` | The administrator account; its logins are classified as expected. |
@@ -206,7 +214,7 @@ The firewall rule for the dashboard port is created by the ufw_baseline role (se
 
 Check the inputs and the host before anything is changed
 
-Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an unsupported system, an sshd that does not listen on port 22, invalid account names, an unusable tunnel network or peer, a port clash, a key restriction with an unsafe character, or a missing network interface for encrypted DNS.
+Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an unsupported system, an sshd that uses a port other than 22, invalid account names, an unusable tunnel network or peer, a new tunnel without a peer, an existing tunnel on another network or port, an invalid entry in secure_vps_services, a key restriction that sshd refuses or that allows no known tunnel peer, or a missing network interface for encrypted DNS.
 
 Failure messages name the variable and never print its value.
 
@@ -228,6 +236,12 @@ Failure messages name the variable and never print its value.
 | &nbsp;&nbsp;`public_key` | str | required | The peer's public key. |
 | &nbsp;&nbsp;`address` | str | required | The peer's address inside the tunnel, a /32. |
 | &nbsp;&nbsp;`psk_file` | path | derived | Optional path on the controller of the file that holds the preshared key. The content is never logged. |
+| `secure_vps_services` | list | `[]` | Services this host runs. Checked here because the firewall role, which opens their ports, runs last. |
+| &nbsp;&nbsp;`id` | str | required | Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment. |
+| &nbsp;&nbsp;`protocol` | str (tcp, udp) | `tcp` | Transport protocol. |
+| &nbsp;&nbsp;`port` | int | required | Listening port (1-65535). |
+| &nbsp;&nbsp;`exposure` | str (public, tunnel-only, local) | `tunnel-only` | public opens the port to everyone, tunnel-only opens it on the tunnel interface only, local needs no firewall rule. |
+| `secure_vps_netdata_enabled` | bool | `false` | The baseline opens the Netdata port (19999/tcp) on the tunnel interface, so no entry of secure_vps_services may open it as well. |
 | `secure_vps_dns_dot_enabled` | bool | `false` | Use strict encrypted DNS (DNS-over-TLS with DNSSEC) through systemd-resolved. Turn on only when outbound TCP 853 works and you have console access. |
 | `secure_vps_primary_iface` | str | `eth0` | Name of the primary network interface as netplan names it. Only used for encrypted DNS. |
 
@@ -287,7 +301,7 @@ Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, 
 
 Optionally opens the local-only Netdata dashboard port on the tunnel interface, and adds rules for the services declared in secure_vps_services (public ports, or tunnel-only ports; local services need no rule).
 
-While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, or a rule for it), a temporary public SSH rule is kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.
+While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, one that lets everything in by default, or a rule for it), a temporary public SSH rule is kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.
 
 Every rule it adds has a comment that starts with "secure-vps:". It removes only such rules, and only when they are no longer wanted (a changed port, a removed service, the closed temporary rule). Rules it does not own are kept; those that allow access from anywhere are reported.
 
@@ -305,7 +319,7 @@ A rule from an earlier build that is identical to a wanted one (same action, por
 | `secure_vps_wireguard_manage` | bool | `true` | Manage the private WireGuard administration network. When off, SSH stays reachable from the internet (key-only, rate limited by the firewall and fail2ban) and services cannot be tunnel-only. |
 | `secure_vps_access_state_dir` | path | `/var/lib/secure-vps` | Root-only directory that holds the cutover state (the confirmation marker and the rollback point). |
 | `secure_vps_netdata_enabled` | bool | `false` | Open the Netdata dashboard port (19999/tcp) on the tunnel interface only. |
-| `secure_vps_services` | list | `[]` | Services this host runs, normally generated from a service registry. |
+| `secure_vps_services` | list | `[]` | Services this host runs, normally generated from a service registry. Two entries with the same port, protocol and exposure are refused. |
 | &nbsp;&nbsp;`id` | str | required | Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment. |
 | &nbsp;&nbsp;`protocol` | str (tcp, udp) | `tcp` | Transport protocol. |
 | &nbsp;&nbsp;`port` | int | required | Listening port (1-65535). |
@@ -315,11 +329,11 @@ A rule from an earlier build that is identical to a wanted one (same action, por
 
 Read-only verification of the host against the secured baseline
 
-Copies the verification script to the host, runs it as root and fails when a check fails. About 60 checks cover the effective SSH configuration, accounts and su restriction, the administrator's key and sudo password, the access cutover, the firewall (including IPv6, stale tunnel rules and unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, sysstat, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.
+Copies the verification script to the host, runs it as root and fails when a check fails. About 75 checks cover the effective SSH configuration, what the running sshd offers, accounts and su restriction, the administrator's key and sudo password, the access cutover and a pending SSH rollback, the firewall (including IPv6, stale tunnel rules and unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, automatic updates, sysstat, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.
 
 Expectations follow the selected features. The agent account, the tunnel, the base packages, encrypted DNS, Netdata and each monitoring component are only checked when they are enabled, a declared public service is expected rather than reported, and Discord webhooks and the heartbeat URL that are not configured yet are skipped, not failed.
 
-It changes nothing on the host apart from placing the script.
+It changes nothing on the host apart from placing the script and its settings (/var/lib/secure-vps/verify.env), which the script reads again when it is run by hand.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|

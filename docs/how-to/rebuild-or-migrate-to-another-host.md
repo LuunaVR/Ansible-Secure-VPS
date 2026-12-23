@@ -37,6 +37,16 @@ Not part of the move: local history that only has value on the old host (the aud
 8. **Verify** and reboot, then verify again.
 9. **Restore your data** from your own backups, start your services, and test locally through the tunnel. Declare the services as in [Add a service](add-a-service.md) and rerun both playbooks.
 
+### If SSH warns that the host identification has changed
+
+The new server has a new SSH host key at the same tunnel address, so your device refuses to connect. After a rebuild that is expected. Remove the old entry on your device:
+
+```bash
+ssh-keygen -R 10.0.0.1
+```
+
+Then connect again and compare the fingerprint with the one at the console, as in [Connect through the tunnel](connect-through-the-tunnel.md#connect). If you did not rebuild the server, do not connect: find out why the key changed.
+
 ## Migrating: cut over from the old host
 
 1. Lower DNS TTLs for your records some time ahead, if you use DNS names.

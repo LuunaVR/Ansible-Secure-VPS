@@ -26,7 +26,7 @@ def render(**overrides):
     }
     values.update(overrides)
     with open(TEMPLATE, encoding="utf-8") as fh:
-        return environment(values).from_string(fh.read()).render(**values)
+        return environment(values, template_file=True).from_string(fh.read()).render(**values)
 
 
 BASH = find_bash()
@@ -47,7 +47,9 @@ class AccessToolTests(unittest.TestCase):
             os.makedirs(d)
         self.fake("id", 'echo 0')
         self.fake("logger", "exit 0")
-        self.fake("sshd", "exit 0")
+        # sshd -T prints what sshd enforces according to its files; anything else (sshd -t) accepts the configuration
+        self.fake("sshd", f'[ "$1" = "-T" ] && cat "{posix(self.dir)}/sshd-settings"; exit 0')
+        self.write("sshd-settings", f"port 22\npermitrootlogin no\npasswordauthentication no\nauthorizedkeysfile {posix(self.keys)}/%u\n")
         self.fake("systemctl", f'echo "systemctl $*" >> "{posix(self.log)}"')
         self.fake("install", 'src=${@: -2:1}; dst=${@: -1}; cp "$src" "$dst"')
         self.fake("python3", f'exec "{posix(sys.executable)}" "$@"')
@@ -223,6 +225,39 @@ class AccessToolTests(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.state, "rollback", "deadline")), "the rollback stays armed")
         self.assertTrue(os.path.exists(rule), "the administrator must still be able to try again")
         self.assertNotIn("delete", self.calls())
+
+    PROVIDER_SETTINGS = "port 22\npermitrootlogin yes\npasswordauthentication yes\nauthorizedkeysfile .ssh/authorized_keys\n"
+
+    def test_confirm_refuses_when_the_hardening_is_not_in_place_and_asks_for_no_password(self):
+        # Rolled back, never applied because the run stopped, or a drop-in that sshd does not read: sshd's own settings tell, not the presence of a file.
+        self.set_session("10.0.0.2")
+        self.write("pwstate", "L\n")
+        rule = self.bootstrap_rule()
+        self.write("sshd-settings", self.PROVIDER_SETTINGS)
+        rc, out = self.run_tool("confirm")
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("Run the baseline again", out)
+        self.assertNotIn("passwd", self.calls())
+        self.assertNotIn("delete", self.calls(), "the public SSH rule must stay")
+        self.assertEqual(self.read(os.path.join(self.keys, "admin")), f"{KEY}\n")
+        self.assertFalse(os.path.exists(os.path.join(self.state, "access-confirmed")))
+        self.assertTrue(os.path.exists(rule))
+
+    def test_a_rollback_while_the_password_is_typed_is_not_confirmed(self):
+        self.set_session("10.0.0.2")
+        self.write("pwstate", "L\n")
+        rule = self.bootstrap_rule()
+        self.write("rolled-back", self.PROVIDER_SETTINGS)
+        self.fake("passwd", (  # the timer fires during the prompt: the earlier settings are back when the password is set
+            f'if [ "$1" = "-S" ]; then echo "$2 $(cat "{posix(self.dir)}/pwstate")"; exit 0; fi\n'
+            f'cp "{posix(self.dir)}/rolled-back" "{posix(self.dir)}/sshd-settings"; echo P > "{posix(self.dir)}/pwstate"'
+        ))
+        rc, out = self.run_tool("confirm")
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("Run the baseline again", out)
+        self.assertNotIn("delete", self.calls(), "the public SSH rule must stay")
+        self.assertFalse(os.path.exists(os.path.join(self.state, "access-confirmed")))
+        self.assertTrue(os.path.exists(rule))
 
     def test_confirm_does_not_ask_for_a_password_that_already_exists(self):
         self.set_session("10.0.0.2")

@@ -2,7 +2,8 @@
 # Before anything leaves this machine. Fails closed:
 #   1. no ref under refs/agents (editor checkpoints) or other private refs may be pushed
 #   1b. the one-commit, one-push rule: an approval record for this exact push, exactly one new commit, a fast-forward, one branch per push
-#   2. every new commit: message rule, noreply identity, UTC timestamps, good signature
+#   1c. the names of the branches and tags, and each tag itself: noreply identity, UTC timestamp, its message; a release tag (v*) is annotated
+#   2. every new commit: message rule, noreply identity, UTC timestamps, good signature, nothing private in its names and message
 #   3. the publication gate on this checkout, and on every file version the pushed commits bring in
 #      (including one that a later commit removes), then Gitleaks over the pushed history
 # Never bypass it with --no-verify: CI repeats the identity-independent checks and an unscanned push cannot be taken back.
@@ -17,6 +18,9 @@ printf '%s\n' "$input" | "$ROOT/scripts/py.sh" "$ROOT/scripts/repo_policy.py" re
 
 # 1b. the shape of the push (separate approval, one commit, linear, one branch)
 printf '%s\n' "$input" | "$ROOT/scripts/py.sh" "$ROOT/scripts/push_shape.py" check "$remote"
+
+# 1c. what the refs and tags publish by themselves
+printf '%s\n' "$input" | "$ROOT/scripts/py.sh" "$ROOT/scripts/repo_policy.py" names
 
 # 2. commits
 pushed=""
