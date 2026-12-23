@@ -2518,25 +2518,38 @@
 <p>This page applies only if you enabled it.</p>
 <h2 id="recognise-it">Recognise it<a class="headerlink" href="#recognise-it" title="Permanent link">&para;</a></h2>
 <p>Names do not resolve, for example <code>resolvectl query example.com</code> fails or <code>apt</code> cannot find its mirrors, but connections to raw IP addresses work. The tunnel keeps working, because it uses addresses, not names. The console always works without DNS.</p>
+<p>The baseline can also stop with <strong>Encrypted DNS did not complete</strong>. The message names the step that failed: the name lookup, or the check of <code>/etc/resolv.conf</code> (step 2 of <a href="#diagnose">Diagnose</a>). A file that names another resolver already stops the run at its start, before anything is changed.</p>
 <h2 id="diagnose">Diagnose<a class="headerlink" href="#diagnose" title="Permanent link">&para;</a></h2>
 <p>Connect through the tunnel (or use the console) and work through these:</p>
 <ol>
-<li><strong>What is resolved using?</strong> The servers should be the encrypted ones, with DNS-over-TLS on:</li>
-</ol>
+<li>
+<p><strong>What is resolved using?</strong> The servers should be the encrypted ones, with DNS-over-TLS on:</p>
 <div class="highlight"><pre><span></span><code>resolvectl<span class="w"> </span>status
 </code></pre></div>
-<ol>
-<li><strong>Is TCP 853 reachable?</strong> The resolver addresses are in the managed drop-in. Test the first one:</li>
-</ol>
+</li>
+<li>
+<p><strong>Do programs use it?</strong> <code>/etc/resolv.conf</code> must name only the local resolver, <code>127.0.0.53</code> or <code>127.0.0.54</code>:</p>
+<div class="highlight"><pre><span></span><code>grep<span class="w"> </span>^nameserver<span class="w"> </span>/etc/resolv.conf
+</code></pre></div>
+<p>If it names another address, programs skip encrypted DNS. The baseline then stops and rolls back a DNS change it made in that run, and the verification reports <code>programs use the encrypted resolver</code>. Neither changes the file. Usually it should be this link; set it and run the baseline again:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>ln<span class="w"> </span>-sf<span class="w"> </span>/run/systemd/resolve/stub-resolv.conf<span class="w"> </span>/etc/resolv.conf
+</code></pre></div>
+</li>
+<li>
+<p><strong>Is TCP 853 reachable?</strong> The resolver addresses are in the managed drop-in. Test the first one:</p>
 <div class="highlight"><pre><span></span><code><span class="nv">resolver</span><span class="o">=</span><span class="k">$(</span>awk<span class="w"> </span>-F<span class="s1">'[= #]'</span><span class="w"> </span><span class="s1">'/^DNS=/{print $2}'</span><span class="w"> </span>/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf<span class="k">)</span>
 timeout<span class="w"> </span><span class="m">5</span><span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s2">"&lt;/dev/tcp/</span><span class="nv">$resolver</span><span class="s2">/853"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span>open
 </code></pre></div>
-<p>If it does not print <code>open</code>, your network or provider blocks port 853, or the resolver is down.
-3. <strong>What does the resolver log say?</strong></p>
+<p>If it does not print <code>open</code>, your network or provider blocks port 853, or the resolver is down.</p>
+</li>
+<li>
+<p><strong>What does the resolver log say?</strong></p>
 <div class="highlight"><pre><span></span><code>journalctl<span class="w"> </span>-u<span class="w"> </span>systemd-resolved<span class="w"> </span>--since<span class="w"> </span>-15min
 </code></pre></div>
-<ol>
-<li><strong>Is it one name or everything?</strong> A DNSSEC validation failure affects only the one failing domain (that is DNSSEC working). If every name fails, look at the connection (step 2).</li>
+</li>
+<li>
+<p><strong>Is it one name or everything?</strong> A DNSSEC validation failure affects only the one failing domain (that is DNSSEC working). If every name fails, look at the connection (step 3).</p>
+</li>
 </ol>
 <h2 id="temporary-relief">Temporary relief<a class="headerlink" href="#temporary-relief" title="Permanent link">&para;</a></h2>
 <p>Relax the setting with a <strong>separate</strong> drop-in that sorts after the managed one, instead of editing the managed file. Later drop-ins win, and removing yours is the whole restore.</p>
@@ -2569,21 +2582,25 @@ sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class=
 </div>
 <h2 id="restore-strict-mode">Restore strict mode<a class="headerlink" href="#restore-strict-mode" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Remove the relief file and restart the resolver:</li>
-</ol>
+<li>
+<p>Remove the relief file and restart the resolver:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>rm<span class="w"> </span>/etc/systemd/resolved.conf.d/90-temporary-relief.conf
 sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>systemd-resolved
 </code></pre></div>
-<ol>
-<li>If you changed the managed files by hand instead, run the baseline again. The <code>dns_dot</code> role puts them back, and the play reloads the network configuration and restarts the resolver:</li>
-</ol>
+</li>
+<li>
+<p>If you changed the managed files by hand instead, run the baseline again. The <code>dns_dot</code> role puts them back, and the play reloads the network configuration and restarts the resolver:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
-<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
-<ol>
-<li>Confirm with <code>resolvectl status</code> and run the <a href="../../getting-started/verify-and-reboot/">verification</a>.</li>
+</li>
+<li>
+<p>Confirm with <code>resolvectl status</code> and run the <a href="../../getting-started/verify-and-reboot/">verification</a>.</p>
+</li>
 </ol>
 <h2 id="turn-encrypted-dns-off-for-good">Turn encrypted DNS off for good<a class="headerlink" href="#turn-encrypted-dns-off-for-good" title="Permanent link">&para;</a></h2>
 <p>Set <code>secure_vps_dns_dot_enabled: false</code> and run the baseline. Note that the role stops managing the files rather than removing them: delete <code>/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf</code> and the link drop-in under <code>/etc/systemd/network/10-netplan-eth0.network.d/</code> yourself (use your interface name), then restart <code>systemd-resolved</code> and run <code>networkctl reload</code>.</p>

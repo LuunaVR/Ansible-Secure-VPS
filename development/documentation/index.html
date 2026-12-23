@@ -2365,17 +2365,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#planned-configurator" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Planned: configurator
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -2503,17 +2492,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#planned-configurator" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Planned: configurator
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -2589,7 +2567,7 @@
 <p><code>requirements-docs.txt</code> (Zensical) pins every package, including the indirect ones, to the versions that were validated, <strong>with the sha256 of every published file of each version</strong>: pip refuses anything else (hash-checking mode switches on by itself when a requirement has a hash). <code>requirements-docs-fallback.txt</code> (MkDocs) pins the versions without hashes: it is only used to prove that the pages stay generator-agnostic, in a job with no write access. Nothing floats. To update a Zensical pin, change the version, take the new digests from the package's PyPI page (or <code>pip hash</code>), install into a clean environment, rebuild, compare the result, and replace the pins together.</p>
 <ul>
 <li><strong>Validated:</strong> Python 3.10.11 on Windows. The hashed pin file installs into a fresh virtual environment (so the dependency closure is complete there) and builds every page; the fallback builds in strict mode.</li>
-<li><strong>Validated on GitHub:</strong> the <code>docs</code> workflow installed the pinned requirements on the runner and both generators built every page. The runner's Python version was not printed in that run; the workflow now prints it, so the next run records it. The hashed file itself has not yet run on the runner. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one validated here.</li>
+<li><strong>Validated on GitHub:</strong> the <code>docs</code> workflow installs the hashed pin file on the runner, both generators build every page, and the log shows the runner's Python version. Newer Zensical releases need a newer Python than 3.10, so the pinned version is the newest one validated here.</li>
 </ul>
 <h3 id="the-rendered-site-is-checked-not-only-built">The rendered site is checked, not only built<a class="headerlink" href="#the-rendered-site-is-checked-not-only-built" title="Permanent link">&para;</a></h3>
 <p>Both generators exit successfully on a site whose code blocks are broken (a missing Markdown extension turns every fence into one wrapped line of inline code). <code>tools/check_site.py</code> therefore reads the <strong>built</strong> HTML: every fenced block in a Markdown page must become a <code>&lt;pre&gt;</code> block, no inline code may hold a line break, every diagram needs both variants with a description on the visible one, the stylesheet must switch variants with the site's theme, and no third-party resource may be loaded. CI runs it on both builds; <code>tests/docs</code> tests the checker against synthetic pages, so it is known to catch the failure it exists for.</p>
@@ -2603,8 +2581,6 @@
 .tools/docs-venv/bin/mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </code></pre></div>
 <p>CI builds the site with both generators on every change and checks the rendered output. After a push to <code>main</code>, publishing happens in two separated stages: the <code>archive</code> job (read-only token, no credentials on disk) installs the hash-pinned generator, builds and checks the site and uploads it as one archive with its digest; the <code>publish</code> job, the only one with write permission, installs no package and runs no generator. It verifies the digest, unpacks the archive with <code>tools/unpack_site.py</code> (regular files and directories only, paths that stay inside the destination, only the file types the privacy policy lists), applies the generated-site privacy scan, and pushes a fast-forward of the <code>pages</code> branch (generated static files only). The token is handed to just the two steps that talk to GitHub. The site loads no web fonts and makes no request to a third party when it is read; a link you click leaves the site.</p>
-<h2 id="planned-configurator">Planned: configurator<a class="headerlink" href="#planned-configurator" title="Permanent link">&para;</a></h2>
-<p>A configurator that generates a variables file from answers is a possible later addition. It will be built on the generated schema (<code>schema/secure_vps.schema.json</code>) once the variables are stable, so it cannot drift from the roles.</p>
 
 
 

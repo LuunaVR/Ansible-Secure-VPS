@@ -1067,6 +1067,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Rebuild on the same provider or a new one">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#if-ssh-warns-that-the-host-identification-has-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        If SSH warns that the host identification has changed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2460,6 +2477,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Rebuild on the same provider or a new one">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#if-ssh-warns-that-the-host-identification-has-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        If SSH warns that the host identification has changed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2597,6 +2631,11 @@
 <li><strong>Verify</strong> and reboot, then verify again.</li>
 <li><strong>Restore your data</strong> from your own backups, start your services, and test locally through the tunnel. Declare the services as in <a href="../add-a-service/">Add a service</a> and rerun both playbooks.</li>
 </ol>
+<h3 id="if-ssh-warns-that-the-host-identification-has-changed">If SSH warns that the host identification has changed<a class="headerlink" href="#if-ssh-warns-that-the-host-identification-has-changed" title="Permanent link">&para;</a></h3>
+<p>The new server has a new SSH host key at the same tunnel address, so your device refuses to connect. After a rebuild that is expected. Remove the old entry on your device:</p>
+<div class="highlight"><pre><span></span><code>ssh-keygen<span class="w"> </span>-R<span class="w"> </span><span class="m">10</span>.0.0.1
+</code></pre></div>
+<p>Then connect again and compare the fingerprint with the one at the console, as in <a href="../connect-through-the-tunnel/#connect">Connect through the tunnel</a>. If you did not rebuild the server, do not connect: find out why the key changed.</p>
 <h2 id="migrating-cut-over-from-the-old-host">Migrating: cut over from the old host<a class="headerlink" href="#migrating-cut-over-from-the-old-host" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Lower DNS TTLs for your records some time ahead, if you use DNS names.</li>

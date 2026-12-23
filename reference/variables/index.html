@@ -2961,7 +2961,9 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <h2 id="base_packages">base_packages<a class="headerlink" href="#base_packages" title="Permanent link">&para;</a></h2>
 <p>Install and start the packages the core protections rely on</p>
 <p>Installs fail2ban (banning), chrony (time synchronisation) and unattended-upgrades (automatic security updates) and makes sure they are enabled and running. The verification expects all three, so the baseline installs them instead of asking for a manual step.</p>
-<p>Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed). fail2ban's own configuration is handled by the fail2ban_ignore role.</p>
+<p>Switches the daily package list update and unattended-upgrades on in APT's own settings, because an image can ship them switched off.</p>
+<p>Besides installing packages, it removes the setuid bit from tools a server does not need it on (base_packages_setuid_removed).</p>
+<p>Makes fail2ban's SSH jail read the systemd journal, because fail2ban on Debian 12 does not start without rsyslog's log file. The exemption of the tunnel network is handled by the fail2ban_ignore role.</p>
 <table>
 <thead>
 <tr>
@@ -2976,13 +2978,13 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>base_packages_install</code></td>
 <td>bool</td>
 <td><code>true</code></td>
-<td>Install and start the packages. Turn off only on a host that provides the same protections another way (the verification will then report what is missing).</td>
+<td>Install and start the packages, and switch automatic security updates on. Turn off only on a host that provides the same protections another way: the verification then skips the checks for these services and for automatic updates, so it does not tell you when one is missing.</td>
 </tr>
 <tr>
 <td><code>base_packages_names</code></td>
 <td>list</td>
 <td><code>["fail2ban", "chrony", "unattended-upgrades"]</code></td>
-<td>Packages to install. Each is also the name of the service that is enabled and started.</td>
+<td>Packages to install. Each is also the name of the service that is enabled and started. With fail2ban, python3-systemd is installed too (fail2ban needs it to read the journal).</td>
 </tr>
 <tr>
 <td><code>base_packages_setuid_removed</code></td>
@@ -2997,6 +2999,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <p>Applies only where systemd-resolved is active. Two independent non-filtering resolver providers over IPv4 and IPv6, certificate name validation, DNSSEC validation and no plaintext fallback.</p>
 <p>Before enabling on a new host confirm that outbound TCP 853 works and keep console access, because a mistake breaks name resolution.</p>
 <p>After a change the role checks that names actually resolve (retrying while the resolver settles). If they do not, the change made by that run is rolled back to the previous resolvers and the run fails with a message. A host that was already configured is never downgraded because of a failed lookup, the run only fails.</p>
+<p>It also checks that /etc/resolv.conf names only the local resolver (127.0.0.53 or 127.0.0.54), because programs that read another resolver from it would skip encrypted DNS. Anything else fails the run in the same way. The file itself is never changed.</p>
 <table>
 <thead>
 <tr>
@@ -3046,6 +3049,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <p>The health check (its own timer) reports on the system channel when a monitoring service that should be running is not. It is independent of the security watcher and of the heartbeat, because a stopped watcher does not mean the host is offline.</p>
 <p>The optional freeze monitor records periodic filesystem freezes of a QEMU/KVM guest agent and the journal delivery delays, and alerts only on abnormal behaviour.</p>
 <p>Secrets (webhook URLs, the heartbeat URL) are supplied as controller-side files and installed root-only; they are never logged or put on a command line.</p>
+<p>Where fail2ban is installed, makes it write its log to the systemd journal, because the watcher and the digest read its bans there.</p>
 <p>Installs vpsmon-netdata-notify, the only command Netdata's alarm script may run as root. It can post to the system channel only, with Netdata-specific problem keys.</p>
 <table>
 <thead>
@@ -3091,7 +3095,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>monitoring_agent_start_watchers</code></td>
 <td>bool</td>
 <td><code>true</code></td>
-<td>Start the watchers (security, freeze). Set to false during maintenance so file changes made by the maintenance itself are not reported; run the role again with true afterwards.</td>
+<td>Start and restart the watchers (security, freeze). False leaves them as they are: it does not stop a watcher that is already running (stop it with systemctl for a quiet maintenance), and the health check stops expecting it, so a stopped watcher is not reported. Run the role again with true afterwards.</td>
 </tr>
 <tr>
 <td><code>monitoring_agent_webhooks_file</code></td>
@@ -3379,7 +3383,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 </table>
 <h2 id="preflight">preflight<a class="headerlink" href="#preflight" title="Permanent link">&para;</a></h2>
 <p>Check the inputs and the host before anything is changed</p>
-<p>Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an unsupported system, an sshd that does not listen on port 22, invalid account names, an unusable tunnel network or peer, a port clash, a key restriction with an unsafe character, or a missing network interface for encrypted DNS.</p>
+<p>Makes no change. It stops the run with a plain message when an input could lock the administrator out or silently produce a wrong configuration - an unsupported system, an sshd that uses a port other than 22, invalid account names, an unusable tunnel network or peer, a new tunnel without a peer, an existing tunnel on another network or port, an invalid entry in secure_vps_services, a key restriction that sshd refuses or that allows no known tunnel peer, or a missing network interface for encrypted DNS.</p>
 <p>Failure messages name the variable and never print its value.</p>
 <table>
 <thead>
@@ -3486,6 +3490,42 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td>path</td>
 <td>derived</td>
 <td>Optional path on the controller of the file that holds the preshared key. The content is never logged.</td>
+</tr>
+<tr>
+<td><code>secure_vps_services</code></td>
+<td>list</td>
+<td><code>[]</code></td>
+<td>Services this host runs. Checked here because the firewall role, which opens their ports, runs last.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>id</code></td>
+<td>str</td>
+<td>required</td>
+<td>Short unique identifier, lowercase letters, digits, hyphen and underscore. Used in the firewall rule comment.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>protocol</code></td>
+<td>str (tcp, udp)</td>
+<td><code>tcp</code></td>
+<td>Transport protocol.</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>port</code></td>
+<td>int</td>
+<td>required</td>
+<td>Listening port (1-65535).</td>
+</tr>
+<tr>
+<td>&nbsp;&nbsp;<code>exposure</code></td>
+<td>str (public, tunnel-only, local)</td>
+<td><code>tunnel-only</code></td>
+<td>public opens the port to everyone, tunnel-only opens it on the tunnel interface only, local needs no firewall rule.</td>
+</tr>
+<tr>
+<td><code>secure_vps_netdata_enabled</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>The baseline opens the Netdata port (19999/tcp) on the tunnel interface, so no entry of secure_vps_services may open it as well.</td>
 </tr>
 <tr>
 <td><code>secure_vps_dns_dot_enabled</code></td>
@@ -3599,7 +3639,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <p>Default-deny firewall that owns its rules, with administrator access only through the tunnel</p>
 <p>Sets UFW to deny incoming and allow outgoing, allows the public WireGuard port, and allows SSH only on the tunnel interface. Without the WireGuard tunnel (secure_vps_wireguard_manage off), SSH is allowed from anywhere but rate limited ("ufw limit"); key-only login and fail2ban do the rest.</p>
 <p>Optionally opens the local-only Netdata dashboard port on the tunnel interface, and adds rules for the services declared in secure_vps_services (public ports, or tunnel-only ports; local services need no rule).</p>
-<p>While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, or a rule for it), a temporary public SSH rule is kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.</p>
+<p>While the access cutover is unconfirmed and SSH was reachable from the internet before (no firewall, one that lets everything in by default, or a rule for it), a temporary public SSH rule is kept so the existing way in keeps working until the tunnel is proven; "secure-vps-access confirm" removes it.</p>
 <p>Every rule it adds has a comment that starts with "secure-vps:". It removes only such rules, and only when they are no longer wanted (a changed port, a removed service, the closed temporary rule). Rules it does not own are kept; those that allow access from anywhere are reported.</p>
 <p>Turns on UFW's IPv6 handling (IPV6=yes in /etc/default/ufw), because UFW otherwise leaves IPv6 unfiltered.</p>
 <p>Each rule is added only when its exact command is absent (idempotent).</p>
@@ -3654,7 +3694,7 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 <td><code>secure_vps_services</code></td>
 <td>list</td>
 <td><code>[]</code></td>
-<td>Services this host runs, normally generated from a service registry.</td>
+<td>Services this host runs, normally generated from a service registry. Two entries with the same port, protocol and exposure are refused.</td>
 </tr>
 <tr>
 <td>&nbsp;&nbsp;<code>id</code></td>
@@ -3684,9 +3724,9 @@ Set them in your own (untracked) host variables; see <code>examples/host_vars.ym
 </table>
 <h2 id="verify_baseline">verify_baseline<a class="headerlink" href="#verify_baseline" title="Permanent link">&para;</a></h2>
 <p>Read-only verification of the host against the secured baseline</p>
-<p>Copies the verification script to the host, runs it as root and fails when a check fails. About 60 checks cover the effective SSH configuration, accounts and su restriction, the administrator's key and sudo password, the access cutover, the firewall (including IPv6, stale tunnel rules and unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, sysstat, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.</p>
+<p>Copies the verification script to the host, runs it as root and fails when a check fails. About 75 checks cover the effective SSH configuration, what the running sshd offers, accounts and su restriction, the administrator's key and sudo password, the access cutover and a pending SSH rollback, the firewall (including IPv6, stale tunnel rules and unexpected public exposure), listening sockets, the tunnel, kernel settings, encrypted DNS, services, automatic updates, sysstat, audit rules, fail2ban, monitoring and Netdata exposure, setuid hygiene and secret file permissions.</p>
 <p>Expectations follow the selected features. The agent account, the tunnel, the base packages, encrypted DNS, Netdata and each monitoring component are only checked when they are enabled, a declared public service is expected rather than reported, and Discord webhooks and the heartbeat URL that are not configured yet are skipped, not failed.</p>
-<p>It changes nothing on the host apart from placing the script.</p>
+<p>It changes nothing on the host apart from placing the script and its settings (/var/lib/secure-vps/verify.env), which the script reads again when it is run by hand.</p>
 <table>
 <thead>
 <tr>

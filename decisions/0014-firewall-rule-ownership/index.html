@@ -2500,8 +2500,8 @@
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <p>Every firewall rule the collection adds carries a comment that starts with <code>secure-vps:</code>. The collection removes only rules with that comment, and only when they are no longer wanted. Every other rule is kept, and those that allow access from anywhere are reported.</p>
 <ul>
-<li>A changed WireGuard port, a service removed from <code>secure_vps_services</code>, the closed temporary SSH rule or a switch between tunnel and public SSH leaves an obsolete managed rule, which the next run removes. New rules are added before obsolete ones are removed, and the firewall is enabled last.</li>
-<li>Rules without the comment (your own, your provider image's, another tool's) are never deleted. The run prints how many of them allow access from anywhere, and the verification reports them as unexpected exposure.</li>
+<li>A changed WireGuard port, a service removed from <code>secure_vps_services</code>, the closed temporary SSH rule or a switch between tunnel and public SSH leaves an obsolete managed rule, which the next run removes. New rules are added before obsolete ones are removed, and the firewall is enabled last. A renamed service keeps its rule; only the comment changes.</li>
+<li>Rules without the comment (your own, your provider image's, another tool's) are never deleted. The run prints how many of them allow access from anywhere, and the verification reports them as unexpected exposure. A <code>limit</code> rule counts like an <code>allow</code> rule: it lets everyone in too, only more slowly.</li>
 <li>Without the tunnel, SSH gets a rate-limited rule (<code>ufw limit</code>), and services cannot be tunnel-only.</li>
 <li>UFW's IPv6 handling is switched on, because UFW leaves IPv6 unfiltered otherwise.</li>
 </ul>

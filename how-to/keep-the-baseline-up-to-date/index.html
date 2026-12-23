@@ -2578,7 +2578,9 @@
 </code></pre></div>
 <p>Reinstall over the old version:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
-<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.yml<span class="w"> </span>-p<span class="w"> </span>collections<span class="w"> </span>--force
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
 ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>list<span class="w"> </span>luunavr.secure_vps
@@ -2588,6 +2590,7 @@ ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>list<spa
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
 </code></pre></div>
+<p>The run checks your variables first. A newer release can check more, so it may stop at a value that an older one accepted; it names the variable, and nothing has been changed.</p>
 <p>Read what would change and ask whether each change is expected for the release you read. Use <code>--check</code> without <code>--diff</code>, because rendered files may contain values from your environment.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -2595,10 +2598,16 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 </div>
 <h2 id="3-apply">3. Apply<a class="headerlink" href="#3-apply" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
-ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Confirm again if the SSH settings changed</p>
+<p>If the update changed the SSH hardening, the run ends with a message that says so. The change reverts by itself after 10 minutes unless you confirm it, also on a server you confirmed before. Keep this session open, connect through the tunnel in a <strong>new</strong> terminal, and run <code>sudo secure-vps-access confirm</code> there. If the new session does not work, <code>sudo secure-vps-access rollback</code> in the open one goes back at once.</p>
+</div>
+<p><code>sudo secure-vps-access status</code> shows whether a rollback is still waiting. Then apply the monitoring:</p>
+<div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
 <p>New monitoring code restarts the watchers on its own. If you want a quiet window, see <a href="../operate-notifications/#pause-the-watchers-for-maintenance">Operate notifications</a>.</p>
-<p>Run the baseline once more: the second run must report <code>changed=0</code>.</p>
+<p>The first run after an update reports changes for every new or changed file. Run the baseline once more: this second run must report <code>changed=0</code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Firewall rules from a pre-release build</p>
 <p>Rules that an earlier build added carry no <code>secure-vps:</code> comment. A rule that is identical to one the baseline wants takes the comment on the next run and is managed from then on. Any other such rule is not managed: the baseline keeps it and reports the ones that allow access from anywhere, so delete the ones you do not need by hand. See <a href="../../decisions/0014-firewall-rule-ownership/">firewall rule ownership</a>.</p>
@@ -2610,6 +2619,7 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 <h2 id="4-verify">4. Verify<a class="headerlink" href="#4-verify" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
+<p>A newer release can also check more here, so a server that passed before can now fail a check. The usual causes are in <a href="../../getting-started/verify-and-reboot/#common-failures-on-a-first-run">Verify and reboot</a>.</p>
 <p>If the update changed something that needs a reboot (a kernel setting, a unit), reboot and verify again, as in <a href="../../getting-started/verify-and-reboot/">Verify and reboot</a>. Send a test notification with <code>sudo vpsmon-notify test</code>.</p>
 <h2 id="5-snapshot-again">5. Snapshot again<a class="headerlink" href="#5-snapshot-again" title="Permanent link">&para;</a></h2>
 <p>Once everything is green, replace the provider snapshot with a fresh one so your rollback point matches the new state. Keep the old pin in your notes until then.</p>

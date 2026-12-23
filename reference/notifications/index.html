@@ -1254,6 +1254,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#access-cutover-channel-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Access cutover (channel: security)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#boot-notice-channels-system-and-uptime" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1329,6 +1340,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Cooldowns and recovery
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#late-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Late messages
       </span>
     </span>
   </a>
@@ -2568,6 +2590,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#access-cutover-channel-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Access cutover (channel: security)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#boot-notice-channels-system-and-uptime" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2650,6 +2683,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#late-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Late messages
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#example-embeds-in-words" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2707,12 +2751,12 @@
 <tr>
 <td>system</td>
 <td><code>VPS_SYSTEM</code></td>
-<td><strong>Server Started</strong> or <strong>Unexpected Reboot</strong>, filesystem freeze alerts, Netdata alarms.</td>
+<td><strong>Server Started</strong> or <strong>Unexpected Reboot</strong>, filesystem freeze alerts, Netdata alarms, problems of the monitoring itself.</td>
 </tr>
 <tr>
 <td>security</td>
 <td><code>VPS_SECURITY</code></td>
-<td>SSH logins and failures, <code>sudo</code> and <code>su</code> use, bans, changes to watched files, listener and service problems, kill switch use.</td>
+<td>SSH logins and failures, <code>sudo</code> and <code>su</code> use, bans, changes to watched files, listener and service problems, kill switch use, a confirmed or rolled back SSH hardening.</td>
 </tr>
 <tr>
 <td>digest</td>
@@ -2832,7 +2876,7 @@
 </tr>
 <tr>
 <td>Address Banned</td>
-<td>critical</td>
+<td>critical (without the tunnel: warning, at most every 6 hours)</td>
 <td>fail2ban banned an address</td>
 <td>Address</td>
 </tr>
@@ -2845,7 +2889,7 @@
 <tr>
 <td>Security Service Down: <em>unit</em></td>
 <td>critical</td>
-<td>A unit in <code>monitoring_agent_watched_services</code> is not active</td>
+<td>A unit in <code>monitoring_agent_watched_services</code> is not active. For <code>ufw</code>, also when the firewall was switched off with <code>ufw disable</code></td>
 <td>Service</td>
 </tr>
 <tr>
@@ -2863,6 +2907,29 @@
 </tbody>
 </table>
 <p><strong>Configuration changes.</strong> The audit log is watched, and changes are grouped into one message after a 90-second quiet period. The title names the area, for example <strong>SSH Config Changed</strong>. Areas that raise a <strong>warning</strong>: SSH Config, SSH Keys, Sudo Rules, Accounts, PAM Config, WireGuard Config. Areas that raise <strong>info</strong>: Firewall Config, Fail2ban Config, Audit Config, Scheduled Jobs, Services (systemd units), Admin Tools (<code>/usr/local/sbin</code>), Kernel Modules. The description lists up to six files as bullets, each marked created, modified or deleted when the audit record says so, followed by "and N more". Tool working files (for example Ansible's temporary files) are hidden, and automatic kernel module loads by the system are not reported.</p>
+<h3 id="access-cutover-channel-security">Access cutover (channel: security)<a class="headerlink" href="#access-cutover-channel-security" title="Permanent link">&para;</a></h3>
+<p>Sent by <code>secure-vps-access</code> once the monitoring agent is installed.</p>
+<table>
+<thead>
+<tr>
+<th>Title</th>
+<th>Severity</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Access Cutover Confirmed</td>
+<td>info</td>
+<td><code>sudo secure-vps-access confirm</code> succeeded</td>
+</tr>
+<tr>
+<td>SSH Hardening Rolled Back</td>
+<td>warning</td>
+<td>The SSH hardening was put back to what it was, by hand or because the time ran out</td>
+</tr>
+</tbody>
+</table>
 <h3 id="boot-notice-channels-system-and-uptime">Boot notice (channels: system and uptime)<a class="headerlink" href="#boot-notice-channels-system-and-uptime" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2938,7 +3005,7 @@
 </tbody>
 </table>
 <h3 id="monitoring-health-channel-system">Monitoring health (channel: system)<a class="headerlink" href="#monitoring-health-channel-system" title="Permanent link">&para;</a></h3>
-<p>Sent by the health check, which runs from its own timer and does not depend on the security watcher or the heartbeat.</p>
+<p>Sent by the health check, which runs from its own timer and does not depend on the security watcher or the heartbeat. It looks again after 30 seconds before it reports a service, so a restart is not reported.</p>
 <table>
 <thead>
 <tr>
@@ -2957,6 +3024,16 @@
 <td><em>unit</em> Is Running Again</td>
 <td>ok</td>
 <td>The unit is back, with Duration</td>
+</tr>
+<tr>
+<td>Monitoring Cannot Save Its State</td>
+<td>critical</td>
+<td><code>/var/lib/vpsmon</code> cannot be written, for example because the disk is full. Alerts are still sent, but some may be repeated</td>
+</tr>
+<tr>
+<td>Monitoring Can Save Its State Again</td>
+<td>ok</td>
+<td>It can be written again, with Duration</td>
 </tr>
 </tbody>
 </table>
@@ -3000,6 +3077,13 @@
 <li>When the condition clears, a green <strong>recovery message</strong> is sent with a <strong>Duration</strong> field, for example how long a service was down. A recovery is only sent for a problem that was actually announced.</li>
 </ul>
 <p>Deleting <code>state.json</code> is safe. Open problems are announced once more, and no recovery is sent for problems that were open at the time.</p>
+<h2 id="late-messages">Late messages<a class="headerlink" href="#late-messages" title="Permanent link">&para;</a></h2>
+<p>A message that cannot be delivered, for example during a network outage or because the server restarts while it is being sent, is not lost:</p>
+<ul>
+<li><strong>One-off messages</strong> (logins, bans, file changes, the boot notice, the digest) and Netdata alarms are kept in <code>/var/lib/vpsmon/undelivered.json</code>. The health check tries again every five minutes, oldest first, so this needs the <code>health</code> component. A message whose sender was stopped halfway waits five minutes first, because it could still be on its way. A late message has "(Late)" in its title, and its description starts with the time (UTC) at which the event happened.</li>
+<li><strong>Other stateful problems</strong> are not kept: the next check announces a problem that is still there.</li>
+</ul>
+<p>At most 50 messages are kept, for at most two days. A message that Discord refuses, for example because the webhook was deleted, is dropped.</p>
 <h2 id="example-embeds-in-words">Example embeds, in words<a class="headerlink" href="#example-embeds-in-words" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Unexpected SSH Login:</strong> a red embed titled with a rotating light, the description says the account logged in with the authentication method used, and two fields name the user and the source address. It is sent immediately, with no cooldown.</li>

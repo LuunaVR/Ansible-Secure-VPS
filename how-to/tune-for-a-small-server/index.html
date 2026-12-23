@@ -2574,7 +2574,9 @@
 </code></pre></div>
 <p>Apply with the monitoring playbook, then run the verification:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
-<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml

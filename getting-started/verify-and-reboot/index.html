@@ -2450,18 +2450,21 @@
 <h1 id="verify-and-reboot">Verify and reboot<a class="headerlink" href="#verify-and-reboot" title="Permanent link">&para;</a></h1>
 <p>After the first run, prove that the host matches the baseline, reboot, and prove it again. A baseline that only holds until the next reboot is not a baseline.</p>
 <h2 id="run-the-verification">Run the verification<a class="headerlink" href="#run-the-verification" title="Permanent link">&para;</a></h2>
-<p>The verification is a playbook that copies one read-only script to the host, runs it as root and fails when a check fails. It changes nothing except placing the script.</p>
+<p>The verification is a playbook that copies one read-only script to the host, runs it as root and fails when a check fails. It changes nothing except placing the script and its settings.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
-<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
 <p>Pass the same variables file you used for the baseline: it tells the checks your account names, tunnel subnet and which optional features (encrypted DNS, Netdata, monitoring) to expect.</p>
-<p>The play prints only the failing checks, the checks that were skipped on purpose (<code>SKIP</code>) and a final line such as <code>RESULT: N passed, 0 failed</code>. When a check fails, the play fails and the failed task shows the script output.</p>
+<p>The play prints only the failing checks, the checks that were skipped on purpose (<code>SKIP</code>) and a final line such as <code>RESULT: 60 passed, 0 failed, 2 skipped</code>. When a check fails, the play fails and the failed task shows the script output.</p>
 <p>Expectations follow what you enabled: the <code>agent</code> account, the tunnel, encrypted DNS, Netdata and each monitoring component are only checked when they are on, services you declared in <code>secure_vps_services</code> are expected rather than reported, and Discord webhooks or a heartbeat URL you have not configured yet are skipped, not failed.</p>
-<p>To see every <code>PASS</code> line, run the script by hand. It reads the tunnel network from the server's tunnel configuration. Anything else that differs from its generic defaults (<code>admin</code>, <code>agent</code>, no optional feature) goes in environment variables, which are listed at the top of the script. For example, with monitoring and Netdata on:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>env<span class="w"> </span><span class="nv">VERIFY_EXPECT_MONITORING</span><span class="o">=</span>yes<span class="w"> </span><span class="nv">VERIFY_EXPECT_NETDATA</span><span class="o">=</span>yes<span class="w"> </span>bash<span class="w"> </span>/usr/local/lib/secure-vps/verify-baseline.sh
+<p>To see every <code>PASS</code> line and the details of a failure, run the script by hand. It uses the settings of the last <code>verify</code> run, so it checks the same things:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>bash<span class="w"> </span>/usr/local/lib/secure-vps/verify-baseline.sh
 </code></pre></div>
+<p>After you change your variables, run the <code>verify</code> playbook again so the script gets the new settings.</p>
 <p>Save the output before and after a change and compare. The meaning of every check is in <a href="../../reference/verification-checks/">Verification checks</a>.</p>
 <h2 id="common-failures-on-a-first-run">Common failures on a first run<a class="headerlink" href="#common-failures-on-a-first-run" title="Permanent link">&para;</a></h2>
 <table>
@@ -2477,8 +2480,16 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 <td>You have not run <code>sudo secure-vps-access confirm</code> yet; see <a href="../first-run/">First run</a>, step 5.</td>
 </tr>
 <tr>
+<td><code>no SSH rollback pending</code></td>
+<td>A run changed the SSH hardening and you have not confirmed it yet, so it will revert by itself. Run <code>sudo secure-vps-access confirm</code> from a new session.</td>
+</tr>
+<tr>
+<td><code>running sshd offers only publickey</code></td>
+<td>sshd still runs with older settings than its files hold. Load them with <code>sudo systemctl reload ssh</code>.</td>
+</tr>
+<tr>
 <td><code>no unexpected public allow rules</code></td>
-<td>A firewall rule you or your provider's image created still allows a port from anywhere (for example an old <code>ufw allow 22/tcp</code>). Delete it, or declare the port in <code>secure_vps_services</code> if it is a service you run on purpose.</td>
+<td>A firewall rule you or your provider's image created still allows a port from anywhere (for example an old <code>ufw allow 22/tcp</code>; a <code>ufw limit</code> rule counts too). Delete it, or declare the port in <code>secure_vps_services</code> if it is a service you run on purpose.</td>
 </tr>
 <tr>
 <td><code>no stale tunnel rules</code></td>
@@ -2486,7 +2497,15 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 </tr>
 <tr>
 <td><code>fail2ban active</code>, <code>chrony active</code>, <code>unattended-upgrades active</code></td>
-<td>The service stopped, or <code>base_packages_install</code> is off and the package is missing.</td>
+<td>The service stopped. With <code>base_packages_install: false</code> these checks are skipped.</td>
+</tr>
+<tr>
+<td><code>automatic updates switched on</code></td>
+<td>APT's own settings switch automatic updates off. The baseline switches them on; run it again, and look for a later file in <code>/etc/apt/apt.conf.d/</code> that switches them off.</td>
+</tr>
+<tr>
+<td><code>programs use the encrypted resolver</code></td>
+<td><code>/etc/resolv.conf</code> names another resolver; see <a href="../../how-to/recover-dns/#diagnose">Recover DNS</a>.</td>
 </tr>
 <tr>
 <td><code>admin has a password for sudo</code></td>
@@ -2516,7 +2535,9 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 </code></pre></div>
 <p>Wait for the server, reconnect through the tunnel (it comes back by itself because <code>wg-quick@wg0</code> is enabled at boot), and run the verification again:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
-<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.verify<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>

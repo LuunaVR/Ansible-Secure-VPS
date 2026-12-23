@@ -2482,6 +2482,7 @@
 <h2 id="reasoning">Reasoning<a class="headerlink" href="#reasoning" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Strict mode with no fallback means a block or a failure shows up as an error, not as silent downgrade.</li>
+<li>Programs read <code>/etc/resolv.conf</code>, not the configuration of <code>systemd-resolved</code>. If that file names another resolver, lookups skip the encrypted one, so the run stops before it changes anything and leaves the file to you.</li>
 <li>Two independent providers mean one outage does not stop name resolution.</li>
 <li>DNSSEC validation rejects forged answers for signed names.</li>
 <li>The configuration is a <code>resolved.conf.d</code> drop-in plus a drop-in beside the netplan-generated network unit that clears the provider's plaintext resolvers and search domain. Netplan and cloud-init files are untouched, so a regenerated configuration cannot silently undo it.</li>

@@ -1314,6 +1314,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Verification
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#monitoring-agent" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2590,6 +2601,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Verification
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#monitoring-agent" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2698,7 +2720,7 @@
 <td><code>/usr/local/sbin/vpsmon-health</code></td>
 <td><code>monitoring_agent</code></td>
 <td><code>0750</code></td>
-<td>Check that the monitoring services are running and report a stopped one on the system channel (run by its timer).</td>
+<td>Check that the monitoring services are running and report a stopped one on the system channel, and send the messages that could not be delivered earlier (run by its timer).</td>
 </tr>
 <tr>
 <td><code>/usr/local/sbin/vpsmon-security</code></td>
@@ -2837,7 +2859,7 @@
 <tr>
 <td><code>/var/lib/secure-vps/</code> and <code>/var/lib/secure-vps/rollback/</code></td>
 <td><code>0700</code></td>
-<td>The access cutover state: the confirmation marker, and the recorded previous SSH configuration and rollback deadline while one is armed.</td>
+<td>The settings of the last verification, and the access cutover state: the confirmation marker, and the recorded previous SSH configuration and rollback deadline while one is armed.</td>
 </tr>
 <tr>
 <td><code>/etc/wireguard/</code></td>
@@ -2917,10 +2939,16 @@
 <td>Passwordless sudo, only with <code>accounts_agent_enabled</code> and <code>accounts_agent_passwordless_sudo</code>. Validated with <code>visudo</code>.</td>
 </tr>
 <tr>
+<td><code>/etc/sudoers.d/secure-vps-bootstrap</code></td>
+<td><code>0440</code></td>
+<td><code>accounts</code></td>
+<td>Lets the administrator run only <code>secure-vps-access confirm</code> and <code>secure-vps-access status</code> without a password, until the access cutover is confirmed; <code>confirm</code> removes it.</td>
+</tr>
+<tr>
 <td><code>/etc/ssh/sshd_config.d/00-hardening.conf</code></td>
 <td><code>0644</code></td>
 <td><code>ssh_hardening</code></td>
-<td>Key-only SSH, group allow-list, no root login. Validated with <code>sshd -t</code>; sshd is reloaded on change. The previous version is recorded under <code>/var/lib/secure-vps/rollback/</code> first.</td>
+<td>Key-only SSH, group allow-list, no root login. Validated with <code>sshd -t</code>; sshd is reloaded on change. When it changes, the previous version is recorded under <code>/var/lib/secure-vps/rollback/</code> first.</td>
 </tr>
 <tr>
 <td><code>/var/lib/secure-vps/access-confirmed</code></td>
@@ -2958,7 +2986,19 @@
 <td><code>fail2ban</code>, <code>chrony</code>, <code>unattended-upgrades</code> (packages)</td>
 <td>n/a</td>
 <td><code>base_packages</code></td>
-<td>Installed and started unless <code>base_packages_install</code> is off.</td>
+<td>Installed and started unless <code>base_packages_install</code> is off. <code>python3-systemd</code> comes with fail2ban, so it can read the journal.</td>
+</tr>
+<tr>
+<td><code>/etc/apt/apt.conf.d/52secure-vps-auto-upgrades</code></td>
+<td><code>0644</code></td>
+<td><code>base_packages</code></td>
+<td>Switches the daily package list update and the automatic security updates on. Not written when <code>base_packages_install</code> is off.</td>
+</tr>
+<tr>
+<td><code>/usr/bin/ntfs-3g</code> and other files you list in <code>base_packages_setuid_removed</code></td>
+<td>setuid bit removed</td>
+<td><code>base_packages</code></td>
+<td>The tools stay installed and work for root.</td>
 </tr>
 <tr>
 <td><code>/etc/sysctl.d/60-hardening.conf</code></td>
@@ -2970,7 +3010,7 @@
 <td><code>/etc/systemd/resolved.conf.d/10-secure-vps-dot.conf</code></td>
 <td><code>0644</code></td>
 <td><code>dns_dot</code></td>
-<td>Strict DNS-over-TLS, DNSSEC, no fallback servers. Removed again if names stop resolving right after this run added it.</td>
+<td>Strict DNS-over-TLS, DNSSEC, no fallback servers. Removed again if, right after this run added it, names stop resolving or <code>/etc/resolv.conf</code> names another resolver.</td>
 </tr>
 <tr>
 <td><code>/etc/systemd/network/10-netplan-&lt;interface&gt;.network.d/10-secure-vps-dns-link.conf</code></td>
@@ -3001,6 +3041,12 @@
 <td><code>0644</code></td>
 <td><code>fail2ban_ignore</code></td>
 <td><code>ignoreip</code> with loopback and the tunnel network. Only with the tunnel, and only where fail2ban is installed.</td>
+</tr>
+<tr>
+<td><code>/etc/fail2ban/jail.d/secure-vps-sshd.conf</code></td>
+<td><code>0644</code></td>
+<td><code>base_packages</code></td>
+<td>Makes the SSH jail read the systemd journal, with or without the tunnel. Not written when <code>base_packages_install</code> is off.</td>
 </tr>
 </tbody>
 </table>
@@ -3060,6 +3106,25 @@
 </tr>
 </tbody>
 </table>
+<h3 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Mode</th>
+<th>Role</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/var/lib/secure-vps/verify.env</code></td>
+<td><code>0600</code></td>
+<td><code>verify_baseline</code></td>
+<td>What the last <code>verify</code> run expected of this host, so the script checks the same things when you run it by hand.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="monitoring-agent">Monitoring agent<a class="headerlink" href="#monitoring-agent" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3095,6 +3160,11 @@
 <td><code>0600</code></td>
 <td>The heartbeat ping URL. Secret. Copied from <code>monitoring_agent_heartbeat_url_file</code>. Optional.</td>
 </tr>
+<tr>
+<td><code>/etc/fail2ban/fail2ban.d/secure-vps-journal.local</code></td>
+<td><code>0644</code></td>
+<td>Makes fail2ban log to the systemd journal, where the watcher and the digest read its bans. Only where fail2ban is installed.</td>
+</tr>
 </tbody>
 </table>
 <p>Files the agent creates while running:</p>
@@ -3109,6 +3179,14 @@
 <tr>
 <td><code>/var/lib/vpsmon/state.json</code> (and a <code>.lock</code> file)</td>
 <td>Open problems and cooldowns. Safe to delete; see <a href="../notifications/#cooldowns-and-recovery">Notifications</a>.</td>
+</tr>
+<tr>
+<td><code>/var/lib/vpsmon/undelivered.json</code> (and a <code>.lock</code> file)</td>
+<td>Messages that still have to be delivered; see <a href="../notifications/#late-messages">Late messages</a>.</td>
+</tr>
+<tr>
+<td><code>/run/vpsmon/</code></td>
+<td>Holds the two files above while the disk cannot be written. In memory, so it is gone after a reboot.</td>
 </tr>
 <tr>
 <td><code>/var/lib/vpsmon/freeze-probe.dat</code></td>
@@ -3240,6 +3318,10 @@
 <tr>
 <td>sysstat history</td>
 <td><code>/var/log/sysstat/</code> (read with <code>sadf</code>)</td>
+</tr>
+<tr>
+<td>fail2ban</td>
+<td><code>journalctl -u fail2ban</code>, once the monitoring agent is installed</td>
 </tr>
 <tr>
 <td>Kill switch use</td>

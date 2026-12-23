@@ -2566,7 +2566,7 @@
 <tbody>
 <tr>
 <td><code>id</code></td>
-<td>Short unique name: lowercase letters, digits, hyphen and underscore, starting with a letter or digit. It appears in the firewall rule comment.</td>
+<td>Short unique name: lowercase letters, digits, hyphen and underscore, starting with a letter or digit. It appears in the firewall rule comment. You can rename it later: the rule stays and only its comment changes.</td>
 </tr>
 <tr>
 <td><code>protocol</code></td>
@@ -2582,11 +2582,13 @@
 </tr>
 </tbody>
 </table>
-<p>An invalid entry stops the play with a message naming the entry and the allowed values; no firewall rule is added until the list is valid.</p>
+<p>An invalid entry, or two entries with the same port, protocol and exposure, stops the run before anything is changed. Port <code>22/tcp</code> is not allowed here, because the baseline manages SSH itself.</p>
 <h2 id="2-apply">2. Apply<a class="headerlink" href="#2-apply" title="Permanent link">&para;</a></h2>
 <p>The firewall comes from the baseline, and the list of expected listeners comes from the monitoring role, so run both, in this order:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
-<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml<span class="w"> </span>--check
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
@@ -2603,11 +2605,11 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 <tbody>
 <tr>
 <td><code>public</code></td>
-<td><code>ufw allow 443/tcp comment 'web'</code></td>
+<td><code>ufw allow 443/tcp comment 'secure-vps: web'</code></td>
 </tr>
 <tr>
 <td><code>tunnel-only</code></td>
-<td><code>ufw allow in on wg0 to any port 80 proto tcp comment 'dashboard via tunnel'</code></td>
+<td><code>ufw allow in on wg0 to any port 80 proto tcp comment 'secure-vps: dashboard via tunnel'</code></td>
 </tr>
 <tr>
 <td><code>local</code></td>

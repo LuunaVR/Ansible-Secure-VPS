@@ -875,6 +875,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#replace-the-administrators-ssh-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Replace the administrator's SSH key
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#replace-the-servers-own-key" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2451,6 +2462,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#replace-the-administrators-ssh-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Replace the administrator's SSH key
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#replace-the-servers-own-key" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2497,34 +2519,35 @@
 <ol>
 <li><strong>Generate the keys on the new device.</strong> Create a tunnel in the WireGuard app so the private key is generated there, or generate a key pair on a trusted machine. The private key never goes to the server.</li>
 <li><strong>Pick the next free tunnel address</strong>, for example <code>10.0.0.3</code> for the second device (the first used <code>10.0.0.2</code>).</li>
-<li><strong>Create a preshared key</strong> for this device on a trusted machine, and deliver it to the device securely:</li>
-</ol>
+<li>
+<p><strong>Create a preshared key</strong> for this device on a trusted machine, and deliver it to the device securely:</p>
 <div class="highlight"><pre><span></span><code>wg<span class="w"> </span>genpsk
 </code></pre></div>
-<ol>
-<li><strong>Add a peer block on the server</strong> at the end of <code>/etc/wireguard/wg0.conf</code> (edit it as root):</li>
-</ol>
+</li>
+<li>
+<p><strong>Add a peer block on the server</strong> at the end of <code>/etc/wireguard/wg0.conf</code> (edit it as root):</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># peer: second device</span>
 <span class="k">[Peer]</span>
 <span class="na">PublicKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&lt;public key of the new device&gt;</span>
 <span class="na">PresharedKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&lt;preshared key&gt;</span>
 <span class="na">AllowedIPs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">10.0.0.3/32</span>
 </code></pre></div>
-<ol>
-<li><strong>Apply it without dropping the other peers:</strong></li>
-</ol>
+</li>
+<li>
+<p><strong>Apply it without dropping the other peers:</strong></p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'wg syncconf wg0 &lt;(wg-quick strip wg0)'</span>
 </code></pre></div>
-<ol>
-<li><strong>Configure the device</strong> as described in <a href="../connect-through-the-tunnel/">Connect through the tunnel</a>, with its own address (<code>10.0.0.3/32</code>).</li>
-<li><strong>Check the handshake</strong> on the server:</li>
-</ol>
+</li>
+<li>
+<p><strong>Configure the device</strong> as described in <a href="../connect-through-the-tunnel/">Connect through the tunnel</a>, with its own address (<code>10.0.0.3/32</code>).</p>
+</li>
+<li>
+<p><strong>Check the handshake</strong> on the server:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>wg<span class="w"> </span>show
 </code></pre></div>
-<ol>
-<li><strong>Allow its SSH key.</strong> If your keys are restricted with <code>accounts_key_from</code>, the administrator key only works from the addresses listed there. For a second device, make it a pattern list in your variables, for example <code>accounts_key_from: "10.0.0.2,10.0.0.3"</code>, and run the baseline again. Or use a separate key per device.</li>
-<li><strong>Record it in your variables.</strong> Add the device to <code>wireguard_bootstrap_peers</code> (public key only, plus the <code>psk_file</code> path of the preshared key). The list only matters when the configuration does not exist yet, but it is what a rebuild uses:</li>
-</ol>
+</li>
+<li>
+<p><strong>Record it in your variables.</strong> Add the device to <code>wireguard_bootstrap_peers</code> (public key only, plus the <code>psk_file</code> path of the preshared key). The list only matters when the configuration does not exist yet, but it is what a rebuild uses:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">wireguard_bootstrap_peers</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin laptop</span>
 <span class="w">    </span><span class="nt">public_key</span><span class="p">:</span><span class="w"> </span><span class="s">"&lt;public</span><span class="nv"> </span><span class="s">key</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">laptop&gt;"</span>
@@ -2539,6 +2562,15 @@
 <span class="w">  </span><span class="s">"2"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin laptop</span>
 <span class="w">  </span><span class="s">"3"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">second device</span>
 </code></pre></div>
+</li>
+<li>
+<p><strong>Allow it to log in.</strong> The baseline manages one administrator with one SSH key, so every device uses the same key pair; a second key you add to the key file by hand is removed by the next baseline run, unless <code>accounts_admin_pubkey</code> is empty.</p>
+<ul>
+<li>If the key is restricted with <code>accounts_key_from</code>, add the new address, for example <code>accounts_key_from: "10.0.0.2,10.0.0.3"</code>, and run the baseline again.</li>
+<li>If you set <code>monitoring_agent_allowed_sources</code>, add the address there too and run the monitoring playbook. Otherwise every login from this device is reported as a critical <strong>Unexpected SSH Login</strong>.</li>
+</ul>
+</li>
+</ol>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Editing <code>/etc/wireguard/</code> is audited. Expect a <strong>WireGuard Config Changed</strong> message in the security channel. That is the watcher working. To keep planned maintenance quiet, see <a href="../operate-notifications/#pause-the-watchers-for-maintenance">Operate notifications</a>.</p>
@@ -2547,18 +2579,58 @@
 <ol>
 <li>Delete its <code>[Peer]</code> block from <code>/etc/wireguard/wg0.conf</code>.</li>
 <li>Apply: <code>sudo bash -c 'wg syncconf wg0 &lt;(wg-quick strip wg0)'</code>.</li>
-<li>Remove the tunnel from the device, and remove its entry from <code>wireguard_bootstrap_peers</code> and, if used, <code>accounts_key_from</code>.</li>
+<li>Remove the tunnel from the device, and remove its entry from <code>wireguard_bootstrap_peers</code> and, if used, <code>accounts_key_from</code> and <code>monitoring_agent_allowed_sources</code>. Then run the baseline and the monitoring playbook.</li>
 </ol>
 <h2 id="replace-or-rotate-a-device">Replace or rotate a device<a class="headerlink" href="#replace-or-rotate-a-device" title="Permanent link">&para;</a></h2>
-<p>Remove the old peer and add a new one with new keys (a new preshared key too). A lost or stolen device should be removed at once, before you set up its replacement.</p>
+<p>Remove the old peer and add a new one with new keys (a new preshared key too). A lost or stolen device should be removed at once, before you set up its replacement. If it held the administrator's SSH key, <a href="#replace-the-administrators-ssh-key">replace that key</a> too.</p>
+<h2 id="replace-the-administrators-ssh-key">Replace the administrator's SSH key<a class="headerlink" href="#replace-the-administrators-ssh-key" title="Permanent link">&para;</a></h2>
+<p>The old key stops working as soon as the baseline has written the new one, and the automatic rollback does not cover keys. So keep an SSH session open until the new key works.</p>
+<ol>
+<li>
+<p>Create the new key pair on your device:</p>
+<div class="highlight"><pre><span></span><code>ssh-keygen<span class="w"> </span>-t<span class="w"> </span>ed25519<span class="w"> </span>-f<span class="w"> </span>~/.ssh/id_ed25519_new
+</code></pre></div>
+</li>
+<li>
+<p>On the server, put the content of <code>id_ed25519_new.pub</code> into <code>accounts_admin_pubkey</code> in your variables and run the baseline.</p>
+</li>
+<li>
+<p>In a new terminal on your device, log in with the new key:</p>
+<div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>-o<span class="w"> </span><span class="nv">IdentitiesOnly</span><span class="o">=</span>yes<span class="w"> </span>-i<span class="w"> </span>~/.ssh/id_ed25519_new<span class="w"> </span>admin@10.0.0.1
+</code></pre></div>
+</li>
+<li>
+<p>If that fails, put the old public key back into the variable in the open session and run the baseline again.</p>
+</li>
+<li>When it works, copy the new key pair to your other devices and delete the old one.</li>
+</ol>
 <h2 id="replace-the-servers-own-key">Replace the server's own key<a class="headerlink" href="#replace-the-servers-own-key" title="Permanent link">&para;</a></h2>
-<p>The server key is created once and kept in <code>/etc/wireguard/wg0.conf</code>; its public half is in <code>/etc/wireguard/wg0.pub</code>. To rotate it, move the configuration aside and run the baseline again with <code>wireguard_bootstrap_peers</code> filled in (all your devices, with their <code>psk_file</code> paths): the role creates a fresh key and configuration. Then restart the interface so it uses the new key, and update the server public key on <strong>every</strong> device. Do this from the console or an existing session, because the tunnel is down until the devices are updated.</p>
+<p>The server key is created once and kept in <code>/etc/wireguard/wg0.conf</code>; its public half is in <code>/etc/wireguard/wg0.pub</code>. To rotate it, move the configuration aside and run the baseline again with <code>wireguard_bootstrap_peers</code> filled in (all your devices, with their <code>psk_file</code> paths): the role creates a fresh key and configuration. The tunnel keeps using the old key until you restart it.</p>
+<p>Have the provider console open: the restart ends the tunnel, and every SSH session through it, until your devices have the new key.</p>
+<ol>
+<li>
+<p>Move the old files aside:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>mv<span class="w"> </span>/etc/wireguard/wg0.conf<span class="w"> </span>/etc/wireguard/wg0.conf.old
 sudo<span class="w"> </span>mv<span class="w"> </span>/etc/wireguard/wg0.pub<span class="w"> </span>/etc/wireguard/wg0.pub.old
-<span class="c1"># run the baseline playbook here</span>
-sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>wg-quick@wg0
-sudo<span class="w"> </span>cat<span class="w"> </span>/etc/wireguard/wg0.pub
 </code></pre></div>
+</li>
+<li>
+<p>Run the baseline playbook.</p>
+</li>
+<li>
+<p>Show the new public key and copy it to your device <strong>before</strong> you go on:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>cat<span class="w"> </span>/etc/wireguard/wg0.pub
+</code></pre></div>
+</li>
+<li>
+<p>Restart the tunnel. Your session stops answering now:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>wg-quick@wg0
+</code></pre></div>
+</li>
+<li>
+<p>Put the new key into the tunnel on <strong>every</strong> device and connect again.</p>
+</li>
+</ol>
 <p>Delete the old files once everything works.</p>
 <h2 id="if-a-device-does-not-connect">If a device does not connect<a class="headerlink" href="#if-a-device-does-not-connect" title="Permanent link">&para;</a></h2>
 <p>See the table in <a href="../connect-through-the-tunnel/">Connect through the tunnel</a>. On the server, <code>sudo wg show</code> is the first place to look: a peer without a <code>latest handshake</code> never reached the server (key, endpoint, UDP blocked), while a peer with a handshake but no SSH is a firewall, key or <code>from=</code> problem.</p>

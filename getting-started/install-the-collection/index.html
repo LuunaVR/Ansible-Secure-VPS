@@ -2473,8 +2473,10 @@
 <p>You install the collection from a pinned git commit so a run today and a run in a year use the same code.</p>
 <h2 id="1-create-a-working-directory">1. Create a working directory<a class="headerlink" href="#1-create-a-working-directory" title="Permanent link">&para;</a></h2>
 <p>Run the rest of this guide as root, from a directory only root can read. In local mode this directory holds your pinned <code>requirements.yml</code>, your host variables and your secret files.</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-d<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>/opt/secure-vps
-sudo<span class="w"> </span>-i
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code>install<span class="w"> </span>-d<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 </code></pre></div>
 <h2 id="2-pin-the-version">2. Pin the version<a class="headerlink" href="#2-pin-the-version" title="Permanent link">&para;</a></h2>

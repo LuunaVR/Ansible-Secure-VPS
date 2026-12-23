@@ -2489,9 +2489,9 @@
 <li>Keys are kept in root-owned files (see <a href="../0003-accounts-and-key-files/">0003</a>), so keys that a provider's panel pushes into a home directory do not matter. Such pushes have been seen to write a key and an end marker on one line without a newline, which sshd rejects; do not rely on them.</li>
 <li>The configuration is validated with <code>sshd -t</code> before the service is reloaded.</li>
 </ul>
-<p>Verification: a key login works from a new connection, a password attempt is refused, and the server advertises only <code>publickey</code>. The <code>verify_baseline</code> playbook checks the effective values reported by <code>sshd -T</code>.</p>
+<p>Verification: a key login works from a new connection, a password attempt is refused, and the server advertises only <code>publickey</code>. The <code>verify_baseline</code> playbook checks the effective values reported by <code>sshd -T</code> and asks the running sshd which login methods it offers.</p>
 <h2 id="how-to-reverse">How to reverse<a class="headerlink" href="#how-to-reverse" title="Permanent link">&para;</a></h2>
-<p>Remove <code>/etc/ssh/sshd_config.d/00-hardening.conf</code> and reload the SSH service. Remove <code>/etc/cloud/cloud.cfg.d/zz-hardening.cfg</code> if you also want cloud-init to manage SSH password login again. Keep a console session available while you do it.</p>
+<p>Remove <code>/etc/ssh/sshd_config.d/00-hardening.conf</code> and reload the SSH service. Remove <code>/etc/cloud/cloud.cfg.d/zz-hardening.cfg</code> if you also want cloud-init to manage SSH password login again. Do it from the console: without that file sshd no longer reads the keys in <code>/etc/ssh/authorized_keys/</code>, so logins with those keys stop working (see <a href="../../how-to/recover-from-a-lockout/">Recover from a lockout</a>).</p>
 
 
 

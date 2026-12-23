@@ -2651,7 +2651,7 @@ python3<span class="w"> </span>tools/generate_reference.py<span class="w"> </spa
 <li><strong>Access tool</strong> (<code>tests/collection/test_access_cutover.py</code>): the <code>secure-vps-access</code> template is rendered and run with bash against fake <code>ufw</code>, <code>ss</code>, <code>who</code>, <code>passwd</code>, <code>systemctl</code> and <code>sshd</code> commands (the sudo environment is simulated). Rollback restores the previous drop-in (or removes it when there was none), never touches the firewall, and the timer acts only after the deadline. <code>confirm</code> refuses a session that is not through the tunnel, an address the key restriction would lock out, a missing sudo or terminal, and changes nothing when it refuses; it applies the restriction, removes only the temporary rule (highest number first) and cancels the rollback when it succeeds.</li>
 <li><strong>Verification</strong> (<code>tests/collection/test_verifier.py</code>): the real script's exposure and stale-rule logic is cut out of the script and run against firewall status text: a declared public service is expected, a declared tunnel-only one does not excuse a public rule, stale tunnel rules are found.</li>
 <li><strong>Monitoring</strong> (<code>tests/monitoring</code>): the rendered <code>security.json</code>, an unconfigured Discord channel (quiet, no crash, nothing recorded as announced), the health check (independent of the security watcher and the heartbeat), and the Netdata command (system channel only, Netdata keys only, cleaned texts, every misuse refused).</li>
-<li><strong>Documentation tools</strong> (<code>tests/docs</code>): the rendered-site checker against synthetic pages, including the exact failure that broke the code blocks, and the safe unpacking of the site archive. The page scripts run in node on a small stand-in for the browser (<code>page_harness.js</code>): the setup page walked to the end and saved as Markdown and PDF, with the webhook and ping links never in the files, and the random example addresses on the guide pages. These tests are skipped when node is not installed.</li>
+<li><strong>Documentation tools</strong> (<code>tests/docs</code>): the rendered-site checker against synthetic pages, including the exact failure that broke the code blocks, and the safe unpacking of the site archive. The page scripts run in node on a small stand-in for the browser (<code>page_harness.js</code>): the setup page walked to the end and saved as Markdown and PDF, with the webhook and ping links never in the files, and the random example addresses on the guide pages. These tests are skipped when node is not installed. Another test checks that the release the setup page installs has everything the page uses; it needs the full Git history and the tags.</li>
 </ul>
 <p>These tests use bash from Git on Windows; they skip when no bash exists. They prove the logic, not the behaviour of the real <code>ufw</code>, <code>sshd</code> or <code>systemd</code>.</p>
 <h2 id="clean-install-test">Clean-install test<a class="headerlink" href="#clean-install-test" title="Permanent link">&para;</a></h2>
@@ -2674,7 +2674,7 @@ python3<span class="w"> </span>tools/generate_reference.py<span class="w"> </spa
 <li>Install <code>ansible-core</code>, install the collection from a build of the release candidate, and write the variables.</li>
 <li>Run the <code>tunnel</code> playbook, set up a second machine with the server key from <code>/etc/wireguard/wg0.pub</code>, and check that it reaches the server's tunnel address.</li>
 <li>Preview the baseline with <code>--check</code>, apply it, and straight away, from the second machine, log in as the administrator through the tunnel and run <code>sudo secure-vps-access confirm</code>, choosing the password.</li>
-<li>Apply the baseline again (the first run after the confirmation records the new rollback point; the next one must change nothing), apply the monitoring playbook until nothing changes, then run <code>verify</code>.</li>
+<li>Apply the baseline again (it must change nothing), apply the monitoring playbook until nothing changes, then run <code>verify</code>.</li>
 </ol>
 <p>At least once per change to the access tool, the cutover is also left unconfirmed until its deadline, to watch the automatic rollback restore the previous SSH configuration.</p>
 <h2 id="verification-status">Verification status<a class="headerlink" href="#verification-status" title="Permanent link">&para;</a></h2>
@@ -2690,13 +2690,18 @@ python3<span class="w"> </span>tools/generate_reference.py<span class="w"> </spa
 <tbody>
 <tr>
 <td>The whole first-run flow on a real server</td>
-<td>A fresh Ubuntu 26.04.1 server at a provider (1 vCPU, 1 GB), the distribution's ansible-core 2.20.1, the collection installed from a build, run on the server itself as the guides describe: preview (<code>failed=0</code>), baseline (37 changes in about 2 minutes), a repeat run with no changes, the server key read with <code>secure-vps-access status</code>, confirmation through a real WireGuard tunnel from another machine with the password chosen at the prompt, the monitoring preview, the monitoring playbook with Netdata (23 changes), repeat runs with no changes, and <code>verify</code> with 53 passed and 0 failed. Later runs were made as the administrator with <code>sudo -i</code>, as the guides now say</td>
-<td>Other distributions, other providers' images, remote-controller mode</td>
+<td>A fresh Ubuntu 26.04.1 server at a provider (1 vCPU, 1 GB), the distribution's ansible-core 2.20.1, the collection installed from a build, run on the server itself as the guides describe: preview (<code>failed=0</code>), baseline (37 changes in about 2 minutes), a repeat run with no changes, the server key read with <code>secure-vps-access status</code>, confirmation through a real WireGuard tunnel from another machine with the password chosen at the prompt, the monitoring preview, the monitoring playbook with Netdata (23 changes), repeat runs with no changes, and <code>verify</code> with 53 passed and 0 failed. Later runs were made as the administrator with <code>sudo -i</code>, as the guides now say. The flow has since run on a server at a second provider too</td>
+<td>Other distributions and Ubuntu releases, remote-controller mode</td>
 </tr>
 <tr>
 <td>The 0.1.2 changes (see the changelog)</td>
 <td>The same kind of freshly reinstalled server (Ubuntu 26.04.1, a provider that assigns the address by DHCP and ships ufw switched on), run as the setup page describes: the install commands, the <code>tunnel</code> playbook with a second machine connecting through it using the page's device lines, a preview with no errors, the apply, the confirmation through the tunnel, repeat runs settling at no changes, the monitoring playbook with Netdata and encrypted DNS, <code>verify</code> with 60 passed and 0 failed without any listener setting, the watcher leaving out the DHCP client's port, a rerun with another tunnel network stopping before any change, and <code>verify</code> after a reboot. The run found an unquoted condition in the new firewall step, fixed before the release</td>
 <td>The package lock wait (the server's own updates had already finished), the provider firewall step, and the verification script reading the tunnel network by itself when it is run by hand</td>
+</tr>
+<tr>
+<td>The 0.1.3 changes (see the changelog)</td>
+<td>A freshly reinstalled server (Ubuntu 26.04.1) with a second machine as the WireGuard device, with Netdata, encrypted DNS and the dev account: the stop before any change on the image's plain <code>/etc/resolv.conf</code>, the tunnel, a preview with no errors, the apply, the confirmation through the tunnel, the first monitoring setup without a false alert, <code>verify</code> with 75 passed and 0 failed before and after a reboot, and repeat runs with no changes. With the real audit log, fail2ban and firewall: the alerts for a ban, an SSH setting, an account and a new listener, messages kept while the endpoint could not be reached and sent late, and a <code>ufw limit</code> rule failing the verification. The interrupted runs, the rollbacks and the run without a tunnel were tested in containers on Ubuntu 26.04 and 24.04</td>
+<td>The provider firewall step, a server without a tunnel at a provider</td>
 </tr>
 <tr>
 <td>Automatic rollback</td>
@@ -2735,20 +2740,20 @@ python3<span class="w"> </span>tools/generate_reference.py<span class="w"> </spa
 </tr>
 <tr>
 <td>Release workflow</td>
-<td>Linted only</td>
-<td>The workflow itself: it first runs when the first version tag is pushed</td>
+<td>It built the archive, the checksums and the draft of every release up to 0.1.2, in one job; the two-job version runs for the first time with the next release</td>
+<td></td>
 </tr>
 <tr>
 <td>Long-term behaviour</td>
 <td>Repeat runs and a reboot of an earlier test server</td>
-<td>Encrypted DNS on a real server, IPv6 on a real server, weeks of runtime, a reboot against a real notification endpoint</td>
+<td>IPv6 on a real server, weeks of runtime, a reboot against a real notification endpoint</td>
 </tr>
 </tbody>
 </table>
 <h2 id="resource-measurements">Resource measurements<a class="headerlink" href="#resource-measurements" title="Permanent link">&para;</a></h2>
 <p>Memory, CPU, I/O and per-component cost were measured on the same server, with the method and limits written up in <a href="../../concepts/hardware-requirements/">Hardware requirements</a>. They are one machine and short windows; no workload overhead is claimed. The health check and the other additions were not part of that measurement.</p>
 <h2 id="outstanding">Outstanding<a class="headerlink" href="#outstanding" title="Permanent link">&para;</a></h2>
-<p>Encrypted DNS and IPv6 on a real server, other distributions, remote-controller mode, a long-running soak test, and a reboot against a real notification endpoint. Run them on a disposable server, never on one you care about.</p>
+<p>IPv6 on a real server, other distributions and Ubuntu releases, remote-controller mode, a long-running soak test, and a reboot against a real notification endpoint. Run them on a disposable server, never on one you care about.</p>
 <h2 id="when-a-test-fails">When a test fails<a class="headerlink" href="#when-a-test-fails" title="Permanent link">&para;</a></h2>
 <p>Fix the cause. Do not weaken the test, the scanner or a check to get a green result.</p>
 

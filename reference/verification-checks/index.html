@@ -2712,7 +2712,7 @@
 
 
 <h1 id="verification-checks">Verification checks<a class="headerlink" href="#verification-checks" title="Permanent link">&para;</a></h1>
-<p>The <code>luunavr.secure_vps.verify</code> playbook runs <code>verify-baseline.sh</code> on the host as root. It is read-only. Each check prints <code>PASS</code> or <code>FAIL</code> with a short reason, a check that does not apply to your configuration prints <code>SKIP</code>, and the script ends with <code>RESULT: N passed, M failed</code> and exits <code>0</code> only when every check passed. About 60 checks run in a full configuration (the exact number depends on which optional features you expect).</p>
+<p>The <code>luunavr.secure_vps.verify</code> playbook runs <code>verify-baseline.sh</code> on the host as root. It is read-only. Each check prints <code>PASS</code> or <code>FAIL</code> with a short reason, a check that does not apply to your configuration prints <code>SKIP</code>, and the script ends with <code>RESULT: N passed, M failed, K skipped</code> and exits <code>0</code> only when no check failed. About 75 checks run in a full configuration (the exact number depends on which optional features you expect).</p>
 <p>How to run it, and what to do with failures, is in <a href="../../getting-started/verify-and-reboot/">Verify and reboot</a>.</p>
 <h2 id="which-checks-run">Which checks run<a class="headerlink" href="#which-checks-run" title="Permanent link">&para;</a></h2>
 <p>Always: SSH, accounts and privileges, firewall, listeners, kernel settings, services and audit, hygiene.</p>
@@ -2737,8 +2737,13 @@
 <td><code>SKIP  WireGuard is not managed on this host</code>; SSH is then checked for the rate-limit rule instead</td>
 </tr>
 <tr>
-<td>fail2ban, chrony, unattended-upgrades</td>
+<td>fail2ban, chrony, unattended-upgrades, automatic updates</td>
 <td><code>base_packages_install: true</code> (the default)</td>
+<td><code>SKIP</code></td>
+</tr>
+<tr>
+<td>What the running sshd offers</td>
+<td>An <code>ssh</code> client is installed on the server</td>
 <td><code>SKIP</code></td>
 </tr>
 <tr>
@@ -2747,9 +2752,9 @@
 <td><code>SKIP  encrypted DNS not expected on this host</code></td>
 </tr>
 <tr>
-<td>Monitoring units</td>
+<td>Monitoring units, fail2ban's log target</td>
 <td><code>verify_baseline_expect_monitoring: true</code></td>
-<td>not run</td>
+<td><code>SKIP  monitoring not expected on this host</code></td>
 </tr>
 <tr>
 <td>Discord webhook file permissions</td>
@@ -2764,13 +2769,13 @@
 <tr>
 <td>Netdata</td>
 <td><code>secure_vps_netdata_enabled: true</code></td>
-<td>not run</td>
+<td><code>SKIP  Netdata not expected on this host</code></td>
 </tr>
 </tbody>
 </table>
-<p>The values the checks compare against come from your variables: account names, groups, tunnel interface and prefix, WireGuard port, <code>secure_vps_services</code> (a declared public service is expected, a tunnel-only one must stay on the tunnel), <code>secure_vps_extra_public_listeners</code> and <code>monitoring_agent_components</code>.</p>
+<p>The values the checks compare against come from your variables: account names, groups, tunnel interface and prefix, WireGuard port, <code>secure_vps_services</code> (a declared public service is expected, a tunnel-only one must stay on the tunnel), <code>secure_vps_extra_public_listeners</code> and <code>monitoring_agent_components</code>. The playbook writes them to <code>/var/lib/secure-vps/verify.env</code> (readable by root only), and the script reads them from there, so a run by hand checks the same things. An environment variable with the same name wins over the file.</p>
 <h2 id="ssh-effective-configuration">SSH (effective configuration)<a class="headerlink" href="#ssh-effective-configuration" title="Permanent link">&para;</a></h2>
-<p>Read from <code>sshd -T</code>, so they reflect what sshd really enforces, not just what a file says.</p>
+<p>Read from <code>sshd -T</code>, which combines all of sshd's configuration files. Two checks cover what that command cannot show: the daemon that is running now, and <code>Match</code> blocks.</p>
 <table>
 <thead>
 <tr>
@@ -2779,6 +2784,10 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>running sshd offers only publickey</td>
+<td>The running daemon, asked over a connection from the server to itself, offers <code>publickey</code> and nothing else. Fails when sshd still runs with older settings than its files hold. The question uses an empty account name, so it cannot log in and does not raise a failed-login notification</td>
+</tr>
 <tr>
 <td>root login off</td>
 <td><code>permitrootlogin</code> is <code>no</code></td>
@@ -2801,7 +2810,7 @@
 </tr>
 <tr>
 <td>group allow-list</td>
-<td><code>allowgroups</code> is the SSH login group</td>
+<td><code>allowgroups</code> is the SSH login group and no other group</td>
 </tr>
 <tr>
 <td>TCP forwarding local only</td>
@@ -2818,6 +2827,10 @@
 <tr>
 <td>max auth tries</td>
 <td><code>maxauthtries</code> is <code>3</code></td>
+</tr>
+<tr>
+<td>no Match block loosens SSH</td>
+<td>No <code>Match</code> block in <code>/etc/ssh/sshd_config</code> or its included files sets anything except restrictions: <code>ForceCommand</code>, <code>ChrootDirectory</code>, <code>DenyUsers</code>, <code>DenyGroups</code>, or a login method, forwarding or similar permission set to <code>no</code>. The failure names the setting</td>
 </tr>
 </tbody>
 </table>
@@ -2851,6 +2864,10 @@
 <td>The administrator's password hash is set (sudo asks for it); fails until the cutover is confirmed (<code>sudo secure-vps-access confirm</code> asks for the password)</td>
 </tr>
 <tr>
+<td>sudo asks the admin for a password</td>
+<td>No sudo rule lets the administrator run everything without a password (<code>NOPASSWD: ALL</code> or <code>!authenticate</code>). The narrow rule for <code>secure-vps-access</code> is expected until the cutover is confirmed, and fails after it</td>
+</tr>
+<tr>
 <td>agent account exists</td>
 <td>Only with the agent account enabled: the account exists</td>
 </tr>
@@ -2864,7 +2881,7 @@
 </tr>
 <tr>
 <td>su restricted by group</td>
-<td><code>/etc/pam.d/su</code> contains <code>pam_wheel.so use_uid group=&lt;su group&gt;</code></td>
+<td><code>/etc/pam.d/su</code> has an active (not commented out) <code>auth required pam_wheel.so use_uid group=&lt;su group&gt;</code> line</td>
 </tr>
 <tr>
 <td>admin key file present</td>
@@ -2892,7 +2909,11 @@
 </tr>
 <tr>
 <td>admin key restricted to its source</td>
-<td>Only after confirmation and with <code>accounts_key_from</code> set: the administrator's key line starts with <code>from=</code></td>
+<td>Only after confirmation and with <code>accounts_key_from</code> set: every key line of the administrator starts with <code>from=</code></td>
+</tr>
+<tr>
+<td>no SSH rollback pending</td>
+<td>No automatic rollback of the SSH hardening is waiting for its deadline. While one is, the hardening reverts by itself unless you run <code>sudo secure-vps-access confirm</code>; <code>sudo secure-vps-access status</code> shows when</td>
 </tr>
 </tbody>
 </table>
@@ -2919,19 +2940,19 @@
 </tr>
 <tr>
 <td>no unexpected public allow rules</td>
-<td>No allow-in rule other than the WireGuard port and your declared public services is bound to anything but the tunnel interface (a rule without an interface, or one bound to a public interface such as <code>eth0</code>, fails). Rules you added yourself are included: that is the point</td>
+<td>No allow or limit rule for incoming traffic other than the WireGuard port and your declared public services is bound to anything but the tunnel interface (a rule without an interface, or one bound to a public interface such as <code>eth0</code>, fails). A limit rule only slows repeated connections down, so it counts as public; a rule for one address or network does not. Without the tunnel, the baseline's own limit rule for SSH is expected. Rules you added yourself are included: that is the point</td>
 </tr>
 <tr>
 <td>WireGuard port allowed</td>
-<td>With the tunnel: the WireGuard UDP port is allowed</td>
+<td>With the tunnel: an allow rule for exactly the WireGuard UDP port exists</td>
 </tr>
 <tr>
 <td>SSH allowed on tunnel interface only</td>
-<td>With the tunnel: a <code>22/tcp on &lt;tunnel interface&gt;</code> rule exists</td>
+<td>With the tunnel: an allow rule for <code>22/tcp on &lt;tunnel interface&gt;</code> exists</td>
 </tr>
 <tr>
 <td>no stale tunnel rules</td>
-<td>With the tunnel: every allow rule on the tunnel interface is for SSH, the Netdata port (when enabled) or a declared tunnel-only service</td>
+<td>With the tunnel: every allow or limit rule on the tunnel interface is for SSH, the Netdata port (when enabled) or a declared tunnel-only service</td>
 </tr>
 <tr>
 <td>SSH is rate limited (no tunnel)</td>
@@ -2950,7 +2971,7 @@
 <tbody>
 <tr>
 <td>only expected public listeners</td>
-<td>No socket that is neither loopback, link-local nor on the tunnel network listens except <code>tcp:22</code>, the WireGuard UDP port (with the tunnel), your declared public services, <code>secure_vps_extra_public_listeners</code>, <code>udp:68</code> when the system's own DHCP client holds it, and the UDP sockets of a program in <code>secure_vps_expected_udp_programs</code> while it runs as that entry's account. <code>tcp:22</code> and the WireGuard port must be listening; a declared public service that is stopped is not a failure</td>
+<td>No socket that is neither loopback, link-local nor on the tunnel network listens except <code>tcp:22</code>, the WireGuard UDP port (with the tunnel), your declared public services, <code>secure_vps_extra_public_listeners</code>, <code>udp:68</code> when the system's own DHCP client holds it, and the UDP sockets of a program in <code>secure_vps_expected_udp_programs</code> while it runs as that entry's account. An IPv4 address on an IPv6 socket (written with <code>::ffff:</code> in front) counts as that IPv4 address, and a socket whose list of processes cannot be read completely is reported. <code>tcp:22</code> and the WireGuard port must be listening; a declared public service that is stopped is not a failure</td>
 </tr>
 </tbody>
 </table>
@@ -3029,6 +3050,10 @@
 <td>name resolution works</td>
 <td><code>resolvectl query -t A example.com</code> succeeds</td>
 </tr>
+<tr>
+<td>programs use the encrypted resolver</td>
+<td><code>/etc/resolv.conf</code> names only the local resolver (<code>127.0.0.53</code> or <code>127.0.0.54</code>). Another address there sends the lookups of ordinary programs past the encrypted resolver</td>
+</tr>
 </tbody>
 </table>
 <h2 id="services-and-audit">Services and audit<a class="headerlink" href="#services-and-audit" title="Permanent link">&para;</a></h2>
@@ -3051,6 +3076,14 @@
 <tr>
 <td><code>fail2ban</code> active, <code>chrony</code> active, <code>unattended-upgrades</code> active</td>
 <td>The unit is active (skipped when <code>base_packages_install</code> is off)</td>
+</tr>
+<tr>
+<td>automatic updates switched on</td>
+<td><code>apt-config dump</code> shows <code>APT::Periodic::Update-Package-Lists</code> and <code>APT::Periodic::Unattended-Upgrade</code> switched on, and APT's main switch <code>APT::Periodic::Enable</code> not off (skipped when <code>base_packages_install</code> is off). The baseline sets all three in <code>/etc/apt/apt.conf.d/52secure-vps-auto-upgrades</code>; the <code>unattended-upgrades</code> service alone does not install updates</td>
+</tr>
+<tr>
+<td><code>apt-daily.timer</code> active, <code>apt-daily-upgrade.timer</code> active</td>
+<td>The timers that fetch the package lists and install the updates run (skipped when <code>base_packages_install</code> is off)</td>
 </tr>
 <tr>
 <td>sysstat-collect.timer active</td>
@@ -3080,6 +3113,10 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>fail2ban writes to the journal</td>
+<td><code>fail2ban-client get logtarget</code> names the journal or standard output, which systemd sends to the journal. The monitoring playbook sets it in <code>/etc/fail2ban/fail2ban.d/secure-vps-journal.local</code>. With a log file of its own, bans are missing from the notifications and the daily report (skipped when <code>base_packages_install</code> is off)</td>
+</tr>
 <tr>
 <td><code>vpsmon-security.service</code> active, <code>vpsmon-freeze.service</code> active</td>
 <td>The watcher is running (freeze only if that component is selected)</td>
@@ -3147,11 +3184,14 @@
 PASS  ufw active
 FAIL  no unexpected public allow rules  (&lt;what was found&gt;)
 SKIP  agent account not enabled
-RESULT: 57 passed, 1 failed
+RESULT: 57 passed, 1 failed, 4 skipped
 </code></pre></div>
-<p>The <code>RESULT</code> line is the last line; the exit code is <code>0</code> for no failures and <code>1</code> otherwise. The playbook shows only the <code>FAIL</code> and <code>RESULT</code> lines; run the script by hand to see everything.</p>
+<p>The <code>RESULT</code> line is the last line; the exit code is <code>0</code> for no failures and <code>1</code> otherwise. The playbook shows only the <code>FAIL</code>, <code>SKIP</code> and <code>RESULT</code> lines; run the script by hand to see everything.</p>
 <h2 id="output-when-run-by-the-playbook">Output when run by the playbook<a class="headerlink" href="#output-when-run-by-the-playbook" title="Permanent link">&para;</a></h2>
-<p>When the <code>verify_baseline</code> role runs the script, failure details are withheld (the line reads "details withheld") so that task output and logs never carry account names, ports or listeners. Run <code>/usr/local/lib/secure-vps/verify-baseline.sh</code> by hand on the server, as root, for the full output. The behaviour follows <code>secure_vps_no_log</code>.</p>
+<p>When the <code>verify_baseline</code> role runs the script, failure details are withheld (the line reads "details withheld") so that task output and logs never carry account names, ports or listeners. A detail that only says what to do, such as confirming the cutover, is still shown. The behaviour follows <code>secure_vps_no_log</code>.</p>
+<p>For the full output, run the script by hand on the server. It uses the settings of the last playbook run:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>bash<span class="w"> </span>/usr/local/lib/secure-vps/verify-baseline.sh
+</code></pre></div>
 
 
 

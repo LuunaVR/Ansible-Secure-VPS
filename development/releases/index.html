@@ -2485,9 +2485,9 @@
 <h2 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h2>
 <p><code>CHANGELOG.md</code> lists changes under these headings, in this order, omitting empty ones: Added, Updated, Fixed, Removed.</p>
 <h2 id="what-a-release-contains">What a release contains<a class="headerlink" href="#what-a-release-contains" title="Permanent link">&para;</a></h2>
-<p>Each release on GitHub carries the collection archive and a <code>SHA256SUMS</code> file for it.</p>
+<p>Each release on GitHub carries the collection archive and a <code>SHA256SUMS</code> file for it. A job without write access builds, scans and tests the archive, with packages pinned by hash; a second job, which installs nothing, checks it and creates the draft.</p>
 <h2 id="after-a-release">After a release<a class="headerlink" href="#after-a-release" title="Permanent link">&para;</a></h2>
-<p>Set <code>tag</code> and <code>commit</code> in <code>docs/assets/javascripts/setup-release.js</code> to the new release, so the setup page installs it.</p>
+<p>Set <code>tag</code> and <code>commit</code> in <code>docs/assets/javascripts/setup-release.js</code> to the new release, so the setup page installs it. The tests fail when the setup page uses something that this release does not have, for example a new setting, so a change to the page that needs new code waits for the release that contains it.</p>
 <p>Consumers update their pin to the new commit id and follow <a href="../../how-to/keep-the-baseline-up-to-date/">Keep the baseline up to date</a>.</p>
 
 

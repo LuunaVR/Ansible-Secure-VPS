@@ -2610,7 +2610,7 @@
 <h2 id="how-the-first-run-keeps-you-connected">How the first run keeps you connected<a class="headerlink" href="#how-the-first-run-keeps-you-connected" title="Permanent link">&para;</a></h2>
 <p>The baseline does not close the way you are using now until you have proven the new one:</p>
 <ol>
-<li><strong>Public SSH stays reachable</strong> while the cutover is unconfirmed, if it was reachable before (a fresh image with no firewall, or a firewall rule for SSH). The firewall keeps one temporary rule for it, marked <code>secure-vps: transitional ssh</code>.</li>
+<li><strong>Public SSH stays reachable</strong> while the cutover is unconfirmed, if it was reachable before (a fresh image with no firewall, a firewall that lets everything in by default, or a firewall rule for SSH). The firewall keeps one temporary rule for it, marked <code>secure-vps: transitional ssh</code>.</li>
 <li><strong>The key source restriction is not applied yet.</strong> <code>accounts_key_from</code> only takes effect after you confirm, so a restriction can never lock out a path that was not proven.</li>
 <li><strong>Your administrator key is checked first.</strong> The run stops before changing anything if the administrator's public key is missing or invalid, because the SSH hardening makes sshd read keys only from the root-owned key files.</li>
 <li><strong>A changed SSH hardening reverts by itself.</strong> If the run changed the SSH configuration and you do not confirm within the confirmation window (10 minutes by default), the previous SSH configuration is restored automatically. Only the SSH configuration is restored: the firewall is never touched, so a rollback cannot reopen public SSH.</li>
@@ -2626,7 +2626,7 @@
 </div>
 <div class="admonition note">
 <p class="admonition-title">Status of this mechanism</p>
-<p>The staged cutover and its rollback are covered by tests that run the tool against simulated system commands. They have not yet been run on a real server, so treat the first run as supervised: console open, snapshot taken.</p>
+<p>The staged cutover has been run on real Ubuntu 26.04 servers at two providers, and the automatic rollback on a real server too. Your image can still differ, so treat the first run as supervised: console open, snapshot taken.</p>
 </div>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2637,6 +2637,7 @@
 <li>[ ] If your provider has a network firewall, UDP 51820 (the WireGuard port) is allowed there.</li>
 </ul>
 <h2 id="1-bring-up-the-tunnel">1. Bring up the tunnel<a class="headerlink" href="#1-bring-up-the-tunnel" title="Permanent link">&para;</a></h2>
+<p>Without the tunnel (<code>secure_vps_wireguard_manage: false</code>), skip this step and connect to the server's public address in step 5.</p>
 <p>The tunnel comes first, on its own, so you prove that your device connects before the baseline changes how you log in. It checks your inputs like the baseline does, then changes nothing but the tunnel: SSH, the accounts and the other firewall rules stay as they are. Run as root from your working directory, with the collection path exported (see <a href="../install-the-collection/">Install the collection</a>):</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
@@ -2665,18 +2666,20 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 </div>
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
-<p>The first thing the run does is check your inputs and the host (the <code>preflight</code> role), and it stops with a plain message, without changing anything, if something is wrong: an unsupported system, an sshd that does not listen on port 22, an invalid account name, a tunnel network that is not a private <code>/24</code>, a malformed peer, a missing administrator key. Fix the variable and run again; every task is safe to repeat.</p>
+<p>The first thing the run does is check your inputs and the host (the <code>preflight</code> role), and it stops with a plain message, without changing anything, if something is wrong: an unsupported system, an sshd that does not listen on port 22 or also uses another port, an invalid account name, a tunnel network that is not a private <code>/24</code>, a malformed peer, no peer for a new tunnel, a WireGuard port that is not the one an existing tunnel uses, an <code>accounts_key_from</code> that sshd would refuse or that allows none of your peers, a wrong or doubled entry in <code>secure_vps_services</code>, a missing administrator key. Fix the variable and run again; every task is safe to repeat.</p>
 <p>When it ends, look at the <code>PLAY RECAP</code>: <code>failed=0</code> and <code>unreachable=0</code> is what you want. The last message tells you the cutover is still pending, which is expected at this point.</p>
 <p>If you run as a normal user rather than root, add <code>--ask-become-pass</code>; the playbooks use sudo.</p>
 <h2 id="4-the-administrator-password">4. The administrator password<a class="headerlink" href="#4-the-administrator-password" title="Permanent link">&para;</a></h2>
 <p>There is nothing to do now. The administrator account is created without a password, and <code>sudo</code> asks for one, so <code>sudo secure-vps-access confirm</code> asks you to choose it in the next step, in your own terminal session on the server. Until the cutover is confirmed, a narrow sudo rule lets the administrator run only <code>secure-vps-access confirm</code> and <code>secure-vps-access status</code> without a password; <code>confirm</code> removes that rule. Nothing has to be prepared for it.</p>
 <p>The password is used for <code>sudo</code> and for the console, not for SSH (password login over SSH is off). Choose a long passphrase.</p>
 <h2 id="5-confirm">5. Confirm<a class="headerlink" href="#5-confirm" title="Permanent link">&para;</a></h2>
-<p>Your tunnel works since step 1. From your own device, in a <strong>new</strong> terminal, while your root session is still open, connect through the tunnel and confirm:</p>
+<p>Your tunnel works since step 1. From your own device, in a <strong>new</strong> terminal, while your root session is still open, connect through the tunnel:</p>
 <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>admin@10.0.0.1
-sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
 </code></pre></div>
-<p><code>confirm</code> checks that you are the administrator, running through sudo in a real terminal session that came in through the tunnel network (and from an address your key restriction allows). If it refuses, it says why and changes nothing; fix that and run it again. When it succeeds it:</p>
+<p>In that new session, confirm:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
+</code></pre></div>
+<p><code>confirm</code> checks that you are the administrator, running through sudo in a real terminal session that came in through the tunnel network (and from an address your key restriction allows). If it refuses, it says why and changes nothing; fix that and run it again. It also refuses when the window has ended and the SSH hardening was rolled back: run the baseline again (step 3), then confirm. When it succeeds it:</p>
 <ul>
 <li>asks you to choose the administrator's password (twice), if the account has none yet;</li>
 <li>removes the temporary public SSH rule, so public SSH is closed;</li>
@@ -2691,8 +2694,8 @@ sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
 <h2 id="6-run-it-again-to-prove-idempotence">6. Run it again to prove idempotence<a class="headerlink" href="#6-run-it-again-to-prove-idempotence" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.baseline<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
-<p>The first run after the confirmation records the confirmed SSH configuration as the rollback point for later changes, so it reports one or two changes. Run it once more: that run must report <code>changed=0</code>, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.</p>
-<p>The firewall keeps every rule it added marked with a <code>secure-vps:</code> comment, and removes only such rules, and only when they are no longer wanted. Rules you added yourself, for example a <code>ufw allow 22/tcp</code> you made earlier, are never removed. If one of them still allows SSH from anywhere, the run reports how many such rules exist and the verification flags them; delete them yourself with <code>ufw status numbered</code> and <code>ufw delete</code>, highest number first.</p>
+<p>This run must report <code>changed=0</code>, and it no longer prints the pending message. Anything that changes again is a sign of drift or of a setting that is being overwritten by something else; investigate before you go on.</p>
+<p>The firewall keeps every rule it added marked with a <code>secure-vps:</code> comment, and removes only such rules, and only when they are no longer wanted. Rules you added yourself, for example a <code>ufw allow 22/tcp</code> you made earlier, are never removed. If one of them still allows SSH from anywhere (<code>ufw limit</code> counts too), the run reports how many such rules exist and the verification flags them; delete them yourself with <code>ufw status numbered</code> and <code>ufw delete</code>, highest number first.</p>
 <p>Finally, confirm that port 22 from the public side is closed (from a machine outside the tunnel, a connection attempt should time out) and that your tunnel connection still works.</p>
 <h2 id="7-add-your-providers-firewall">7. Add your provider's firewall<a class="headerlink" href="#7-add-your-providers-firewall" title="Permanent link">&para;</a></h2>
 <p>If your provider offers a network firewall, add it now, as the outer layer (see <a href="../../concepts/security-layers/">Security layers</a>). It comes after the confirmation, because until then you still needed public SSH. In the provider's panel, make a firewall with one inbound rule, UDP 51820 (the WireGuard port) from anywhere, or TCP 22 if you run without the tunnel, plus any public port of your own services. Leave outbound open and attach it to this server only.</p>
@@ -2712,7 +2715,7 @@ sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
 </tr>
 <tr>
 <td>Packages</td>
-<td>Installed <code>fail2ban</code>, <code>chrony</code> and <code>unattended-upgrades</code> and made sure they run.</td>
+<td>Installed <code>fail2ban</code>, <code>chrony</code> and <code>unattended-upgrades</code>, made sure they run, switched automatic security updates on, and made fail2ban's SSH jail read the systemd journal.</td>
 </tr>
 <tr>
 <td>Access cutover</td>
@@ -2736,7 +2739,7 @@ sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>confirm
 </tr>
 <tr>
 <td>DNS</td>
-<td>Only if enabled: strict DNS-over-TLS through systemd-resolved, checked with a real lookup and rolled back if names stop resolving.</td>
+<td>Only if enabled: strict DNS-over-TLS through systemd-resolved, checked with a real lookup and rolled back if names stop resolving or programs would skip it.</td>
 </tr>
 <tr>
 <td>Auditing</td>

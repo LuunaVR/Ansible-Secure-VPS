@@ -2635,14 +2635,19 @@
 <li><strong>SSH configuration problem.</strong> See the next section.</li>
 </ul>
 <h2 id="2-undo-the-ssh-hardening-safely">2. Undo the SSH hardening safely<a class="headerlink" href="#2-undo-the-ssh-hardening-safely" title="Permanent link">&para;</a></h2>
-<p>The quickest way back, from the console, is the tool the cutover installed. It restores the SSH configuration that was in place before the baseline changed it, checks it with <code>sshd -t</code>, reloads sshd and never touches the firewall:</p>
+<p>The quickest way back, from the console, is the tool the cutover installed. It puts back the SSH configuration from before the last change of the hardening, checks it with <code>sshd -t</code>, reloads sshd and never touches the firewall:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>secure-vps-access<span class="w"> </span>rollback
 </code></pre></div>
-<p>It works while the rollback point is recorded (the first run, or the next time the hardening changes). If it says there is no rollback point, or you want to do it by hand, use the steps below.</p>
+<p>The earlier configuration is recorded only when a run really changes the hardening. If there is nothing to go back to, the command says so and changes nothing. Then, or if you want to do it by hand, use the steps below.</p>
+<div class="admonition danger">
+<p class="admonition-title">Stay on the console: without the hardening file, sshd ignores the managed keys</p>
+<p>The file also tells sshd to read the keys in <code>/etc/ssh/authorized_keys/</code>. Once it is gone, sshd looks in each account's <code>~/.ssh/authorized_keys</code> again, so the administrator's key stops working. This is also true after a rollback to the state before the first run.</p>
+</div>
 <p>The SSH hardening lives in one file, <code>/etc/ssh/sshd_config.d/00-hardening.conf</code>. Prefer fixing the one line that is wrong. If you need to take the whole file out of the picture, move it aside rather than deleting it, so you can put it back.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/etc/ssh/sshd_config.d
 mv<span class="w"> </span><span class="m">00</span>-hardening.conf<span class="w"> </span><span class="m">00</span>-hardening.conf.off
-sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>ssh
+mkdir<span class="w"> </span>-p<span class="w"> </span>/run/sshd<span class="w">  </span><span class="c1"># on some systems it is missing after a reboot, until somebody connects</span>
+sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>systemctl<span class="w"> </span>reload-or-restart<span class="w"> </span>ssh
 </code></pre></div>
 <p>sshd reads only files ending in <code>.conf</code>, so the renamed file is ignored. Always run <code>sshd -t</code> first: a reload with a broken configuration would leave sshd as it was, but a restart could leave it down.</p>
 <div class="admonition warning">
@@ -2652,7 +2657,8 @@ sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;
 <p>Restore:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/etc/ssh/sshd_config.d
 mv<span class="w"> </span><span class="m">00</span>-hardening.conf.off<span class="w"> </span><span class="m">00</span>-hardening.conf
-sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>ssh
+mkdir<span class="w"> </span>-p<span class="w"> </span>/run/sshd<span class="w">  </span><span class="c1"># on some systems it is missing after a reboot, until somebody connects</span>
+sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>systemctl<span class="w"> </span>reload-or-restart<span class="w"> </span>ssh
 </code></pre></div>
 <p>Then make the repair permanent where it belongs, in your variables, and run the baseline again. The baseline rewrites the drop-in from its template, so a hand edit that is not in the variables is overwritten.</p>
 <h2 id="3-provider-rescue-mode">3. Provider rescue mode<a class="headerlink" href="#3-provider-rescue-mode" title="Permanent link">&para;</a></h2>
@@ -2660,13 +2666,15 @@ sshd<span class="w"> </span>-t<span class="w"> </span><span class="o">&amp;&amp;
 <ol>
 <li>Check whether the provider's network firewall also applies in rescue mode. If it does, allow what you need first.</li>
 <li>Boot the server into rescue mode and log in as the provider describes.</li>
-<li>Find and mount the server's disk. The device name depends on your provider:</li>
-</ol>
+<li>
+<p>Find and mount the server's disk. The device name depends on your provider:</p>
 <div class="highlight"><pre><span></span><code>lsblk
 mount<span class="w"> </span>&lt;root-partition&gt;<span class="w"> </span>/mnt
 </code></pre></div>
-<ol>
-<li>Edit files under <code>/mnt</code>, for example <code>/mnt/etc/ssh/sshd_config.d/00-hardening.conf</code> or <code>/mnt/etc/ssh/authorized_keys/admin</code>. Keep ownership and modes as they were (root-owned).</li>
+</li>
+<li>
+<p>Edit files under <code>/mnt</code>, for example <code>/mnt/etc/ssh/sshd_config.d/00-hardening.conf</code> or <code>/mnt/etc/ssh/authorized_keys/admin</code>. Keep ownership and modes as they were (root-owned).</p>
+</li>
 <li>Unmount, turn rescue mode off in the panel and boot normally.</li>
 </ol>
 <h2 id="4-last-resort">4. Last resort<a class="headerlink" href="#4-last-resort" title="Permanent link">&para;</a></h2>

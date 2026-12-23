@@ -2576,12 +2576,12 @@
 <tbody>
 <tr>
 <td><code>public</code></td>
-<td><code>ufw allow &lt;port&gt;/&lt;protocol&gt;</code> with the id as comment, open to everyone</td>
+<td><code>ufw allow &lt;port&gt;/&lt;protocol&gt;</code> with the comment <code>secure-vps: &lt;id&gt;</code>, open to everyone</td>
 <td>Expected on a non-tunnel, non-loopback address</td>
 </tr>
 <tr>
 <td><code>tunnel-only</code></td>
-<td><code>ufw allow in on &lt;tunnel interface&gt; to any port &lt;port&gt; proto &lt;protocol&gt;</code>, comment <code>&lt;id&gt; via tunnel</code></td>
+<td><code>ufw allow in on &lt;tunnel interface&gt; to any port &lt;port&gt; proto &lt;protocol&gt;</code>, comment <code>secure-vps: &lt;id&gt; via tunnel</code></td>
 <td>Expected on the tunnel network</td>
 </tr>
 <tr>
@@ -2593,10 +2593,10 @@
 </table>
 <p>The service itself must bind to the right address. A tunnel-only service should listen on the tunnel address or loopback, not on every address.</p>
 <h2 id="how-the-firewall-rules-are-derived">How the firewall rules are derived<a class="headerlink" href="#how-the-firewall-rules-are-derived" title="Permanent link">&para;</a></h2>
-<p>The <code>ufw_baseline</code> role validates every entry first (identifier pattern, protocol, port range, exposure) and fails before changing anything if one is invalid. It then builds one list of rules: the baseline rules, followed by one rule per <code>public</code> or <code>tunnel-only</code> service. Each rule is added only when its exact command is not already present in <code>ufw show added</code>, so repeated runs change nothing.</p>
+<p>Every entry is checked before the run changes anything (identifier pattern, protocol, port range, exposure, and no two entries with the same port, protocol and exposure). The <code>ufw_baseline</code> role then builds one list of rules: the baseline rules, followed by one rule per <code>public</code> or <code>tunnel-only</code> service. Each rule is added only when its exact command is not already present in <code>ufw show added</code>, so repeated runs change nothing.</p>
 <div class="admonition note">
 <p class="admonition-title">Which rules does the role own?</p>
-<p>Every rule the role adds carries a comment that starts with <code>secure-vps:</code>. The role removes only such rules, and only when they are no longer wanted: a changed WireGuard port, a service you removed from the list, or the temporary SSH rule of the access cutover. It never removes a rule without that comment, for example one you added yourself, and it tells you how many such rules allow access from anywhere. Rules from a pre-release build of the collection have no such comment and are not managed; delete them by hand once with <code>ufw delete</code>.</p>
+<p>Every rule the role adds carries a comment that starts with <code>secure-vps:</code>. The role removes only such rules, and only when they are no longer wanted: a changed WireGuard port, a service you removed from the list, or the temporary SSH rule of the access cutover. Renaming a service <code>id</code> is safe: the rule stays and only its comment changes. It never removes a rule without that comment, for example one you added yourself, and it tells you how many such rules allow access from anywhere, with <code>allow</code> or with <code>limit</code>. Rules from a pre-release build of the collection have no such comment. One that is identical to a rule the baseline wants takes the comment on the next run; any other is not managed, so delete it by hand once with <code>ufw delete</code>.</p>
 </div>
 <p>The provider firewall is separate and is not managed by the collection. Keep it in step by hand: open a port in UFW first and then in the provider's panel, and close it in the panel first and then in UFW.</p>
 <h2 id="how-expected-listeners-are-derived">How expected listeners are derived<a class="headerlink" href="#how-expected-listeners-are-derived" title="Permanent link">&para;</a></h2>

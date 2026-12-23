@@ -2551,7 +2551,7 @@
 <tr>
 <td>OpenSSH server</td>
 <td>Already on the image</td>
-<td>The baseline hardens it. It may run socket-activated (<code>ssh.socket</code>) or as a plain <code>ssh.service</code>, depending on the image; the verification and the security watcher accept either. It must listen on port 22; the run checks this first and stops if it does not.</td>
+<td>The baseline hardens it. It may run socket-activated (<code>ssh.socket</code>) or as a plain <code>ssh.service</code>, depending on the image; the verification and the security watcher accept either. It must listen on port 22 and on no other port; the run checks this first and stops if it does not.</td>
 </tr>
 <tr>
 <td><code>ufw</code>, <code>auditd</code>, <code>wireguard-tools</code>, <code>sysstat</code></td>

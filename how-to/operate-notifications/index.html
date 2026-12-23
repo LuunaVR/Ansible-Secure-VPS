@@ -2605,43 +2605,56 @@
 <h2 id="a-channel-stopped-receiving-messages">A channel stopped receiving messages<a class="headerlink" href="#a-channel-stopped-receiving-messages" title="Permanent link">&para;</a></h2>
 <p>Work through these in order:</p>
 <ol>
-<li><strong>Are the units running?</strong></li>
-</ol>
+<li>
+<p><strong>Are the units running?</strong></p>
 <div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>status<span class="w"> </span>vpsmon-security
 systemctl<span class="w"> </span>list-timers<span class="w"> </span><span class="s1">'vpsmon-*'</span>
 </code></pre></div>
-<p>The security watcher and, if enabled, the freeze monitor are services; the digest and the heartbeat are timers; the boot notice runs once per boot.
-2. <strong>What do the logs say?</strong></p>
+<p>The security watcher and, if enabled, the freeze monitor are services; the digest and the heartbeat are timers; the boot notice runs once per boot.</p>
+</li>
+<li>
+<p><strong>What do the logs say?</strong></p>
 <div class="highlight"><pre><span></span><code>journalctl<span class="w"> </span>-u<span class="w"> </span>vpsmon-security<span class="w"> </span>--since<span class="w"> </span>-1h
 journalctl<span class="w"> </span>-u<span class="w"> </span>vpsmon-digest<span class="w"> </span>-u<span class="w"> </span>vpsmon-heartbeat<span class="w"> </span>--since<span class="w"> </span>-1d
 </code></pre></div>
-<ol>
-<li><strong>Can it deliver?</strong></li>
-</ol>
+</li>
+<li>
+<p><strong>Can it deliver?</strong></p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>vpsmon-notify<span class="w"> </span><span class="nb">test</span>
 </code></pre></div>
 <ul>
 <li><code>delivery to &lt;channel&gt; failed (status 401)</code> or <code>404</code> means the webhook was deleted or regenerated in Discord. Replace it (next section).</li>
-<li><code>no webhook configured for channel &lt;channel&gt;</code> means the line is missing from <code>/etc/vpsmon/webhooks.env</code>.</li>
+<li><code>notifications for channel &lt;channel&gt; are not configured</code> means the line is missing from <code>/etc/vpsmon/webhooks.env</code>.</li>
+<li><code>is not a plain https link</code> means the line holds something else, for example quotes around the URL. The line is ignored until you correct it.</li>
 <li><code>status -1</code> means the server could not reach Discord at all: check outbound HTTPS and DNS (see <a href="../recover-dns/">Recover DNS</a> if you use strict encrypted DNS).</li>
 <li><code>status 429</code> is rate limiting; the agent waits and retries on its own.</li>
-<li><strong>Is the event really expected?</strong> Repeats of the same event inside its cooldown are suppressed on purpose (the next message says how many were held back), and a problem that is already open is not announced again until it escalates or its reminder interval passes. See <a href="../../reference/notifications/#cooldowns-and-recovery">Cooldowns and recovery</a>.</li>
-<li><strong>Is the whole server down?</strong> Nothing on the server can send in that case. The external heartbeat check is what alerts you, from outside.</li>
+<li><code>status -2</code> means the message was sent but no answer came back. It may have arrived; to be sure it is sent once more, with "(Late)" in its title.</li>
 </ul>
+</li>
+<li>
+<p><strong>Is the event really expected?</strong> Repeats of the same event inside its cooldown are suppressed on purpose (the next message says how many were held back), and a problem that is already open is not announced again until it escalates or its reminder interval passes. See <a href="../../reference/notifications/#cooldowns-and-recovery">Cooldowns and recovery</a>.</p>
+</li>
+<li><strong>Is the whole server down?</strong> Nothing on the server can send in that case. The external heartbeat check is what alerts you, from outside.</li>
+</ol>
+<p>A message that could not be delivered is not lost: it is sent when the connection is back, with "(Late)" in its title. See <a href="../../reference/notifications/#late-messages">Late messages</a>.</p>
 <p>The open problems and cooldowns are kept in <code>/var/lib/vpsmon/state.json</code> (root only). Deleting it is safe: open problems are announced once more, and no recovery message is sent for problems that were open.</p>
 <h2 id="rotate-a-webhook">Rotate a webhook<a class="headerlink" href="#rotate-a-webhook" title="Permanent link">&para;</a></h2>
 <ol>
 <li>In Discord, create a <strong>new</strong> webhook for the channel (Channel settings, Integrations, Webhooks) and copy its URL.</li>
 <li>Replace the line in the controller-side file named by <code>monitoring_agent_webhooks_file</code>, and keep the file mode <code>0600</code>.</li>
-<li>Apply the monitoring playbook; it copies the file to <code>/etc/vpsmon/webhooks.env</code> (root, <code>0600</code>) without logging the content:</li>
-</ol>
+<li>
+<p>Apply the monitoring playbook; it copies the file to <code>/etc/vpsmon/webhooks.env</code> (root, <code>0600</code>) without logging the content:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
-<span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
+</code></pre></div>
+<p>In the root shell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secure-vps
 <span class="nb">export</span><span class="w"> </span><span class="nv">ANSIBLE_COLLECTIONS_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/collections"</span>
 ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s1">'localhost,'</span><span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>luunavr.secure_vps.monitoring<span class="w"> </span>-e<span class="w"> </span>@host_vars.yml
 </code></pre></div>
-<ol>
-<li>Test: <code>sudo vpsmon-notify test</code>. No service restart is needed; the file is read every time a message is sent.</li>
+</li>
+<li>
+<p>Test: <code>sudo vpsmon-notify test</code>. No service restart is needed; the file is read every time a message is sent.</p>
+</li>
 <li>Only after the test works, delete the <strong>old</strong> webhook in Discord.</li>
 </ol>
 <div class="admonition warning">
@@ -2651,13 +2664,15 @@ ansible-playbook<span class="w"> </span>-i<span class="w"> </span><span class="s
 <h2 id="rotate-the-heartbeat-url">Rotate the heartbeat URL<a class="headerlink" href="#rotate-the-heartbeat-url" title="Permanent link">&para;</a></h2>
 <p>Create a new check (or regenerate the URL) at your heartbeat service, put the new URL in the file named by <code>monitoring_agent_heartbeat_url_file</code>, and apply the monitoring playbook. The timer picks it up on the next minute. Delete the old check afterwards.</p>
 <h2 id="pause-the-watchers-for-maintenance">Pause the watchers for maintenance<a class="headerlink" href="#pause-the-watchers-for-maintenance" title="Permanent link">&para;</a></h2>
-<p>File changes made by your own maintenance are reported by the security watcher. To keep a maintenance window quiet, stop the watcher, do the work, and start it again:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>vpsmon-security
-<span class="c1"># ... maintenance ...</span>
-sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>vpsmon-security
+<p>File changes made by your own maintenance are reported by the security watcher. To keep a maintenance window quiet, stop the watcher and the health check together. If only the watcher is stopped, the health check reports it as a critical <strong>Monitoring Service Down</strong> within five minutes:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>vpsmon-health.timer<span class="w"> </span>vpsmon-security
 </code></pre></div>
-<p>Events that happen while it is stopped are not reported afterwards: the watcher starts reading the audit log from its end. The same applies to <code>vpsmon-freeze</code> if you use it.</p>
-<p><code>monitoring_agent_start_watchers: false</code> is the variable-level counterpart: the monitoring role then neither starts nor restarts the two watchers when you apply it, so applying a change does not generate a burst of reports. It does not stop a watcher that is already running. Set it back to <code>true</code> and apply the monitoring playbook again afterwards, otherwise a stopped watcher stays stopped. The digest, the boot notice and the heartbeat are not affected.</p>
+<p>After the work, start both again, the watcher first:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>vpsmon-security
+sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>vpsmon-health.timer
+</code></pre></div>
+<p>Events that happen while the watcher is stopped are not reported afterwards: it starts reading the audit log from its end. If you use the freeze monitor, stop and start <code>vpsmon-freeze</code> in the same way. The digest, the boot notice and the heartbeat are not affected. A reboot starts everything again.</p>
+<p>Applying the monitoring playbook also starts everything again. If the watchers must stay stopped through that, set <code>monitoring_agent_start_watchers: false</code> first: the playbook then neither starts nor restarts them, and the health check does not expect them. The variable does not stop a watcher that is already running. Afterwards set it back to <code>true</code> and apply the monitoring playbook again, otherwise a stopped watcher stays stopped and nothing reports it.</p>
 <h2 id="send-a-message-by-hand">Send a message by hand<a class="headerlink" href="#send-a-message-by-hand" title="Permanent link">&para;</a></h2>
 <p>The same command is used by Netdata's alarm bridge. It is useful for tests, and it accepts values as arguments, so never use it for anything secret:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>vpsmon-notify<span class="w"> </span>send<span class="w"> </span>--channel<span class="w"> </span>system<span class="w"> </span>--severity<span class="w"> </span>info<span class="w"> </span>--title<span class="w"> </span><span class="s2">"Maintenance Started"</span><span class="w"> </span>--desc<span class="w"> </span><span class="s2">"Planned work"</span>
